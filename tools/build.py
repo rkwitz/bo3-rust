@@ -301,8 +301,14 @@ def build_rust_viewmodel(w: dict, ra: dict, ref: Path, bo3: Path, xdir: Path, bl
     for a in ra["anims"]:
         if a.get("clip") and a["clip"] not in clips:
             clips[a["clip"]] = one(f"{ra['clips_dir']}/{a['clip']}")
+    # camera offset / iron sight points: from the weapon json, or "auto" = what extract_rust.py read from the prefab
+    rig = json.loads((ref / "weapon_data.json").read_text()).get("viewmodel_rig") or {}
+    cam = ra.get("camera_offset") if isinstance(ra.get("camera_offset"), list) else rig.get("camera_offset")
+    aim = ra.get("aim_point") if isinstance(ra.get("aim_point"), dict) else rig.get("aim_point")
+    if not cam:
+        raise SystemExit(f"no camera_offset for {name}: set it in the weapon json or re-run tools/extract_rust.py")
     cfg = {"dump": str(dump), "hands_avatar": one(ra["hands_avatar"]), "gun_avatar": one(ra["gun_avatar"]), "clips": clips,
-           "camera_offset": ra["camera_offset"], "aim_point": ra.get("aim_point"), "idle_clip": "idle",
+           "camera_offset": cam, "aim_point": aim, "idle_clip": "idle",
            "ap9_skeleton": str(bo3 / "model_export/weapons_t7/ap9_gremlin/wpn_t7_smg_ap9_skeleton.XMODEL_BIN"),
            "ap9_idle": str(bo3 / "xanim_export/t7_viewmodels/ap9/vm_ap9_idle.XANIM_BIN"),
            "name": name, "gun_body_bone": ra.get("gun_body_bone", "joint14"), "barrel_mesh": ra.get("barrel_mesh", "barrel"),
@@ -454,17 +460,34 @@ def build_sounds(w: dict, ref: Path, bo3: Path, stage: Path, mod_name: str, rust
             sounds.mix(layers, p, channels=ch)
             rows.append((f"{name}_{event}_{who}", p, who == "plr"))
 
-    # alias CSV (columns from your Mod Tools' example alias file) + zone config
+    write_aliases(bo3, stage, mod_name, [(alias, rel(p), plr) for alias, p, plr in rows])
+    a = lambda ev, who: f"{name}_{ev}_{who}"  # noqa: E731
+    fields = {"fireSound": a("fire", "npc"), "fireSoundPlayer": a("fire", "plr"),
+              "lastShotSound": a("fire", "npc"), "lastShotSoundPlayer": a("fire", "plr")}
+    for gdt_field, ev in (("reloadSound", "reload"), ("reloadEmptySound", "reload_empty"),
+                          ("raiseSound", "raise"), ("firstRaiseSound", "first_raise")):
+        if any(r[0] == a(ev, "plr") for r in rows):
+            fields[gdt_field] = a(ev, "npc"); fields[gdt_field + "Player"] = a(ev, "plr")
+    return fields
+
+
+def write_aliases(bo3: Path, stage: Path, mod_name: str, rows: list, ui: bool = False) -> None:
+    """Append rows (alias, FileSpec, is_player) to sound/aliases/<mod>.csv (columns from your Mod Tools' example
+    alias file) and (re)write the sound zone config. ui=True: 2D UI-style sounds (hit marker etc.)."""
     header = (bo3 / "share/raw/sound/aliases/user_aliases.csv").read_text(encoding="latin-1").splitlines()[0].rstrip(",").split(",")
     aliases = stage / "sound" / "aliases" / f"{mod_name}.csv"
     aliases.parent.mkdir(parents=True, exist_ok=True)
     lines = [",".join(header)] if not aliases.exists() else aliases.read_text(encoding="latin-1").splitlines()
-    for alias, p, plr in rows:
-        vals = {"Name": alias, "FileSpec": rel(p), "Template": "UIN_MOD", "Bus": "bus_fx",
-                "VolumeGroup": "grp_weapon" if plr else "grp_weapon_3p", "VolMin": "92", "VolMax": "95",
-                "LimitCount": "6", "LimitType": "oldest", "PitchMin": "-30", "PitchMax": "30",
-                "PanType": "2d" if plr else "3d", "DuckGroup": "snp_wpn_1p" if plr else "",
-                "DistMin": "" if plr else "120", "DistMaxDry": "" if plr else "8000", "DistMaxWet": "" if plr else "10000"}
+    for alias, spec, plr in rows:
+        if ui:
+            vals = {"Name": alias, "FileSpec": spec, "Template": "UIN_MOD", "VolMin": "90", "VolMax": "90",
+                    "LimitCount": "2", "LimitType": "oldest", "PanType": "2d"}
+        else:
+            vals = {"Name": alias, "FileSpec": spec, "Template": "UIN_MOD", "Bus": "bus_fx",
+                    "VolumeGroup": "grp_weapon" if plr else "grp_weapon_3p", "VolMin": "92", "VolMax": "95",
+                    "LimitCount": "6", "LimitType": "oldest", "PitchMin": "-30", "PitchMax": "30",
+                    "PanType": "2d" if plr else "3d", "DuckGroup": "snp_wpn_1p" if plr else "",
+                    "DistMin": "" if plr else "120", "DistMaxDry": "" if plr else "8000", "DistMaxWet": "" if plr else "10000"}
         lines.append(",".join(vals.get(h, "") for h in header))
     aliases.write_text("\r\n".join(lines) + "\r\n", encoding="latin-1")
     # The sound zone must be named like the fastfile it goes in (zm_mod), and alias files are looked up relative to
@@ -477,14 +500,26 @@ def build_sounds(w: dict, ref: Path, bo3: Path, stage: Path, mod_name: str, rust
                                "Sources": [{"Type": "ALIAS", "Name": mod_name, "Filename": alias_rel, "Specs": []}],
                                "Ducks": [], "MusicFiles": []}, indent=1))
     print(f"   {len(rows)} aliases -> sound/aliases/{mod_name}.csv")
-    a = lambda ev, who: f"{name}_{ev}_{who}"  # noqa: E731
-    fields = {"fireSound": a("fire", "npc"), "fireSoundPlayer": a("fire", "plr"),
-              "lastShotSound": a("fire", "npc"), "lastShotSoundPlayer": a("fire", "plr")}
-    for gdt_field, ev in (("reloadSound", "reload"), ("reloadEmptySound", "reload_empty"),
-                          ("raiseSound", "raise"), ("firstRaiseSound", "first_raise")):
-        if any(r[0] == a(ev, "plr") for r in rows):
-            fields[gdt_field] = a(ev, "npc"); fields[gdt_field + "Player"] = a(ev, "plr")
-    return fields
+
+
+FX_ALIASES = {"hit_marker": "bo3_rust_hit_marker", "headshot": "bo3_rust_headshot"}
+
+
+def build_fx_sounds(bo3: Path, stage: Path, mod_name: str) -> None:
+    """Rust's hit marker / headshot sounds (reference/rust/fx, from extract_rust.py --fx) for _bo3_rust_hitsounds."""
+    import sounds
+    src = REPO / "reference" / "rust" / "fx"
+    rows = []
+    for key, alias in FX_ALIASES.items():
+        wav = src / f"{key}.wav"
+        if not wav.exists():
+            print(f"   missing {wav}; run: python tools/extract_rust.py --fx")
+            continue
+        out = stage / "sound_assets" / "fx" / f"{key}.wav"
+        sounds.mix([(wav, 0.0, 1.0)], out, channels=2)
+        rows.append((alias, f"..\\mods\\{mod_name}\\" + str(out.relative_to(stage)).replace("/", "\\"), True))
+    if rows:
+        write_aliases(bo3, stage, mod_name, rows, ui=True)
 
 
 USING_ANCHOR = "#using scripts\\zm\\_zm_utility;"
@@ -548,6 +583,9 @@ def main() -> int:
         if a.only_weapon and w["name"] != a.only_weapon:
             continue
         recoil_rows.append(build_weapon(w, bo3, mod_name, stage, blender))
+
+    print("\n[sounds] Rust hit marker / headshot")
+    build_fx_sounds(bo3, stage, mod_name)
 
     for sub in ("zone_source", "scripts", "gamedata", "sound", "english"):
         if (MOD_SRC / sub).is_dir():

@@ -39,7 +39,39 @@ REPO = doctor.REPO
 # Rust names its weapon folders and prefabs inconsistently, so known weapons are listed here.
 # folder = Assets/Prefabs/Weapons/<folder>/, prefab = <prefab>.entity.prefab etc.
 KNOWN = {
+    # wall buys (docs/WEAPON_MAP.md)
     "semi_auto_rifle": {"folder": "semi auto rifle", "prefab": "semi_auto_rifle"},
+    "semi_auto_pistol": {"folder": "semi auto pistol", "prefab": "pistol_semiauto"},
+    "python": {"folder": "python", "prefab": "python"},
+    "m92": {"folder": "m92", "prefab": "m92"},
+    "custom_smg": {"folder": "smg", "prefab": "smg"},
+    "thompson": {"folder": "thompson", "prefab": "thompson"},
+    "mp5": {"folder": "mp5", "prefab": "mp5"},
+    "prototype17": {"folder": "glockskin", "prefab": "glock"},
+    "pump_shotgun": {"folder": "sawnoff_shotgun", "prefab": "shotgun_pump"},
+    "double_barrel": {"folder": "doubleshotgun", "prefab": "double_shotgun"},
+    "m39": {"folder": "m39 emr", "prefab": "m39"},
+    "sks": {"folder": "sks", "prefab": "sks"},
+    "assault_rifle": {"folder": "ak47u", "prefab": "ak47u"},
+    "lr300": {"folder": "lr300", "prefab": "lr300"},
+    "hmlmg": {"folder": "hmlmg", "prefab": "hmlmg"},
+    # box only
+    "eoka": {"folder": "eoka pistol", "prefab": "pistol_eoka"},
+    "revolver": {"folder": "revolver", "prefab": "pistol_revolver"},
+    "waterpipe": {"folder": "pipe shotgun", "prefab": "shotgun_waterpipe"},
+    "spas12": {"folder": "spas12", "prefab": "spas12"},
+    "m4_shotgun": {"folder": "m4 shotgun", "prefab": "m4_shotgun"},
+    "bolt_action": {"folder": "bolt rifle", "prefab": "bolt_rifle"},
+    "l96": {"folder": "l96", "prefab": "l96"},
+    "m249": {"folder": "m249", "prefab": "m249"},
+    "crossbow": {"folder": "crossbow", "prefab": "crossbow"},
+    "compound_bow": {"folder": "compound bow", "prefab": "compound_bow"},
+    "nailgun": {"folder": "nailgun", "prefab": "nailgun"},
+    "mgl": {"folder": "grenade launcher", "prefab": "MGL"},
+    "rocket_launcher": {"folder": "rocketlauncher", "prefab": "rocket_launcher"},
+    "flamethrower": {"folder": "flamethrower", "prefab": "flamethrower"},
+    "minigun": {"folder": "minigun", "prefab": "minigun"},
+    # not yet: knife.combat (melee, no BaseProjectile)
 }
 
 PATHID_RE = re.compile(r"@(-?\d+)\.json$")
@@ -109,6 +141,82 @@ def by_id(dumped: dict, pathid: int, source: str | None = None) -> dict | None:
     return None
 
 
+def viewmodel_rig(studio: "Studio", scenes: Path, work: Path, src: str, root_go: int, aim_component: int) -> dict | None:
+    """Walk the viewmodel prefab's transforms from the IronSights aim point up to the prefab root.
+    -> {"camera_offset": [x, y, z], "depth_scale": [...], "aim_point": {"bone": name, "pos": [...], "target": [...]}}"""
+    got: dict[int, dict] = {}
+
+    def fetch(ids):
+        ids = [i for i in ids if i and i not in got]
+        if ids:
+            for (s, p), d in studio.json_dump(scenes, work, ids).items():
+                if s == src:
+                    got[p] = d
+    fetch([aim_component])
+    aim = got.get(aim_component)
+    if not aim:
+        return None
+    fetch([aim["m_GameObject"]["m_PathID"], aim.get("targetPoint", {}).get("m_PathID")])
+    go = got.get(aim["m_GameObject"]["m_PathID"], {})
+    tr_id = next((c["component"]["m_PathID"] for c in go.get("m_Component", [])
+                  if c["component"]["m_PathID"] != aim_component), None)
+    target_id = aim.get("targetPoint", {}).get("m_PathID")
+    fetch([tr_id])
+    chain, cur = [], tr_id
+    for _ in range(16):  # up to the root
+        fetch([cur])
+        t = got.get(cur)
+        if not t or "m_LocalPosition" not in t:
+            break
+        chain.append(cur)
+        father = t.get("m_Father", {}).get("m_PathID", 0)
+        if not father:
+            break
+        cur = father
+    fetch([got[c]["m_GameObject"]["m_PathID"] for c in chain])
+    def name(tid):
+        return got.get(got[tid]["m_GameObject"]["m_PathID"], {}).get("m_Name", "")
+    def vec(d, k):
+        v = d[k]; return [v["x"], v["y"], v["z"]]
+    if len(chain) < 3 or target_id not in got:
+        return None
+    root, skel_root = chain[-1], chain[-2]
+    return {"camera_offset": vec(got[skel_root], "m_LocalPosition"),
+            "depth_scale": [got[root]["m_LocalScale"]["z"], got[skel_root]["m_LocalScale"]["z"]],
+            "aim_point": {"bone": name(chain[1]), "pos": vec(got[tr_id], "m_LocalPosition"),
+                          "target": vec(got[target_id], "m_LocalPosition")},
+            "chain": [name(c) for c in chain]}
+
+
+# Shared Rust UI/FX sounds: name -> container in audio.bundle. hit_marker is what Rust's
+# assets/bundled/prefabs/fx/hit_notify.prefab plays (SoundDefinition "hit-marker"); headshot is the clip on
+# fx/headshot_2D.prefab's AudioSource.
+FX_SOUNDS = {
+    "hit_marker": "assets/content/sound/audioclips/ui/hit-marker-old.wav",
+    "headshot": "assets/content/sound/audioclips/ui/headshot-1.wav",
+}
+
+
+def extract_fx(verbose: bool = False) -> int:
+    rust = find_rust(doctor.load_env())
+    audio = rust / "Bundles" / "shared" / "audio.bundle"
+    out = REPO / "reference" / "rust" / "fx"
+    work = out / "_work"; (work / "cache").mkdir(parents=True, exist_ok=True)
+    studio = Studio(find_studio(), work / "cache", verbose)
+    print(f"[fx] {', '.join(FX_SOUNDS)} from audio.bundle")
+    studio.run(audio, out, "-m", "export", "-t", "audio", "--filter-by-container", ",".join(FX_SOUNDS.values()),
+               "-g", "none", "-f", "assetName", "-r")
+    for name, container in FX_SOUNDS.items():
+        src = out / Path(container).name
+        if src.exists():
+            src.replace(out / f"{name}.wav")
+            print(f"   {name}.wav")
+        else:
+            print(f"   missing {container}")
+    shutil.rmtree(work, ignore_errors=True)
+    return 0
+
+
 def find_rust(env: dict) -> Path:
     rust = doctor.find_game(env, "RUST_DIR", "Rust", "RustClient.exe")
     if not rust:
@@ -135,13 +243,26 @@ def rust_build_id(rust: Path) -> str:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("--weapon", required=True, help="output folder name, e.g. semi_auto_rifle")
+    ap.add_argument("--weapon", help="output folder name, e.g. semi_auto_rifle")
+    ap.add_argument("--fx", action="store_true", help="extract the shared UI/FX sounds (hit marker, headshot) to reference/rust/fx")
+    ap.add_argument("--all", action="store_true", help="extract every gun in docs/WEAPON_MAP.md (see WEAPONS below)")
     ap.add_argument("--folder", help='Rust folder under Assets/Prefabs/Weapons/, e.g. "semi auto rifle"')
     ap.add_argument("--prefab", help="Rust prefab base name, e.g. semi_auto_rifle")
     ap.add_argument("--only", choices=["all", "data", "models", "textures", "audio"], default="all")
     ap.add_argument("--keep-work", action="store_true", help="keep the raw JSON dumps in <out>/_work")
     ap.add_argument("-v", "--verbose", action="store_true", help="print the CLI command lines")
     a = ap.parse_args()
+    if a.fx:
+        return extract_fx(a.verbose)
+    if a.all:
+        rc = 0
+        for wname in KNOWN:
+            print(f"\n======== {wname} ========")
+            r = subprocess.run([sys.executable, __file__, "--weapon", wname] + (["-v"] if a.verbose else []))
+            rc = rc or r.returncode
+        return rc
+    if not a.weapon:
+        ap.error("--weapon, --fx or --all is required")
 
     known = KNOWN.get(a.weapon, {})
     folder = (a.folder or known.get("folder") or a.weapon.replace("_", " ")).lower()
@@ -216,7 +337,7 @@ def main() -> int:
 
     # 3. Recoil, sounds and manifest from content.bundle
     print("[3] Recoil, sound definitions and manifest from content.bundle")
-    recoil_id = bp["recoil"]["m_PathID"]
+    recoil_id = (bp.get("recoil") or {}).get("m_PathID", 0)
     sound_ids = {r["PathID"] for r in content_rows if r["Type"] == "MonoBehaviour" and "/sound/" in r["Container"]}
     sound_ids |= {s["m_PathID"] for s in bp.get("reloadSounds", [])}
     for key in ("thirdPersonDeploySound", "thirdPersonAimSound", "thirdPersonAimEndSound", "fireModeSound"):
@@ -236,7 +357,7 @@ def main() -> int:
 
     # 4. Ammo and bullet
     print("[4] Ammo (items.preload.bundle) and bullet prefab (assetscenes.bundle)")
-    ammo_def_id = bp["primaryMagazine"]["ammoType"]["m_PathID"]
+    ammo_def_id = ((bp.get("primaryMagazine") or {}).get("ammoType") or {}).get("m_PathID", 0)
     ammo_rows = studio.asset_list(preload, work, "assets/prefabs/ammo/")
     ammo_container = next((r["Container"] for r in ammo_rows if int(r["PathID"]) == ammo_def_id), None)
     ammo_ids = [r["PathID"] for r in ammo_rows if r["Container"] == ammo_container
@@ -256,6 +377,14 @@ def main() -> int:
             bc = studio.json_dump(scenes, work, cids)
             projectile = next((d for (s, p), d in bc.items() if s == src and p in cids and "damageTypes" in d), None)
 
+    # 4b. First-person rig: where Rust's viewmodel prefab puts the skeleton relative to the camera, and the
+    # IronSights eye/target points (local to a gun bone). Walks the prefab's transforms in assetscenes.bundle.
+    rig = None
+    vm_src = roots.get("viewmodel", (None, None))[0]
+    if ironsights and vm_src and isinstance(ironsights.get("aimPoint"), dict):
+        print("[4b] First-person rig (camera offset, iron sight points) from the viewmodel prefab")
+        rig = viewmodel_rig(studio, scenes, work, vm_src, roots["viewmodel"][1], ironsights["aimPoint"]["m_PathID"])
+
     # 5. weapon_data.json
     print("[5] Writing weapon_data.json")
     damage = sum(t["amount"] for t in (projectile or {}).get("damageTypes", []))
@@ -268,7 +397,7 @@ def main() -> int:
             "repeatDelay_s": bp.get("repeatDelay"),
             "rounds_per_minute": round(60 / bp["repeatDelay"]) if bp.get("repeatDelay") else None,
             "automatic": bool(bp.get("automatic")),
-            "magazine_size": bp["primaryMagazine"]["definition"]["builtInSize"],
+            "magazine_size": ((bp.get("primaryMagazine") or {}).get("definition") or {}).get("builtInSize"),
             "reloadTime_s": bp.get("reloadTime"),
             "deployDelay_s": bp.get("deployDelay"),
             "aimCone_deg": bp.get("aimCone"),
@@ -288,6 +417,7 @@ def main() -> int:
         "ammo_projectile": ammo_mod,
         "bullet_projectile": projectile,
         "viewmodel": {"ironsights": ironsights, "punch": punch, "sway": sway},
+        "viewmodel_rig": rig,
     }
     if want("data"):
         out.mkdir(parents=True, exist_ok=True)
@@ -306,6 +436,22 @@ def main() -> int:
                        ",".join(r["PathID"] for r in animators), "--fbx-animation", "skip", "-r")
         (out / "clips.json").write_text(json.dumps(
             [{"name": r["Name"], "container": r["Container"], "pathid": r["PathID"]} for r in clips], indent=2))
+
+        # 6b. First-person animation inputs for tools/rust_viewmodel.py: the gun's viewmodel clips + Avatar
+        # (model/v_*.fbx), and Rust's arms (assets/content/weapons/new_hands.fbx: Avatar, mesh, FBX).
+        print("[6b] Viewmodel clips + Avatar, and Rust's first-person arms")
+        vclips = [r for r in clips if "/model/v_" in r["Container"] and "@" in r["Container"]]
+        vavatar = [r for r in content_rows if r["Type"] == "Avatar" and "/model/v_" in r["Container"] and "@" not in r["Container"]]
+        hands = [r for r in studio.asset_list(content, work, "assets/content/weapons/new_hands.fbx")
+                 if r.get("Container", "").lower().endswith("new_hands.fbx")]
+        hand_ids = [r["PathID"] for r in hands if r["Type"] in ("Avatar", "Mesh", "SkinnedMeshRenderer")]
+        hand_anim = [r["PathID"] for r in hands if r["Type"] == "Animator"]
+        studio.run(content, out / "anims", "-m", "jsonDump", "--load-all", "--filter-by-pathid",
+                   ",".join([r["PathID"] for r in vclips + vavatar] + hand_ids), "-g", "none", "-f", "assetName_pathID", "-r")
+        if hand_anim:
+            studio.run(content, out / "fbx_hands", "-m", "animator", "--filter-by-pathid", ",".join(hand_anim),
+                       "--fbx-animation", "skip", "-r")
+        print(f"   {len(vclips)} clips: {', '.join(sorted(r['Name'] for r in vclips))}")
 
     # 7. Textures
     if want("textures"):

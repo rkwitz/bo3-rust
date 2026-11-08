@@ -232,26 +232,10 @@
     "hands_avatar": "anims/new_handsAvatar",
     "gun_avatar": "anims/v_sarAvatar",
     "clips_dir": "anims",
-    "camera_offset": [
-      0.06,
-      -1.49,
-      0.03
-    ],
+    "camera_offset": "auto",
     "gun_body_bone": "joint14",
     "barrel_mesh": "barrel",
-    "aim_point": {
-      "bone": "joint14",
-      "pos": [
-        0.0,
-        -0.0243,
-        -0.304
-      ],
-      "target": [
-        -0.0001,
-        0.4165,
-        0.4476
-      ]
-    },
+    "aim_point": "auto",
     "skin_color": [
       196,
       150,

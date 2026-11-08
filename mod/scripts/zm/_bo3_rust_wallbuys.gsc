@@ -18,6 +18,7 @@
 #using scripts\zm\_zm_utility;
 #using scripts\zm\_zm_weapons;
 #using scripts\zm\_bo3_rust_recoil;
+#using scripts\zm\_bo3_rust_hitsounds;
 
 #insert scripts\shared\shared.gsh;
 
