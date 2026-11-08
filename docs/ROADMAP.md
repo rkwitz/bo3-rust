@@ -8,7 +8,8 @@
 ## M1: One Rust gun in BO3, end to end
 - Extract one Rust gun (Semi-Automatic Rifle) with AssetRipper into `reference/rust/`
 - Clean up in Blender, attach to a BO3 viewmodel rig, export `xmodel_export` + basic anims
-- Weapon GDT entry in APE, link with the Mod Tools, buy it off a wall on a stock map
+- Weapon GDT entry (`rust_sar`), link with the Mod Tools, buy it off the Sheiva (`ar_marksman`) wall buy
+  (the M14 isn't a zombies wall buy in the Mod Tools)
 - Script that build into `tools/build.py` so it's repeatable from a fresh clone
 
 ## M2: Wall buys
