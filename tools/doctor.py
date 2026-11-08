@@ -97,13 +97,18 @@ def version_of(cmd: list[str]) -> str | None:
         return "found"
 
 
-def any_exe(folder: Path, names: list[str]) -> Path | None:
-    if not folder.is_dir():
-        return None
-    for n in names:
-        hits = list(folder.rglob(n))
-        if hits:
-            return hits[0]
+SHARED_TOOLS = REPO.parent / "tools"  # game_modding/tools, shared with Ryan's other projects
+
+
+def any_exe(app: str, names: list[str]) -> Path | None:
+    """Look for an app in bo3-rust/tools/<app>/ first, then the shared game_modding/tools/<app>/."""
+    for folder in (TOOLS / app, SHARED_TOOLS / app):
+        if not folder.is_dir():
+            continue
+        for n in names:
+            hits = list(folder.rglob(n))
+            if hits:
+                return hits[0]
     return None
 
 
@@ -131,10 +136,10 @@ def main() -> int:
         report((rust / "Bundles").is_dir(), "Rust asset bundles", str(rust / "Bundles"))
 
     print("\nApps in tools/")
-    ar = any_exe(TOOLS / "AssetRipper", ["AssetRipper*.exe"])
-    report(ar is not None, "AssetRipper", str(ar) if ar else "unzip a release into tools/AssetRipper/")
-    ast = any_exe(TOOLS / "AssetStudio", ["AssetStudio*.exe"])
-    report(ast is not None, "AssetStudio", str(ast) if ast else "unzip a release into tools/AssetStudio/", optional=True)
+    ar = any_exe("AssetRipper", ["AssetRipper*.exe"])
+    report(ar is not None, "AssetRipper", str(ar) if ar else "unzip a release into tools/AssetRipper/ (here or in game_modding/tools/)")
+    ast = any_exe("AssetStudio", ["AssetStudio*.exe"])
+    report(ast is not None, "AssetStudio", str(ast) if ast else "unzip a release into tools/AssetStudio/ (here or in game_modding/tools/)", optional=True)
 
     print("\nBlender")
     blender = env.get("BLENDER_EXE") or shutil.which("blender")
