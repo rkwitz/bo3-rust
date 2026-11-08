@@ -76,7 +76,7 @@
     "ammoCountClipRelative": "1",
     "maxAmmo": "10",
     "startAmmo": "10",
-    "reloadTime": "3.2",
+    "reloadTime": "4.4",
     "reloadEmptyTime": "4.4",
     "damage": "150",
     "damage2": "140",
@@ -112,7 +112,15 @@
     "acv_rf": "",
     "acv_stalker": "",
     "acv_steadyaim": "",
-    "acv_suppressed": ""
+    "acv_suppressed": "",
+    "raiseTime": "1.15",
+    "firstRaiseTime": "1.15",
+    "emptyRaiseTime": "1.15",
+    "reloadAddTime": "1.4",
+    "reloadEmptyAddTime": "1.4",
+    "reloadQuickTime": "2.2",
+    "reloadQuickEmptyTime": "2.2",
+    "reloadQuickAddTime": "0.7"
   },
   "worldmodel": {
     "_comment": "Third-person model. BO3 world guns are about 0.9x their viewmodel (AP9: muzzle 12.3 vs 13.7 in), so the SAR is scaled to match and its muzzle placed at 0.9x the viewmodel's tag_flash, bore at the AP9 world model's height.",
@@ -216,5 +224,105 @@
     "_comment": "Brightness fix: albedo multiplied in linear space (1.8 ~= +30% in sRGB, SAR main 72 -> ~95), gloss = smoothness^0.5 (0.3 -> 0.55). Set both to 1.0 for Rust's raw values.",
     "albedo_gain_linear": 1.8,
     "gloss_gamma": 0.5
+  },
+  "rust_anims": {
+    "_comment": "First person from Rust: Rust's arms (new_hands) + the gun viewmodel, animated by the gun's own Rust clips (tools/rust_viewmodel.py). camera_offset = where Rust's viewmodel prefab puts the skeleton relative to the camera; aim_point/target = the IronSights eye and front points, local to gun_body_bone (Unity metres) - both read from the viewmodel prefab in assetscenes.bundle. BO3's own viewhands are parked out of view by every anim.",
+    "hands_fbx": "fbx_hands/FBX_Animator/new_hands/new_hands.fbx",
+    "gun_fbx": "fbx/FBX_Animator/v_sar/v_sar.fbx",
+    "hands_avatar": "anims/new_handsAvatar",
+    "gun_avatar": "anims/v_sarAvatar",
+    "clips_dir": "anims",
+    "camera_offset": [
+      0.06,
+      -1.49,
+      0.03
+    ],
+    "gun_body_bone": "joint14",
+    "barrel_mesh": "barrel",
+    "aim_point": {
+      "bone": "joint14",
+      "pos": [
+        0.0,
+        -0.0243,
+        -0.304
+      ],
+      "target": [
+        -0.0001,
+        0.4165,
+        0.4476
+      ]
+    },
+    "skin_color": [
+      196,
+      150,
+      122
+    ],
+    "anims": [
+      {
+        "name": "idle",
+        "clip": "idle"
+      },
+      {
+        "name": "fire",
+        "clip": "attack-1"
+      },
+      {
+        "name": "fire_ads",
+        "clip": "attack-1_ADS",
+        "ads": true
+      },
+      {
+        "name": "reload",
+        "clip": "reload"
+      },
+      {
+        "name": "raise",
+        "clip": "deploy"
+      },
+      {
+        "name": "drop",
+        "clip": "deploy",
+        "reverse": true,
+        "step": 2
+      },
+      {
+        "name": "ads_up",
+        "type": "ads_blend",
+        "frames": 10
+      },
+      {
+        "name": "ads_down",
+        "type": "ads_blend",
+        "frames": 10,
+        "reverse": true
+      },
+      {
+        "name": "dryfire",
+        "clip": "dryfire"
+      },
+      {
+        "name": "inspect",
+        "clip": "admire"
+      }
+    ],
+    "gdt_anims": {
+      "idleAnim": "idle",
+      "emptyIdleAnim": "idle",
+      "fireAnim": "fire",
+      "lastShotAnim": "fire",
+      "adsFireAnim": "fire_ads",
+      "adsLastShotAnim": "fire_ads",
+      "reloadAnim": "reload",
+      "reloadEmptyAnim": "reload",
+      "raiseAnim": "raise",
+      "firstRaiseAnim": "raise",
+      "emptyRaiseAnim": "raise",
+      "dropAnim": "drop",
+      "emptyDropAnim": "drop",
+      "adsUpAnim": "ads_up",
+      "adsDownAnim": "ads_down"
+    },
+    "default_anim": "idle",
+    "reload_sound_from_rust_events": true
   }
 }

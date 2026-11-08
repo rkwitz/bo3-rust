@@ -434,6 +434,34 @@ def write_xmodel_bin(m: dict, path, comment: str = "Written by bo3-rust tools/xb
     Path(path).write_bytes(_lz4_pack(xmodel_bin_bytes(m, comments=[comment])))
 
 
+def xanim_bin_bytes(a: dict, comments=None) -> bytes:
+    """Binary (uncompressed) xanim in the layout read_xanim understands. Poses are model space (like stock)."""
+    w = _W()
+    for c in (a.get("comments", []) if comments is None else comments):
+        w.head(COMMENT); w.s(c)
+    w.head(ANIMATION); w.head(VERSION, a.get("version", 4))
+    w.head(NUMPARTS, len(a["parts"]))
+    for i, p in enumerate(a["parts"]):
+        w.head(PART_DEF, i); w.s(p["name"])
+    w.head(FRAMERATE, int(a.get("framerate", 30)))
+    w.head(NUMFRAMES); w.b += struct.pack("<I", len(a["frames"]))
+    for fi, fr in enumerate(a["frames"]):
+        w.head(FRAME); w.b += struct.pack("<I", fr.get("index", fi))
+        for pi in range(len(a["parts"])):
+            w.head(PART_POSE, pi); _w_pose(w, fr["parts"][pi])
+    notes = a.get("notetracks", [])
+    w.head(NUMKEYS, len(notes))
+    for n in notes:
+        w.head(NOTETRACK); w.b += struct.pack("<I", int(n["frame"])); w.s(n["name"])
+    if a.get("_trailing"):
+        w.b += bytes.fromhex(a["_trailing"])
+    return bytes(w.b)
+
+
+def write_xanim_bin(a: dict, path, comment: str = "Written by bo3-rust tools/xbin.py") -> None:
+    Path(path).write_bytes(_lz4_pack(xanim_bin_bytes(a, comments=[comment])))
+
+
 # ---------------------------------------------------------------- text writers
 def _fmt(v) -> str:
     return f"{v:.6f}"

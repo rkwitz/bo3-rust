@@ -92,11 +92,27 @@ def render_side(path: Path, objs):
     bpy.ops.render.render(write_still=True)
 
 
+def render_fp(path: Path, fov_deg: float):
+    """First-person view: camera at the BO3 viewmodel origin (tag_camera) looking down +X, Z up."""
+    scn = bpy.context.scene
+    cam = bpy.data.objects.new("fpcam", bpy.data.cameras.new("fpcam")); scn.collection.objects.link(cam)
+    cam.location = (0, 0, 0); cam.rotation_euler = (math.radians(90), 0, math.radians(-90))
+    cam.data.sensor_fit = "HORIZONTAL"; cam.data.angle = math.radians(fov_deg); cam.data.clip_start = 0.5; cam.data.clip_end = 2000
+    scn.camera = cam
+    sun = bpy.data.objects.new("sun", bpy.data.lights.new("sun", "SUN")); scn.collection.objects.link(sun)
+    sun.rotation_euler = (math.radians(50), 0, math.radians(-120))
+    scn.render.engine = "BLENDER_WORKBENCH"; scn.display.shading.color_type = "MATERIAL"
+    scn.render.resolution_x, scn.render.resolution_y = 1600, 900
+    scn.render.filepath = str(path)
+    bpy.ops.render.render(write_still=True)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--anim"); ap.add_argument("--frame", type=int, default=0)
     ap.add_argument("--model", action="append", default=[])
     ap.add_argument("--save"); ap.add_argument("--render"); ap.add_argument("--no-tags", action="store_true")
+    ap.add_argument("--fp", help="also render a first-person view to this png"); ap.add_argument("--fov", type=float, default=80.0)
     a = ap.parse_args(sys.argv[sys.argv.index("--") + 1:])
     bpy.ops.wm.read_factory_settings(use_empty=True)
     anim_pose = {}
@@ -115,6 +131,9 @@ def main():
     if a.render:
         Path(a.render).parent.mkdir(parents=True, exist_ok=True)
         render_side(Path(a.render).resolve(), objs)
+    if a.fp:
+        Path(a.fp).parent.mkdir(parents=True, exist_ok=True)
+        render_fp(Path(a.fp).resolve(), a.fov)
 
 
 main()

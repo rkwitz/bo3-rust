@@ -1,0 +1,414 @@
+"""Rust first-person arms + gun + animations -> BO3 viewmodel xmodel, skeleton xmodel and xanims (all *_bin).
+
+Called by tools/build.py for weapons whose mod/weapons/<w>.json has a "rust_anims" section. Inputs:
+  - skinned_dump.json from tools/blender_dump_skinned.py (Rust's new_hands.fbx + v_<gun>.fbx, Blender space)
+  - the hands and gun Avatars and the gun's AnimationClips (AssetStudio jsonDump), see tools/unity_anim.py
+  - from your Mod Tools: the AP9 (Kuda) skeleton model and idle anim, for BO3's camera/torso/hand bones
+
+Spaces: Blender (FBX import) -> Unity animator space u = 100 * (-bx, bz, -by), fitted exactly against the Avatar
+rest pose. Unity -> BO3 viewmodel anim space: camera-relative (Rust puts the viewmodel skeleton at
+"camera_offset" from the camera), then X = u.z (forward), Y = -u.x (left), Z = u.y (up), metres -> inches.
+
+How it fits BO3:
+  - One model (rust_<w>_view): root tag_weapon, then the Rust arm and gun bones (prefixed "rs_"), tag_flash and
+    tag_brass under the gun body bone. BO3 still draws the character's viewhands, so every anim parks the BO3 arm
+    bones (J_*) far below the view; only Rust's arms are seen.
+  - One skeleton model (rust_<w>_skeleton) = AP9 skeleton's viewhands/camera bones + our model's bones under
+    tag_weapon. xanim GDT entries name it as their "model" so the linker knows the hierarchy.
+  - Anims key tag_torso / TAG_WEAPON_* / tag_weapon at the AP9 idle pose and every Rust bone at its absolute
+    pose from the Rust clip. ADS anims (2 parts, like stock) move tag_torso by the rigid change of the gun root
+    between Rust's idle and idle_ADS clips.
+"""
+from __future__ import annotations
+
+import json
+import math
+from pathlib import Path
+
+import unity_anim as U
+import xbin
+
+INCH = 39.37
+M = [[0, 0, 1], [-1, 0, 0], [0, 1, 0]]  # Unity (x right, y up, z fwd) -> BO3 (x fwd, y left, z up)
+
+
+# ---------------------------------------------------------------- small linear algebra (3x3 / 4x4 lists)
+def mm3(a, b):
+    return [[sum(a[i][k] * b[k][j] for k in range(3)) for j in range(3)] for i in range(3)]
+
+
+def tr3(a):
+    return [[a[j][i] for j in range(3)] for i in range(3)]
+
+
+def mv3(a, v):
+    return [sum(a[i][k] * v[k] for k in range(3)) for i in range(3)]
+
+
+def orthonormal(r):
+    """Columns of r -> nearest orthonormal frame (Gram-Schmidt on X, Y)."""
+    x = [r[i][0] for i in range(3)]; y = [r[i][1] for i in range(3)]
+    def norm(v):
+        n = math.sqrt(sum(c * c for c in v)) or 1.0
+        return [c / n for c in v]
+    def cross(a, b):
+        return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
+    x = norm(x); d = sum(x[i] * y[i] for i in range(3)); y = norm([y[i] - d * x[i] for i in range(3)])
+    z = cross(x, y)
+    return [[x[i], y[i], z[i]] for i in range(3)]
+
+
+def pose_from(r, t):
+    return {"offset": tuple(t), "x": tuple(r[i][0] for i in range(3)), "y": tuple(r[i][1] for i in range(3)),
+            "z": tuple(r[i][2] for i in range(3))}
+
+
+def pose_mat(p):
+    r = [[p["x"][i], p["y"][i], p["z"][i]] for i in range(3)]
+    return r, list(p["offset"])
+
+
+def compose(a, b):
+    """(ra, ta) * (rb, tb)"""
+    ra, ta = a; rb, tb = b
+    return mm3(ra, rb), [ta[i] + mv3(ra, tb)[i] for i in range(3)]
+
+
+def invert(a):
+    r, t = a; ri = tr3(r)
+    return ri, [-c for c in mv3(ri, t)]
+
+
+def quat_from(r):
+    tr = r[0][0] + r[1][1] + r[2][2]
+    if tr > 0:
+        s = math.sqrt(tr + 1.0) * 2; return ((r[2][1] - r[1][2]) / s, (r[0][2] - r[2][0]) / s, (r[1][0] - r[0][1]) / s, 0.25 * s)
+    if r[0][0] > r[1][1] and r[0][0] > r[2][2]:
+        s = math.sqrt(1.0 + r[0][0] - r[1][1] - r[2][2]) * 2
+        return (0.25 * s, (r[0][1] + r[1][0]) / s, (r[0][2] + r[2][0]) / s, (r[2][1] - r[1][2]) / s)
+    if r[1][1] > r[2][2]:
+        s = math.sqrt(1.0 + r[1][1] - r[0][0] - r[2][2]) * 2
+        return ((r[0][1] + r[1][0]) / s, 0.25 * s, (r[1][2] + r[2][1]) / s, (r[0][2] - r[2][0]) / s)
+    s = math.sqrt(1.0 + r[2][2] - r[0][0] - r[1][1]) * 2
+    return ((r[0][2] + r[2][0]) / s, (r[1][2] + r[2][1]) / s, 0.25 * s, (r[1][0] - r[0][1]) / s)
+
+
+def mat_from_quat(q):
+    x, y, z, w = q
+    return [[1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w)],
+            [2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w)],
+            [2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)]]
+
+
+def slerp(a, b, t):
+    d = sum(a[i] * b[i] for i in range(4))
+    if d < 0:
+        b = tuple(-c for c in b); d = -d
+    if d > 0.9995:
+        q = [a[i] + t * (b[i] - a[i]) for i in range(4)]
+    else:
+        th = math.acos(d); s = math.sin(th)
+        q = [(math.sin((1 - t) * th) * a[i] + math.sin(t * th) * b[i]) / s for i in range(4)]
+    n = math.sqrt(sum(c * c for c in q))
+    return tuple(c / n for c in q)
+
+
+def blend(a, b, t):
+    ra, ta = a; rb, tb = b
+    return mat_from_quat(slerp(quat_from(ra), quat_from(rb), t)), [ta[i] + t * (tb[i] - ta[i]) for i in range(3)]
+
+
+# ---------------------------------------------------------------- space conversion
+class Space:
+    def __init__(self, camera_offset):
+        self.c = camera_offset
+
+    def point(self, u):
+        p = [u[0] + self.c[0], u[1] + self.c[1], u[2] + self.c[2]]
+        return [p[2] * INCH, -p[0] * INCH, p[1] * INCH]
+
+    def dir(self, u):
+        return [u[2], -u[0], u[1]]
+
+    def matrix(self, wu):
+        """Unity 4x4 (animator space) -> BO3 (r, t)."""
+        r = orthonormal([[wu[i][j] for j in range(3)] for i in range(3)])
+        rb = mm3(mm3(M, r), tr3(M))
+        return orthonormal(rb), self.point([wu[i][3] for i in range(3)])
+
+
+def blender_to_unity(b):
+    return [-100.0 * b[0], 100.0 * b[2], -100.0 * b[1]]
+
+
+def blender_dir_to_unity(n):
+    return [-n[0], n[2], -n[1]]
+
+
+def sliver(tri, verts, max_area=0.01) -> bool:
+    """True for a triangle with zero UV area and a tiny surface (in BO3 square inches)."""
+    uv = [c[2] for c in tri["c"]]
+    au = abs((uv[1][0] - uv[0][0]) * (uv[2][1] - uv[0][1]) - (uv[2][0] - uv[0][0]) * (uv[1][1] - uv[0][1]))
+    if au > 1e-12:
+        return False
+    p = [[x * 100 * INCH for x in verts[c[0]]["p"]] for c in tri["c"]]
+    u = [p[1][i] - p[0][i] for i in range(3)]; v = [p[2][i] - p[0][i] for i in range(3)]
+    x = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]]
+    return 0.5 * math.sqrt(sum(t * t for t in x)) < max_area
+
+
+# ---------------------------------------------------------------- build
+def build(cfg: dict) -> dict:
+    """cfg keys: dump, hands_avatar, gun_avatar, clips {name: json}, camera_offset, ap9_skeleton, ap9_idle,
+    name, gun_body_bone, materials {mesh prefix: material}, hands_material, out_dir. Returns a report dict."""
+    out = Path(cfg["out_dir"]); out.mkdir(parents=True, exist_ok=True)
+    sp = Space(cfg["camera_offset"])
+    dump = json.loads(Path(cfg["dump"]).read_text())
+    hav, gav = U.load_avatar(cfg["hands_avatar"]), U.load_avatar(cfg["gun_avatar"])
+    name = cfg["name"]
+
+    # bind (rest) poses in Unity animator space: hands from the hands Avatar, gun from the gun Avatar
+    def leaf_world(av):
+        w = U.world_matrices(U.default_pose(av))
+        return {p.split("/")[-1]: m for p, m in w.items() if p}
+    hands_rest, gun_rest = leaf_world(hav), leaf_world(gav)
+    arm_bones = dump["files"][0]["armatures"][0]["bones"]
+    gun_bones = dump["files"][1]["armatures"][0]["bones"]
+
+    # model bones: tag_weapon root, then Rust bones (parents first), prefixed rs_
+    bones = [{"name": "tag_weapon", "parent": -1, "offset": (0.0, 0.0, 0.0), "x": (1.0, 0.0, 0.0), "y": (0.0, 1.0, 0.0), "z": (0.0, 0.0, 1.0)}]
+    index = {"tag_weapon": 0}
+    bind = {}
+    def add_tree(src, rest):
+        order, seen = [], set()
+        def visit(n):
+            if n in seen:
+                return
+            p = src[n]["parent"]
+            if p and p in src:
+                visit(p)
+            seen.add(n); order.append(n)
+        for n in src:
+            visit(n)
+        for n in order:
+            if n not in rest:
+                continue
+            r, t = sp.matrix(rest[n])
+            p = src[n]["parent"]
+            parent = index.get("rs_" + p, 0) if p else 0
+            index["rs_" + n] = len(bones); bind["rs_" + n] = (r, t)
+            bones.append({"name": "rs_" + n, "parent": parent, **pose_from(r, t)})
+    add_tree(arm_bones, hands_rest)
+    add_tree(gun_bones, gun_rest)
+    body = "rs_" + cfg.get("gun_body_bone", "joint14")
+
+    # gun mesh pieces and arms mesh -> verts/faces
+    model = {"bones": bones, "verts": [], "faces": [], "objects": [], "materials": []}
+    mats, mat_idx = [], {}
+    def mat(n):
+        if n not in mat_idx:
+            mat_idx[n] = len(mats); mats.append(n)
+        return mat_idx[n]
+    barrel_pts = []
+    for fi, entry in enumerate(dump["files"]):
+        for me in entry["meshes"]:
+            base = me["name"].split(".")[0]
+            for suf in ("_LOD0", "_HIGH"):
+                base = base.replace(suf, "")
+            if fi == 0:
+                mi = mat(cfg["hands_material"])
+            else:
+                mi = mat(next((v for k, v in cfg["materials"].items() if base.startswith(k)), "mtl_rust_default"))
+            v0 = len(model["verts"])
+            for v in me["verts"]:
+                p = sp.point(blender_to_unity(v["p"]))
+                ws = [(index.get("rs_" + n, 0), w) for n, w in v["w"]] or [(0, 1.0)]
+                merged = {}
+                for bi, w in ws:
+                    merged[bi] = merged.get(bi, 0.0) + w
+                # the linker warns on tiny weights: drop anything under 2% and renormalise
+                kept = {bi: w for bi, w in merged.items() if w >= 0.02} or {max(merged, key=merged.get): 1.0}
+                tot = sum(kept.values())
+                model["verts"].append({"offset": tuple(p), "weights": [(bi, w / tot) for bi, w in kept.items()]})
+                if fi == 1 and base.startswith(cfg.get("barrel_mesh", "barrel")):
+                    barrel_pts.append(p)
+            oi = len(model["objects"]); model["objects"].append({"name": me["name"]})
+            for tri in me["tris"]:
+                if sliver(tri, me["verts"]):
+                    continue  # zero-UV-area slivers make the linker warn "Texture stretching"
+                cs = []
+                for vi, n, uv in reversed(tri["c"]):  # CoD winds clockwise
+                    cs.append({"vert": v0 + vi, "normal": tuple(sp.dir(blender_dir_to_unity(n))), "color": (255, 255, 255, 255),
+                               "uv": [(uv[0], 1.0 - uv[1])]})
+                model["faces"].append({"object": oi, "material": mi, "corners": cs})
+    model["materials"] = [{"name": n, "type": "Lambert", "image": f"{n}_c.tif"} for n in mats]
+
+    # tag_flash at the muzzle (front of the barrel, on the bore line), tag_brass at the bolt; both under the gun body
+    fx = max(p[0] for p in barrel_pts)
+    front = [p for p in barrel_pts if p[0] > fx - 0.6]
+    muzzle = [fx, sum(p[1] for p in front) / len(front), sum(p[2] for p in front) / len(front)]
+    brass = list(bind.get("rs_bolt", bind[body])[1])
+    for tag, pos in (("tag_flash", muzzle), ("tag_brass", brass)):
+        r = bind[body][0]
+        index[tag] = len(bones); bind[tag] = (r, pos)
+        bones.append({"name": tag, "parent": index[body], **pose_from(r, pos)})
+    for i, b in enumerate(bones):
+        b["index"] = i
+    for i, v in enumerate(model["verts"]):
+        v["index"] = i
+    errs = xbin.check_xmodel(model)
+    if errs:
+        raise SystemExit("viewmodel check failed: " + "; ".join(errs))
+    xbin.write_xmodel_bin(model, out / f"{name}_view.xmodel_bin", comment=f"bo3-rust {name} viewmodel (Rust arms + gun)")
+
+    # skeleton: AP9 skeleton without its gun tags (descendants of tag_weapon) + our bones under its tag_weapon
+    ap9 = xbin.read_xmodel(cfg["ap9_skeleton"])
+    names = [b["name"] for b in ap9["bones"]]
+    tw = names.index("tag_weapon")
+    def under_weapon(i):
+        while i >= 0:
+            if i == tw:
+                return True
+            i = ap9["bones"][i]["parent"]
+        return False
+    keep = [i for i, b in enumerate(ap9["bones"]) if i == tw or not under_weapon(i)]
+    remap = {old: new for new, old in enumerate(keep)}
+    sk_bones = []
+    for old in keep:
+        b = dict(ap9["bones"][old]); b["parent"] = remap.get(b["parent"], -1) if b["parent"] >= 0 else -1
+        sk_bones.append(b)
+    tw_new = remap[tw]
+    tw_pose = pose_mat(ap9["bones"][tw])
+    base_n = len(sk_bones)
+    for b in bones[1:]:
+        r, t = compose(tw_pose, pose_mat(b))
+        parent = tw_new if b["parent"] == 0 else base_n + b["parent"] - 1
+        sk_bones.append({"name": b["name"], "parent": parent, **pose_from(r, t)})
+    for i, b in enumerate(sk_bones):
+        b["index"] = i
+    root_pose = sk_bones[0]
+    skel = {"bones": sk_bones,
+            "verts": [{"offset": root_pose["offset"], "weights": [(0, 1.0)]},
+                      {"offset": tuple(root_pose["offset"][i] + (0.1 if i == 0 else 0) for i in range(3)), "weights": [(0, 1.0)]},
+                      {"offset": tuple(root_pose["offset"][i] + (0.1 if i == 1 else 0) for i in range(3)), "weights": [(0, 1.0)]}],
+            "faces": [{"object": 0, "material": 0, "corners": [
+                {"vert": k, "normal": (0.0, 0.0, 1.0), "color": (255, 255, 255, 255), "uv": [(0.0, 0.0)]} for k in (0, 2, 1)]}],
+            "objects": [{"name": "skeleton"}], "materials": [{"name": cfg["hands_material"], "type": "Lambert", "image": ""}]}
+    errs = xbin.check_xmodel(skel)
+    if errs:
+        raise SystemExit("skeleton check failed: " + "; ".join(errs))
+    xbin.write_xmodel_bin(skel, out / f"{name}_skeleton.xmodel_bin", comment=f"bo3-rust {name} anim skeleton")
+
+    # anims
+    idle_ap9 = xbin.read_xanim(cfg["ap9_idle"])
+    ap9_parts = [p["name"] for p in idle_ap9["parts"]]
+    ap9_pose0 = {p["name"]: pose_mat(idle_ap9["frames"][0]["parts"][p["index"]]) for p in idle_ap9["parts"]}
+    keep_ap9 = [n for n in ap9_parts if n in [b["name"] for b in sk_bones[:base_n]]]
+    hide = (0.0, 0.0, -1000.0)
+    names_g = U.tos(gav)
+    leaf_path = {p.split("/")[-1]: p for p in names_g.values() if p}
+
+    def rust_world(frame):
+        w = U.world_matrices(frame)
+        return {leaf: sp.matrix(w[p]) for leaf, p in leaf_path.items() if p in w}
+
+    def frame_parts(rw, torso_delta=None):
+        """Pose per part name for one frame."""
+        poses = {}
+        for n in keep_ap9:
+            p = ap9_pose0[n]
+            if torso_delta is not None and n not in ("tag_ads", "tag_cambone", "tag_camera"):
+                p = compose(torso_delta, p)
+            if n.upper().startswith("J_"):
+                p = (p[0], [p[1][i] + hide[i] for i in range(3)])
+            poses[n] = p
+        for b in bones[1:]:
+            leaf = b["name"][3:] if b["name"].startswith("rs_") else None
+            if leaf and leaf in rw:
+                poses[b["name"]] = compose(torso_delta, rw[leaf]) if torso_delta is not None else rw[leaf]
+        # tags follow the gun body
+        if body in poses:
+            rel = compose(invert(bind[body]), (bind[body][0], bind["tag_flash"][1]))
+            poses["tag_flash"] = compose(poses[body], rel)
+            rel = compose(invert(bind[body]), (bind[body][0], bind["tag_brass"][1]))
+            poses["tag_brass"] = compose(poses[body], rel)
+        return poses
+
+    part_names = keep_ap9 + [b["name"] for b in bones[1:]]
+    clips, report = {}, {"anims": {}, "events": {}}
+    for cname, path in cfg["clips"].items():
+        clip = U.load_clip(path)
+        frames, fps = U.sample(clip, gav)
+        clips[cname] = (frames, fps, U.events(clip))
+
+    def ads_delta_from_aim():
+        """Rust's IronSights moves the viewmodel so its aim point sits on the camera axis, looking along the
+        aim->target line. Same rigid move here, measured at the idle clip's first frame, applied to tag_torso."""
+        aim_cfg = cfg.get("aim_point")
+        if not aim_cfg:
+            return None
+        rw = rust_world(clips[cfg.get("idle_clip", "idle")][0][0])
+        r, t = rw[aim_cfg["bone"]]
+        def to_world(v):
+            lb = [c * INCH for c in mv3(M, v)]
+            return [t[i] + mv3(r, lb)[i] for i in range(3)]
+        aim, tgt = to_world(aim_cfg["pos"]), to_world(aim_cfg["target"])
+        d = [tgt[i] - aim[i] for i in range(3)]
+        n = math.sqrt(sum(c * c for c in d)) or 1.0
+        d = [c / n for c in d]
+        # minimal rotation taking d onto +X
+        ax = [0.0, d[2], -d[1]]  # d x (1,0,0)
+        s_ = math.sqrt(sum(c * c for c in ax)); c_ = d[0]
+        if s_ < 1e-8:
+            rd = [[1, 0, 0], [0, 1, 0], [0, 0, 1]]
+        else:
+            k = [c / s_ for c in ax]; ang = math.atan2(s_, c_)
+            q = (k[0] * math.sin(ang / 2), k[1] * math.sin(ang / 2), k[2] * math.sin(ang / 2), math.cos(ang / 2))
+            rd = mat_from_quat(q)
+        ra = mv3(rd, aim)
+        report["ads"] = {"aim_point": aim, "target": tgt}
+        return rd, [-ra[0], -ra[1], -ra[2]]  # the aim point is Rust's eye position: put it on the camera
+
+    ads_delta = ads_delta_from_aim()
+
+    def write_anim(aname, frames_poses, fps, notes=()):
+        parts = [{"name": n} for n in part_names]
+        fr = []
+        for i, poses in enumerate(frames_poses):
+            fr.append({"index": i, "parts": {pi: pose_from(*poses[n]) for pi, n in enumerate(part_names)}})
+        a = {"parts": parts, "framerate": int(round(fps)), "frames": fr,
+             "notetracks": [{"frame": f, "name": n} for f, n in notes]}
+        xbin.write_xanim_bin(a, out / f"{aname}.xanim_bin", comment=f"bo3-rust {aname}")
+        report["anims"][aname] = {"frames": len(fr), "fps": fps, "length": len(fr) / fps}
+
+    for spec in cfg["anims"]:
+        aname, src = spec["name"], spec.get("clip")
+        if spec.get("type") == "ads_blend":  # 2-part ADS transition like stock
+            n = max(2, int(spec.get("frames", 9)))
+            a = {"parts": [{"name": "tag_view"}, {"name": "tag_torso"}], "framerate": 30, "frames": [], "notetracks": []}
+            t0 = ap9_pose0["tag_torso"]; t1 = compose(ads_delta, t0) if ads_delta else t0
+            ident = ([[1, 0, 0], [0, 1, 0], [0, 0, 1]], [0.0, 0.0, 0.0])
+            for i in range(n):
+                k = i / (n - 1)
+                if spec.get("reverse"):
+                    k = 1 - k
+                k = k * k * (3 - 2 * k)  # smoothstep
+                a["frames"].append({"index": i, "parts": {0: pose_from(*ident), 1: pose_from(*blend(t0, t1, k))}})
+            xbin.write_xanim_bin(a, out / f"{aname}.xanim_bin", comment=f"bo3-rust {aname}")
+            report["anims"][aname] = {"frames": n, "fps": 30, "length": n / 30}
+            continue
+        frames, fps, evs = clips[src]
+        idx = list(range(len(frames)))
+        if spec.get("reverse"):
+            idx = idx[::-1]
+        step = int(spec.get("step", 1))
+        idx = idx[::step]
+        if spec.get("max_frames"):
+            idx = idx[:int(spec["max_frames"])]
+        delta = ads_delta if spec.get("ads") else None
+        poses = [frame_parts(rust_world(frames[i]), delta) for i in idx]
+        notes = [] if spec.get("reverse") else [(int(round(t * fps / step)), n) for t, n in evs]
+        write_anim(aname, poses, fps / step, notes)
+        report["events"][aname] = [(t / step, n) for t, n in evs] if not spec.get("reverse") else []
+    (out / f"{name}_rust_anims.json").write_text(json.dumps(report, indent=2))
+    return report

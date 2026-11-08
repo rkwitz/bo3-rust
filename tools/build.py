@@ -192,7 +192,9 @@ def build_weapon(w: dict, bo3: Path, mod_name: str, stage: Path, blender: Path) 
     print(f"[{name}] viewmodel -> xmodel_bin (Blender)")
     xdir = stage / "model_export" / name
     xdir.mkdir(parents=True, exist_ok=True)
-    xout = xdir / f"{vm['xmodel']}.xmodel_bin"  # the linker reads *_bin directly ("XMODEL_EXPORT ... phased out")
+    ra = w.get("rust_anims")
+    # with Rust arms/anims the static gun model is only used to line up the world model
+    xout = xdir / (f"{vm['xmodel']}_static.xmodel_bin" if ra else f"{vm['xmodel']}.xmodel_bin")  # linker reads *_bin directly
     cfg = {"fbx": str(ref / vm["fbx"]), "out": str(xout), "report": str(xdir / f"{vm['xmodel']}.json"),
            "units_per_blender_unit": vm.get("units_per_blender_unit", 3937.0), "align": align,
            "bone_groups": vm["bone_groups"], "fixed_bones": fixed,
@@ -200,6 +202,10 @@ def build_weapon(w: dict, bo3: Path, mod_name: str, stage: Path, blender: Path) 
            "materials": {k: f"mtl_{name}_{v}" for k, v in vm["materials"].items()}}
     blender_convert(blender, cfg, f"{name}_viewmodel")
     view_report = json.loads((xdir / f"{vm['xmodel']}.json").read_text())
+
+    rust_report = None
+    if ra:
+        rust_report = build_rust_viewmodel(w, ra, ref, bo3, xdir, blender, stage)
 
     wm = w.get("worldmodel")
     wout = None
@@ -220,7 +226,7 @@ def build_weapon(w: dict, bo3: Path, mod_name: str, stage: Path, blender: Path) 
     snd_fields = {}
     if w.get("sounds"):
         print(f"[{name}] sounds")
-        snd_fields = build_sounds(w, ref, bo3, stage, mod_name)
+        snd_fields = build_sounds(w, ref, bo3, stage, mod_name, rust_report)
 
     print(f"[{name}] GDT")
     base = w["base"]
@@ -229,8 +235,17 @@ def build_weapon(w: dict, bo3: Path, mod_name: str, stage: Path, blender: Path) 
     mod_rel = f"mods\\{mod_name}"
     out_entries = []
     # xmodel
-    xm = clone(mgdt, base["model_entry"], {"filename": gdt_path(f"..\\{mod_rel}\\model_export\\{name}\\{xout.name}")}, "xmodel")
+    view_file = f"{vm['xmodel']}.xmodel_bin" if ra else xout.name
+    xm = clone(mgdt, base["model_entry"], {"filename": gdt_path(f"..\\{mod_rel}\\model_export\\{name}\\{view_file}")}, "xmodel")
     out_entries.append((vm["xmodel"], "xmodel.gdf", xm))
+    anim_fields = {}
+    if ra:
+        out_entries += rust_anim_gdt_entries(w, bo3, mgdt, mod_rel, rust_report, stage)
+        # every stock anim field (vm_ap9_*) -> our default anim, then the explicit mapping
+        stock = wgdt[base["weapon_entry"]]["fields"]
+        default = f"vm_{name}_{ra.get('default_anim', 'idle')}"
+        anim_fields = {k: default for k, v in stock.items() if v.lower().startswith("vm_")}
+        anim_fields.update({k: f"vm_{name}_{v}" for k, v in ra["gdt_anims"].items()})
     if wout:
         wxm = clone(mgdt, wm["model_entry"], {"filename": gdt_path(f"..\\{mod_rel}\\model_export\\{name}\\{wout.name}"),
                                               # one mesh in every LOD slot for now (the stock entry expects 4)
@@ -252,6 +267,7 @@ def build_weapon(w: dict, bo3: Path, mod_name: str, stage: Path, blender: Path) 
     # attachment + weapon
     out_entries.append((f"au_{name}_none", "attachmentunique.gdf", clone(wgdt, base["attachment_entry"], {}, "attachment")))
     fields = dict(w["fields"])
+    fields.update(anim_fields)
     if wout:
         fields["worldModel"] = wm["xmodel"]
     fields.update(snd_fields)
@@ -262,6 +278,68 @@ def build_weapon(w: dict, bo3: Path, mod_name: str, stage: Path, blender: Path) 
     (gdir / f"{name}.gdt").write_text(gdt_text(out_entries), encoding="latin-1", newline="")
     print(f"   {len(out_entries)} entries -> source_data/{name}.gdt")
     return {"name": name, "zm": w.get("zm", {}), "recoil": recoil_values(json.loads((ref / "weapon_data.json").read_text()))}
+
+
+def build_rust_viewmodel(w: dict, ra: dict, ref: Path, bo3: Path, xdir: Path, blender: Path, stage: Path) -> dict:
+    """Rust arms + gun + Rust clips -> <name>_view / <name>_skeleton xmodel_bin and vm_<name>_*.xanim_bin."""
+    import rust_viewmodel
+    name = w["name"]
+    print(f"[{name}] Rust first person: arms + gun + anims")
+    dump = BUILD / f"{name}_skinned.json"
+    log = LOGS / f"{name}_skinned_blender.log"
+    rc = run([blender, "-b", "--factory-startup", "--python", REPO / "tools" / "blender_dump_skinned.py", "--", dump,
+              ref / ra["hands_fbx"], ref / ra["gun_fbx"]], log)
+    if rc != 0 or "DUMP_OK" not in log.read_text(errors="replace"):
+        raise SystemExit(f"skinned mesh dump failed, see build/logs/{log.name}")
+
+    def one(pattern):
+        hits = sorted(ref.glob(pattern + " @*.json"))
+        if not hits:
+            raise SystemExit(f"missing {pattern} in {ref}; run tools/extract_rust.py --weapon {w['rust_weapon']}")
+        return str(hits[0])
+    clips = {}
+    for a in ra["anims"]:
+        if a.get("clip") and a["clip"] not in clips:
+            clips[a["clip"]] = one(f"{ra['clips_dir']}/{a['clip']}")
+    cfg = {"dump": str(dump), "hands_avatar": one(ra["hands_avatar"]), "gun_avatar": one(ra["gun_avatar"]), "clips": clips,
+           "camera_offset": ra["camera_offset"], "aim_point": ra.get("aim_point"), "idle_clip": "idle",
+           "ap9_skeleton": str(bo3 / "model_export/weapons_t7/ap9_gremlin/wpn_t7_smg_ap9_skeleton.XMODEL_BIN"),
+           "ap9_idle": str(bo3 / "xanim_export/t7_viewmodels/ap9/vm_ap9_idle.XANIM_BIN"),
+           "name": name, "gun_body_bone": ra.get("gun_body_bone", "joint14"), "barrel_mesh": ra.get("barrel_mesh", "barrel"),
+           "materials": {k: f"mtl_{name}_{v}" for k, v in w["viewmodel"]["materials"].items()},
+           "hands_material": f"mtl_{name}_hands", "out_dir": str(xdir),
+           "anims": [dict(a, name=f"vm_{name}_{a['name']}") for a in ra["anims"]]}
+    report = rust_viewmodel.build(cfg)
+    for an, info in report["anims"].items():
+        print(f"   {an}: {info['frames']} frames, {info['length']:.2f} s")
+    # arms colour map: Rust picks the skin texture per character at runtime; a flat skin tone for now
+    from PIL import Image
+    img = stage / "images" / name / f"{name}_hands_c.tif"
+    img.parent.mkdir(parents=True, exist_ok=True)
+    Image.new("RGB", (64, 64), tuple(ra.get("skin_color", [196, 150, 122]))).save(img, compression="tiff_lzw")
+    report["hands_image"] = str(img)
+    return report
+
+
+def rust_anim_gdt_entries(w: dict, bo3: Path, mgdt: dict, mod_rel: str, report: dict, stage: Path) -> list:
+    """GDT entries for the Rust first person: skeleton xmodel, one xanim per anim, arms image + material."""
+    name = w["name"]
+    out = []
+
+    def path(f):
+        return gdt_path(f"..\\{mod_rel}\\model_export\\{name}\\{f}")
+    skel_src = "wpn_t7_smg_ap9_skeleton" if "wpn_t7_smg_ap9_skeleton" in mgdt else w["base"]["model_entry"]
+    out.append((f"{name}_skeleton", "xmodel.gdf", clone(mgdt, skel_src, {"filename": path(f"{name}_skeleton.xmodel_bin")}, "skeleton xmodel")))
+    agdt = parse_gdt(bo3 / "xanim_export" / "t7_xanim_viewmodel.gdt")
+    for an in report["anims"]:
+        out.append((an, "xanim.gdf", clone(agdt, "vm_ap9_idle", {"filename": path(f"{an}.xanim_bin"),
+                                                                 "model": path(f"{name}_skeleton.xmodel_bin")}, "xanim")))
+    rel = Path(report["hands_image"]).relative_to(stage)
+    out.append((f"i_{name}_hands_c", "image.gdf", clone(mgdt, w["base"]["image_entries"]["c"],
+                {"baseImage": gdt_path(f"{mod_rel}\\{str(rel).replace('/', chr(92))}")}, "image")))
+    out.append((f"mtl_{name}_hands", "material.gdf", clone(mgdt, w["base"]["material_entry"],
+                {"colorMap": f"i_{name}_hands_c", "normalMap": "", "cosinePowerMap": "", "specColorMap": "", "occMap": ""}, "material")))
+    return out
 
 
 def blender_convert(blender: Path, cfg: dict, tag: str) -> None:
@@ -321,7 +399,7 @@ def find_wav(ref: Path, stem: str) -> Path:
     return hits[0]
 
 
-def build_sounds(w: dict, ref: Path, bo3: Path, stage: Path, mod_name: str) -> dict:
+def build_sounds(w: dict, ref: Path, bo3: Path, stage: Path, mod_name: str, rust_report: dict | None = None) -> dict:
     """Mix Rust sounds into one WAV per BO3 sound event, write aliases, return GDT sound field overrides."""
     import sounds
     name, cfg = w["name"], w["sounds"]
@@ -340,16 +418,27 @@ def build_sounds(w: dict, ref: Path, bo3: Path, stage: Path, mod_name: str) -> d
             rows.append((f"{name}_fire_{who}", p, who == "plr"))
 
     # reloads: Rust parts placed at the borrowed anim's notetracks, scaled to the GDT reload time
+    ra = w.get("rust_anims") or {}
     for event, rc in cfg.get("reloads", {}).items():
-        an = xbin.read_xanim(bo3 / rc["anim"])
-        anim_len = len(an["frames"]) / float(an["framerate"])
-        total = float(w["fields"].get(rc["time_field"], anim_len))
-        k = total / anim_len
-        layers = []
-        for nt in an["notetracks"]:
-            for part in rc["events"].get(nt["name"], []):
-                stem, _, delay = part.partition("@")
-                layers.append((find_wav(ref, stem), nt["frame"] / an["framerate"] * k + float(delay or 0), 1.0))
+        rust_anim = f"vm_{name}_{ra.get('gdt_anims', {}).get('reloadAnim', 'reload')}"
+        if rust_report and ra.get("reload_sound_from_rust_events") and rust_anim in rust_report.get("events", {}):
+            # Rust's own clip events (clip_out, clip_in, ...) at Rust's timing, scaled to the GDT reload time
+            info = rust_report["anims"][rust_anim]
+            anim_len = info["length"]
+            total = float(w["fields"].get(rc["time_field"], anim_len))
+            k = total / anim_len
+            layers = [(find_wav(ref, ev), t * k, 1.0) for t, ev in rust_report["events"][rust_anim]
+                      if list((ref / "audio").glob(f"{ev} @*.wav"))]
+        else:
+            an = xbin.read_xanim(bo3 / rc["anim"])
+            anim_len = len(an["frames"]) / float(an["framerate"])
+            total = float(w["fields"].get(rc["time_field"], anim_len))
+            k = total / anim_len
+            layers = []
+            for nt in an["notetracks"]:
+                for part in rc["events"].get(nt["name"], []):
+                    stem, _, delay = part.partition("@")
+                    layers.append((find_wav(ref, stem), nt["frame"] / an["framerate"] * k + float(delay or 0), 1.0))
         if not layers:
             continue
         for who, ch in (("plr", 2), ("npc", 1)):
