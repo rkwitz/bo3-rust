@@ -4,69 +4,53 @@
 // bo3_rust_wallbuys::remap( spawnable_weapon_spawns ) right before the wall buy structs are turned into weapons.
 // The client side (_bo3_rust_wallbuys.csc) does the same so the clientfield names still match.
 //
-// Toggle: dvar bo3_rust_walls. Empty or "rust" = Rust guns on the walls (default), "bo3" = stock BO3 guns.
-// Set it before loading the map, e.g. in the console: set bo3_rust_walls bo3
+// Dvars (set on the launch line with +set, or in the console before the map loads):
+//   bo3_rust_walls  "" / "rust" = Rust guns on the walls (default), "bo3" = stock BO3 guns
+//   bo3_rust_test   "1" = give every player the first Rust weapon a few seconds after spawning (off by default)
+//   bo3_rust_debug  "0" = hide the on-screen status line this mod prints when you spawn (shown by default for now)
 //
-// Test helper: dvar bo3_rust_test 1 gives every player the Rust SAR a moment after spawning (off by default),
-// so the gun can be tried on any map, with or without a Sheiva wall buy.
+// Weapon definitions (name, cost, ...) come from _bo3_rust_data.gsh, which tools/build.py generates from
+// mod/weapons/*.json and the Rust extraction, so no runtime string tables are needed.
 
+#using scripts\codescripts\struct;
 #using scripts\shared\callbacks_shared;
+#using scripts\shared\system_shared;
 #using scripts\zm\_zm_utility;
 #using scripts\zm\_zm_weapons;
 #using scripts\zm\_bo3_rust_recoil;
 
+#insert scripts\shared\shared.gsh;
+
 #namespace bo3_rust_wallbuys;
 
-#define BO3_RUST_WEAPON_TABLE "gamedata/weapons/zm/bo3_rust_weapons.csv"
-#define BO3_RUST_TEST_WEAPON "rust_sar"
+#insert scripts\zm\_bo3_rust_data.gsh;
 
-function autoexec init_bo3_rust_test()
-{
-	callback::on_spawned( &give_test_weapon );
-}
+REGISTER_SYSTEM( "bo3_rust_wallbuys", &__init__, undefined )
 
-function give_test_weapon()
+function __init__()
 {
-	self endon( "disconnect" );
-	self endon( "death" );
-	if ( GetDvarString( "bo3_rust_test" ) != "1" )
-	{
-		return;
-	}
-	wait 2;	// let the stock spawn loadout go in first
-	register_rust_weapons();
-	weapon = GetWeapon( BO3_RUST_TEST_WEAPON );
-	if ( !self HasWeapon( weapon ) )
-	{
-		self zm_weapons::weapon_give( weapon );
-	}
-	self SwitchToWeapon( weapon );
-}
-
-// BO3 wall buy (zombie_weapon_upgrade value) -> Rust weapon. Extend as more guns are added (docs/WEAPON_MAP.md).
-function get_wall_map()
-{
-	map = [];
-	map[ "ar_marksman" ] = "rust_sar";	// Sheiva -> Semi-Automatic Rifle
-	return map;
+	callback::on_spawned( &on_player_spawned );
 }
 
 function rust_walls_enabled()
 {
-	mode = ToLower( GetDvarString( "bo3_rust_walls" ) );
-	return mode != "bo3";
+	return ToLower( GetDvarString( "bo3_rust_walls" ) ) != "bo3";
 }
 
-// Adds our weapons to level.zombie_weapons (cost, hint, ammo cost) from our own table, once per level.
-// Works on usermaps and stock maps, which load their own weapon tables first.
+// Adds our weapons to level.zombie_weapons (cost, hint, ammo cost) once per level. Safe to call more than once.
 function register_rust_weapons()
 {
-	if ( isdefined( level.bo3_rust_weapons_registered ) )
+	defs = get_rust_weapon_defs();
+	foreach ( def in defs )
 	{
-		return;
+		weapon = GetWeapon( def["name"] );
+		if ( isdefined( level.zombie_weapons ) && isdefined( level.zombie_weapons[ weapon ] ) )
+		{
+			continue;
+		}
+		zm_utility::include_weapon( def["name"], def["in_box"] );
+		zm_weapons::add_zombie_weapon( def["name"], undefined, undefined, def["cost"], def["vo"], undefined, undefined, undefined, false, "" );
 	}
-	level.bo3_rust_weapons_registered = true;
-	zm_weapons::load_weapon_spec_from_table( BO3_RUST_WEAPON_TABLE, 1 );
 }
 
 function remap( spawns )
@@ -76,7 +60,7 @@ function remap( spawns )
 	{
 		return;
 	}
-	map = get_wall_map();
+	map = get_rust_wall_map();
 	foreach ( s in spawns )
 	{
 		if ( isdefined( s.zombie_weapon_upgrade ) && isdefined( map[ s.zombie_weapon_upgrade ] ) )
@@ -84,4 +68,36 @@ function remap( spawns )
 			s.zombie_weapon_upgrade = map[ s.zombie_weapon_upgrade ];
 		}
 	}
+}
+
+function on_player_spawned()
+{
+	self endon( "disconnect" );
+	self endon( "death" );
+
+	register_rust_weapons();
+	wait 3;	// let the stock spawn loadout go in first
+
+	defs = get_rust_weapon_defs();
+	first = GetWeapon( defs[0]["name"] );
+	if ( GetDvarString( "bo3_rust_debug" ) != "0" )
+	{
+		cost = "missing";
+		if ( isdefined( level.zombie_weapons[ first ] ) )
+		{
+			cost = level.zombie_weapons[ first ].cost;
+		}
+		self IPrintLn( "bo3-rust: " + defs[0]["name"] + " cost " + cost + ", walls '" + GetDvarString( "bo3_rust_walls" ) + "', test '" + GetDvarString( "bo3_rust_test" ) + "', recoil '" + GetDvarString( "bo3_rust_recoil" ) + "'" );
+	}
+
+	if ( GetDvarString( "bo3_rust_test" ) != "1" )
+	{
+		return;
+	}
+	for ( tries = 0; tries < 5 && !self HasWeapon( first ); tries++ )
+	{
+		self zm_weapons::weapon_give( first );
+		wait 1;
+	}
+	self SwitchToWeapon( first );
 }

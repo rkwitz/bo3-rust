@@ -4,26 +4,15 @@
 
 #namespace bo3_rust_wallbuys;
 
-function get_wall_map()
-{
-	map = [];
-	map[ "ar_marksman" ] = "rust_sar";	// Sheiva -> Semi-Automatic Rifle
-	return map;
-}
-
-function rust_walls_enabled()
-{
-	mode = ToLower( GetDvarString( "bo3_rust_walls" ) );
-	return mode != "bo3";
-}
+#insert scripts\zm\_bo3_rust_data.gsh;
 
 function remap( spawns )
 {
-	if ( !rust_walls_enabled() )
+	if ( ToLower( GetDvarString( "bo3_rust_walls" ) ) == "bo3" )
 	{
 		return;
 	}
-	map = get_wall_map();
+	map = get_rust_wall_map();
 	foreach ( s in spawns )
 	{
 		if ( isdefined( s.zombie_weapon_upgrade ) && isdefined( map[ s.zombie_weapon_upgrade ] ) )

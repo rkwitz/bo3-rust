@@ -6,10 +6,8 @@
 // bo3-rust: zombies content
 rawfile,dummy.cfg
 
-// Strings and tables
+// Strings
 localize,bo3_rust
-stringtable,gamedata/weapons/zm/bo3_rust_weapons.csv
-stringtable,gamedata/weapons/zm/bo3_rust_recoil.csv
 
 // Wall buy swap: stock _zm_weapons patched by tools/build.py at build time, plus our scripts
 scriptparsetree,scripts/zm/_zm_weapons.gsc
