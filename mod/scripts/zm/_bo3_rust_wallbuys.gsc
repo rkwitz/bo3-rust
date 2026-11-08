@@ -6,7 +6,11 @@
 //
 // Toggle: dvar bo3_rust_walls. Empty or "rust" = Rust guns on the walls (default), "bo3" = stock BO3 guns.
 // Set it before loading the map, e.g. in the console: set bo3_rust_walls bo3
+//
+// Test helper: dvar bo3_rust_test 1 gives every player the Rust SAR a moment after spawning (off by default),
+// so the gun can be tried on any map, with or without a Sheiva wall buy.
 
+#using scripts\shared\callbacks_shared;
 #using scripts\zm\_zm_utility;
 #using scripts\zm\_zm_weapons;
 #using scripts\zm\_bo3_rust_recoil;
@@ -14,6 +18,30 @@
 #namespace bo3_rust_wallbuys;
 
 #define BO3_RUST_WEAPON_TABLE "gamedata/weapons/zm/bo3_rust_weapons.csv"
+#define BO3_RUST_TEST_WEAPON "rust_sar"
+
+function autoexec init_bo3_rust_test()
+{
+	callback::on_spawned( &give_test_weapon );
+}
+
+function give_test_weapon()
+{
+	self endon( "disconnect" );
+	self endon( "death" );
+	if ( GetDvarString( "bo3_rust_test" ) != "1" )
+	{
+		return;
+	}
+	wait 2;	// let the stock spawn loadout go in first
+	register_rust_weapons();
+	weapon = GetWeapon( BO3_RUST_TEST_WEAPON );
+	if ( !self HasWeapon( weapon ) )
+	{
+		self zm_weapons::weapon_give( weapon );
+	}
+	self SwitchToWeapon( weapon );
+}
 
 // BO3 wall buy (zombie_weapon_upgrade value) -> Rust weapon. Extend as more guns are added (docs/WEAPON_MAP.md).
 function get_wall_map()
