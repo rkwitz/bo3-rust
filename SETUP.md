@@ -11,6 +11,8 @@ Run `python tools\doctor.py` at any point to see what's still missing.
    find it and install. It installs into the same BO3 folder (adds `bin\`, `mod_tools\`, `share\`,
    `source_data\`, `model_export\`, `zone_source\`). Then launch **Mod Tools Launcher**
    (`bin\modlauncher.exe`) once so it finishes setup.
+   If Steam put the Mod Tools in a separate `Call of Duty Black Ops III 455130` folder, run
+   `powershell -ExecutionPolicy Bypass -File tools\link_modtools.ps1` to link them into the BO3 folder.
 3. **Rust** (Facepunch), installed and updated. Usually
    `C:\Program Files (x86)\Steam\steamapps\common\Rust`. We only read `Bundles\` from it.
 
