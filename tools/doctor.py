@@ -127,8 +127,11 @@ def main() -> int:
     bo3 = find_game(env, "BO3_DIR", "Call of Duty Black Ops III", "BlackOps3.exe")
     report(bo3 is not None, "Black Ops III", str(bo3) if bo3 else "install on Steam, or set BO3_DIR in .env")
     if bo3:
+        separate = Path(str(bo3) + " 455130")
+        if not (bo3 / "bin" / "linker_modtools.exe").exists() and (separate / "bin" / "linker_modtools.exe").exists():
+            print(f"  [info] Mod Tools are installed separately in {separate}; run tools\\link_modtools.ps1")
         report((bo3 / "bin" / "linker_modtools.exe").exists(), "BO3 Mod Tools (linker)", "Steam > Library > Tools > Call of Duty: Black Ops III - Mod Tools")
-        report((bo3 / "bin" / "asset_property_editor.exe").exists() or (bo3 / "bin" / "ape.exe").exists(), "BO3 Mod Tools (APE)")
+        report((bo3 / "bin" / "asseteditor_modtools.exe").exists(), "BO3 Mod Tools (APE)")
         report((bo3 / "zone_source").is_dir() and (bo3 / "source_data").is_dir(), "Mod Tools source folders", "launch Mod Tools Launcher once")
     rust = find_game(env, "RUST_DIR", "Rust", "RustClient.exe")
     report(rust is not None, "Rust", str(rust) if rust else "install on Steam, or set RUST_DIR in .env")
