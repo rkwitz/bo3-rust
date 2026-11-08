@@ -1,0 +1,47 @@
+# Machine-local settings
+.env
+
+# Never commit game files or anything derived from them
+reference/
+*.ff
+*.xpak
+*.kvp
+*.iwi
+*.xmodel_bin
+*.xmodel_export
+*.xanim_bin
+*.xanim_export
+*.cast
+*.semodel
+*.seanim
+*.fbx
+*.obj
+*.mtl
+*.dds
+*.tga
+*.png
+*.wav
+*.flac
+*.ogg
+*.bundle
+*.assets
+*.unity3d
+
+# Third-party apps go in tools/<App>/ and are never committed (our scripts sit directly in tools/)
+tools/*/
+!tools/lib/
+
+# Build output
+build/
+dist/
+
+# Editors and OS
+.vs/
+.vscode/
+.idea/
+*.user
+*.blend1
+.DS_Store
+Thumbs.db
+__pycache__/
+logs/

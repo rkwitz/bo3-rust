@@ -1,0 +1,33 @@
+# Roadmap
+
+## M0: Workspace (now)
+- [x] Repo layout, .gitignore that keeps every game file out, setup notes
+- [x] `tools/doctor.py` checks games, Mod Tools and apps
+- [ ] GitHub repo created and first push
+
+## M1: One Rust gun in BO3, end to end
+- Extract one Rust gun (Semi-Automatic Rifle) with AssetRipper into `reference/rust/`
+- Clean up in Blender, attach to a BO3 viewmodel rig, export `xmodel_export` + basic anims
+- Weapon GDT entry in APE, link with the Mod Tools, buy it off a wall on a stock map
+- Script that build into `tools/build.py` so it's repeatable from a fresh clone
+
+## M2: Wall buys
+- Replace every BO3 wall buy with its Rust counterpart from `docs/WEAPON_MAP.md`
+- Chalk outlines / hint strings show the Rust gun
+- Toggle (mod option / dvar) to switch wall buys between Rust and BO3 guns
+
+## M3: Mystery Box
+- Box pool = Rust guns only (default)
+- Option for a mixed pool (Rust + BO3)
+- Pack-a-Punch versions of Rust guns (camo, name, damage tiers)
+
+## M4: BO2 feel
+- Perk limit of 4, BO2-style perk costs and jingles' timing (no BO2 assets, behaviour only)
+- No Gobblegums by default; BO2-style power-up drop rate
+- Movement closer to BO2: no thrust jump / wall run / slide boost in zombies
+- Round pacing, zombie health curve and box behaviour tuned to BO2 values
+- HUD tweaks (round counter, points) toward BO2 layout
+
+## Later
+- Rust sounds per gun, Rust-style reload anims retargeted
+- Workshop-free install script for private play

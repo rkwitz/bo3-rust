@@ -1,0 +1,15 @@
+{
+  "_comment": "Pinned versions. Bump these deliberately and commit the change, so every contributor builds the same thing. Empty values get filled in once the tool is installed and tested.",
+  "games": {
+    "bo3": { "steam_app_id": 311210, "mod_tools_app_id": 455130 },
+    "rust": { "steam_app_id": 252490, "build_id": "" }
+  },
+  "tools": {
+    "AssetRipper": { "repo": "https://github.com/AssetRipper/AssetRipper", "version": "" },
+    "AssetStudio": { "repo": "https://github.com/aelurum/AssetStudio", "version": "" },
+    "Blender": { "version": "4.2 LTS or newer" },
+    "BlenderCoD": { "repo": "https://github.com/CoDEmanX/blender-cod", "version": "" },
+    "Cast": { "repo": "https://github.com/dtzxporter/cast", "version": "" },
+    "BO3Enhanced": { "repo": "https://github.com/shiversoftdev/BO3Enhanced", "version": "", "optional": true }
+  }
+}
