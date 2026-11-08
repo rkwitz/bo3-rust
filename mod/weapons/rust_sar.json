@@ -34,8 +34,15 @@
       "tag_bolt_animate": "model_export/weapons_t7/ap9_gremlin/wpn_t7_smg_ap9_view.XMODEL_BIN"
     },
     "bone_groups": {
-      "tag_clip": ["magazine", "joint10", "bullet", "joint12"],
-      "tag_bolt_animate": ["bolt"]
+      "tag_clip": [
+        "magazine",
+        "joint10",
+        "bullet",
+        "joint12"
+      ],
+      "tag_bolt_animate": [
+        "bolt"
+      ]
     },
     "trigger_group": "trigger",
     "barrel_mesh": "barrel",
@@ -55,9 +62,8 @@
   },
   "fields": {
     "_comment": "Overrides on the cloned smg_standard_mp entry. Damage is a first guess for zombies, to tune in game.",
-    "displayName": "WEAPON_SMG_STANDARD",
+    "displayName": "BO3_RUST_RUST_SAR",
     "gunModel": "rust_sar_view",
-    "worldModel": "wpn_t7_smg_ap9_world",
     "attachViewModel5": "",
     "attachWorldModel5": "",
     "ammoName": "rust_sar",
@@ -107,5 +113,94 @@
     "acv_stalker": "",
     "acv_steadyaim": "",
     "acv_suppressed": ""
+  },
+  "worldmodel": {
+    "_comment": "Third-person model. BO3 world guns are about 0.9x their viewmodel (AP9: muzzle 12.3 vs 13.7 in), so the SAR is scaled to match and its muzzle placed at 0.9x the viewmodel's tag_flash, bore at the AP9 world model's height.",
+    "fbx": "fbx/FBX_Animator/w_sar_rigged/w_sar_rigged.fbx",
+    "xmodel": "rust_sar_world",
+    "scale": 0.9,
+    "mesh_include": "_LOD0$",
+    "barrel_mesh": "barrel",
+    "model_entry": "wpn_t7_smg_ap9_world",
+    "align_to": {
+      "model": "model_export/weapons_t7/ap9_gremlin/wpn_t7_smg_ap9_lod0.XMODEL_BIN",
+      "barrel_material": "mtl_wpn_t7_smg_ap9_barrel"
+    },
+    "materials": {
+      "main": "main",
+      "barrel": "barrel",
+      "stock": "stock",
+      "handle": "gripmag",
+      "magazine": "gripmag"
+    }
+  },
+  "sounds": {
+    "_comment": "Rust WAVs (reference/rust/<weapon>/audio, by file name prefix) mixed by build.py into one WAV per BO3 sound event. Gunshot: Rust layers body+mech+tail per variant (BO3 picks a variant at random). Reloads: Rust parts placed at the notetracks of the AP9 anim we borrow, stretched to the GDT reload time; 'name@0.25' = 0.25 s after the notetrack.",
+    "fire": {
+      "variants": [
+        "01",
+        "02",
+        "03"
+      ],
+      "layers": [
+        [
+          "semi-auto-rifle-gunshot-body-{n}",
+          0,
+          1.0
+        ],
+        [
+          "semi-auto-rifle-gunshot-mech-{n}",
+          0,
+          0.8
+        ],
+        [
+          "semi-auto-rifle-gunshot-tail-outdoor-{n}",
+          0,
+          0.6
+        ]
+      ]
+    },
+    "reloads": {
+      "reload": {
+        "anim": "xanim_export/t7_viewmodels/ap9/vm_ap9_reload.XANIM_BIN",
+        "time_field": "reloadTime",
+        "events": {
+          "clip_out": [
+            "clip_out"
+          ],
+          "clip_in": [
+            "clip_in",
+            "clip_slap@0.3"
+          ]
+        }
+      },
+      "reload_empty": {
+        "anim": "xanim_export/t7_viewmodels/ap9/vm_ap9_reload_empty.XANIM_BIN",
+        "time_field": "reloadEmptyTime",
+        "events": {
+          "clip_out": [
+            "clip_out"
+          ],
+          "clip_in": [
+            "clip_in",
+            "clip_slap@0.3"
+          ],
+          "rechamber pull back": [
+            "bolt_back"
+          ],
+          "rechamber release": [
+            "bolt_forward"
+          ]
+        }
+      }
+    },
+    "simple": {
+      "raise": [
+        "sar-deploy"
+      ],
+      "first_raise": [
+        "sar-deploy"
+      ]
+    }
   }
 }

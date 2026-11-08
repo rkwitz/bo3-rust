@@ -20,3 +20,5 @@ Our scripts sit directly in here and are committed. Third-party apps go in their
 - `build.py` — builds the mod: converts each weapon in `mod/weapons/*.json` (textures -> .tif, viewmodel ->
   xmodel_export, GDT cloned from your Mod Tools' stock entries + our overrides), copies into
   `<BO3_DIR>\mods\<MOD_NAME>\`, runs `gdtdb /update` and `linker_modtools.exe`. `--no-link` stops before the Mod Tools.
+- `sounds.py` — stdlib WAV mixer used by `build.py`: layers Rust's gunshot parts into one file per variant and
+  places reload parts at the borrowed anim's notetracks; writes 16-bit 48 kHz (the linker rejects other rates).

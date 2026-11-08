@@ -20,6 +20,7 @@ Axes: after Blender's FBX import the Rust gun points down -Y with +Z up, so BO3 
 CoD triangles wind clockwise and use flipped V, so corners are reversed and v -> 1 - v.
 """
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -42,13 +43,14 @@ def main():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.ops.import_scene.fbx(filepath=cfg["fbx"])
     skip = set(cfg.get("skip_meshes", []))
+    include = re.compile(cfg.get("mesh_include", ".*"))
     groups_to_bone = {g: b for b, gs in cfg["bone_groups"].items() for g in gs}
 
     # Gather triangles in BO3 space (before alignment)
     parts = []
     for o in sorted((o for o in bpy.data.objects if o.type == "MESH"), key=lambda o: o.name):
-        base = o.name.split("_LOD")[0].split(".")[0]
-        if base in skip or o.name in skip:
+        base = re.sub(r"_(LOD\d+|HIGH)$", "", o.name.split(".")[0])
+        if base in skip or o.name in skip or not include.search(o.name):
             continue
         me = o.data.copy()
         bm = bmesh.new(); bm.from_mesh(me)
@@ -75,16 +77,22 @@ def main():
         parts.append({"name": o.name, "base": base, "verts": verts, "tris": tris})
 
     # Alignment: trigger centre to cfg trigger x, bore line to y=0 / cfg bore_z
-    trig = [v["pos"] for p in parts for v in p["verts"] if v["group"] == cfg.get("trigger_group", "trigger")]
+    al = cfg["align"]
     barrel = [v["pos"] for p in parts if p["base"] == cfg.get("barrel_mesh", "barrel") for v in p["verts"]]
-    if not trig or not barrel:
-        raise SystemExit("couldn't find trigger verts or barrel mesh for alignment")
-    tc = [sum(p[i] for p in trig) / len(trig) for i in range(3)]
+    if not barrel:
+        raise SystemExit("couldn't find the barrel mesh for alignment")
     bmin = [min(p[i] for p in barrel) for i in range(3)]
     bmax = [max(p[i] for p in barrel) for i in range(3)]
     bore_y, bore_z = (bmin[1] + bmax[1]) / 2, (bmin[2] + bmax[2]) / 2
-    al = cfg["align"]
-    t = (al["trigger"][0] - tc[0], -bore_y, al["bore_z"] - bore_z)
+    tc = None
+    if "muzzle_x" in al:  # world models: no trigger bone, so place the muzzle
+        t = (al["muzzle_x"] - bmax[0], -bore_y, al["bore_z"] - bore_z)
+    else:
+        trig = [v["pos"] for p in parts for v in p["verts"] if v["group"] == cfg.get("trigger_group", "trigger")]
+        if not trig:
+            raise SystemExit("couldn't find trigger verts for alignment")
+        tc = [sum(p[i] for p in trig) / len(trig) for i in range(3)]
+        t = (al["trigger"][0] - tc[0], -bore_y, al["bore_z"] - bore_z)
     mv = lambda p: (p[0] + t[0], p[1] + t[1], p[2] + t[2])  # noqa: E731
 
     # Bones: root tag_weapon at origin, anim-driven tags at the stock bind poses, our own tags where the SAR has them

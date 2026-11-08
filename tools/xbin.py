@@ -33,7 +33,7 @@ MAT_PARAMS = [("COLOR", 0x6DD8, 4, "B"), ("TRANSPARENCY", 0x6DAB, 16, "f"), ("AM
               ("PHONG", 0x5CD2, 4, "f")]
 # xanim
 NUMPARTS, PART_DEF, FRAMERATE, NUMFRAMES, FRAME, PART_POSE = 0x9279, 0x360B, 0x92D3, 0xB917, 0xC723, 0x745A
-NUMKEYS, NOTETRACK_KEY = 0x7A6C, 0x4643  # notetracks: NUMKEYS n then FRAME/"name" pairs (see _read_notes)
+NUMKEYS, NOTETRACK = 0x7A6C, 0x1675  # NUMKEYS n, then NOTETRACK + uint32 frame + "name"
 
 
 # ---------------------------------------------------------------- LZ4
@@ -223,7 +223,15 @@ def read_xanim(path) -> dict:
             pi = r.head(PART_POSE)
             parts[pi] = _pose(r)
         a["frames"].append({"index": fi, "parts": parts})
-    a["_trailing"] = r.d[r.i:].hex()  # notetracks (NUMKEYS ...) kept raw; 0 keys in most vm anims
+    # notetracks: NUMKEYS n, then n x (NOTETRACK chunk, uint32 frame, "name")
+    if r.more() and r.peek() == NUMKEYS:
+        for _ in range(r.head(NUMKEYS)):
+            if not r.more() or r.peek() != NOTETRACK:
+                break
+            r.head(NOTETRACK)
+            fr = r.u32()
+            a["notetracks"].append({"frame": fr, "name": r.s()})
+    a["_trailing"] = r.d[r.i:].hex()
     return a
 
 

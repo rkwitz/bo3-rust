@@ -1,0 +1,8 @@
+VERSION             "1"
+CONFIG              "C:	rees\cod3\cod3in\StringEd.cfg"
+FILENOTES           "bo3-rust localized strings"
+
+REFERENCE           RUST_SAR
+LANG_ENGLISH        "Semi-Automatic Rifle"
+
+ENDMARKER

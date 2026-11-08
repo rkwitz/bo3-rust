@@ -190,15 +190,29 @@ def build_weapon(w: dict, bo3: Path, mod_name: str, stage: Path, blender: Path) 
            "bone_groups": vm["bone_groups"], "fixed_bones": fixed,
            "trigger_group": vm.get("trigger_group", "trigger"), "barrel_mesh": vm.get("barrel_mesh", "barrel"),
            "materials": {k: f"mtl_{name}_{v}" for k, v in vm["materials"].items()}}
-    cfg_path = BUILD / f"{name}_viewmodel.json"
-    cfg_path.write_text(json.dumps(cfg, indent=2))
-    rc = run([blender, "-b", "--factory-startup", "--python", REPO / "tools" / "blender_rust_viewmodel.py", "--", cfg_path],
-             LOGS / f"{name}_blender.log")
-    if rc != 0 or not xout.exists() or "XMODEL_OK" not in (LOGS / f"{name}_blender.log").read_text(errors="replace"):
-        raise SystemExit(f"Blender conversion failed, see build/logs/{name}_blender.log")
-    errs = xbin.check_xmodel(xbin.read_xmodel(xout))
-    if errs:
-        raise SystemExit("exported model failed checks: " + "; ".join(errs))
+    blender_convert(blender, cfg, f"{name}_viewmodel")
+    view_report = json.loads((xdir / f"{vm['xmodel']}.json").read_text())
+
+    wm = w.get("worldmodel")
+    wout = None
+    if wm:
+        print(f"[{name}] world model -> xmodel_bin (Blender)")
+        wref = xbin.read_xmodel(bo3 / wm["align_to"]["model"])
+        _, wbmn, wbmx = material_stats(wref, wm["align_to"]["barrel_material"])
+        scale = float(wm.get("scale", 0.9))
+        wout = xdir / f"{wm['xmodel']}.xmodel_bin"
+        wcfg = {"fbx": str(ref / wm["fbx"]), "out": str(wout), "report": str(xdir / f"{wm['xmodel']}.json"),
+                "units_per_blender_unit": vm.get("units_per_blender_unit", 3937.0) * scale,
+                "align": {"muzzle_x": view_report["bones"]["tag_flash"][0] * scale, "bore_z": (wbmn[2] + wbmx[2]) / 2},
+                "mesh_include": wm.get("mesh_include", ".*"), "bone_groups": {}, "fixed_bones": {},
+                "barrel_mesh": wm.get("barrel_mesh", "barrel"),
+                "materials": {k: f"mtl_{name}_{v}" for k, v in wm["materials"].items()}}
+        blender_convert(blender, wcfg, f"{name}_worldmodel")
+
+    snd_fields = {}
+    if w.get("sounds"):
+        print(f"[{name}] sounds")
+        snd_fields = build_sounds(w, ref, bo3, stage, mod_name)
 
     print(f"[{name}] GDT")
     base = w["base"]
@@ -209,6 +223,13 @@ def build_weapon(w: dict, bo3: Path, mod_name: str, stage: Path, blender: Path) 
     # xmodel
     xm = clone(mgdt, base["model_entry"], {"filename": gdt_path(f"..\\{mod_rel}\\model_export\\{name}\\{xout.name}")}, "xmodel")
     out_entries.append((vm["xmodel"], "xmodel.gdf", xm))
+    if wout:
+        wxm = clone(mgdt, wm["model_entry"], {"filename": gdt_path(f"..\\{mod_rel}\\model_export\\{name}\\{wout.name}"),
+                                              # one mesh in every LOD slot for now (the stock entry expects 4)
+                                              "mediumLod": gdt_path(f"..\\{mod_rel}\\model_export\\{name}\\{wout.name}"),
+                                              "lowLod": gdt_path(f"..\\{mod_rel}\\model_export\\{name}\\{wout.name}"),
+                                              "lowestLod": gdt_path(f"..\\{mod_rel}\\model_export\\{name}\\{wout.name}")}, "world xmodel")
+        out_entries.append((wm["xmodel"], "xmodel.gdf", wxm))
     # images + materials
     map_field = {"c": "colorMap", "n": "normalMap", "g": "cosinePowerMap", "s": "specColorMap", "o": "occMap"}
     for key, maps in tex.items():
@@ -222,13 +243,165 @@ def build_weapon(w: dict, bo3: Path, mod_name: str, stage: Path, blender: Path) 
         out_entries.append((f"mtl_{name}_{key}", "material.gdf", clone(mgdt, base["material_entry"], mat_over, "material")))
     # attachment + weapon
     out_entries.append((f"au_{name}_none", "attachmentunique.gdf", clone(wgdt, base["attachment_entry"], {}, "attachment")))
-    wf = clone(wgdt, base["weapon_entry"], w["fields"], "weapon")
+    fields = dict(w["fields"])
+    if wout:
+        fields["worldModel"] = wm["xmodel"]
+    fields.update(snd_fields)
+    wf = clone(wgdt, base["weapon_entry"], fields, "weapon")
     out_entries.append((w["asset"], wgdt[base["weapon_entry"]]["type"], wf))
     gdir = stage / "source_data"
     gdir.mkdir(parents=True, exist_ok=True)
     (gdir / f"{name}.gdt").write_text(gdt_text(out_entries), encoding="latin-1", newline="")
     print(f"   {len(out_entries)} entries -> source_data/{name}.gdt")
-    return w["asset"]
+    return recoil_row(name, json.loads((ref / "weapon_data.json").read_text()))
+
+
+def blender_convert(blender: Path, cfg: dict, tag: str) -> None:
+    cfg_path = BUILD / f"{tag}.json"
+    cfg_path.write_text(json.dumps(cfg, indent=2))
+    log = LOGS / f"{tag}_blender.log"
+    rc = run([blender, "-b", "--factory-startup", "--python", REPO / "tools" / "blender_rust_viewmodel.py", "--", cfg_path], log)
+    out = Path(cfg["out"])
+    if rc != 0 or not out.exists() or "XMODEL_OK" not in log.read_text(errors="replace"):
+        raise SystemExit(f"Blender conversion failed, see build/logs/{log.name}")
+    errs = xbin.check_xmodel(xbin.read_xmodel(out))
+    if errs:
+        raise SystemExit(f"{out.name} failed checks: " + "; ".join(errs))
+
+
+RECOIL_HEADER = "weapon,pitch_min,pitch_max,yaw_min,yaw_max,time_to_take,ads_scale,movement_penalty"
+
+
+def recoil_row(name: str, data: dict) -> str:
+    """Rust RecoilProperties -> one row of gamedata/weapons/zm/bo3_rust_recoil.csv. Uses the newRecoilOverride
+    profile when Rust has one (that's what current Rust plays)."""
+    r = data.get("recoil_new_override") or data["recoil"]
+    lo, hi = sorted((r["recoilPitchMin"], r["recoilPitchMax"]))
+    ylo, yhi = sorted((r["recoilYawMin"], r["recoilYawMax"]))
+    t = (r["timeToTakeMin"] + r["timeToTakeMax"]) / 2
+    vals = [lo, hi, ylo, yhi, t, r["ADSScale"], r["movementPenalty"]]
+    return name + "," + ",".join(f"{v:g}" for v in vals)
+
+
+def find_wav(ref: Path, stem: str) -> Path:
+    hits = sorted((ref / "audio").glob(f"{stem} @*.wav")) or sorted((ref / "audio").glob(f"{stem}*.wav"))
+    if not hits:
+        raise SystemExit(f"no {stem}*.wav in {ref / 'audio'}")
+    return hits[0]
+
+
+def build_sounds(w: dict, ref: Path, bo3: Path, stage: Path, mod_name: str) -> dict:
+    """Mix Rust sounds into one WAV per BO3 sound event, write aliases, return GDT sound field overrides."""
+    import sounds
+    name, cfg = w["name"], w["sounds"]
+    out = stage / "sound_assets" / name
+    rows = []  # (alias, wav path, is_player)
+    def rel(p: Path) -> str:
+        return f"..\\mods\\{mod_name}\\" + str(p.relative_to(stage)).replace("/", "\\")
+
+    # gunshot: each variant = its layers mixed; same alias name on each = random pick
+    fire = cfg["fire"]
+    for v in fire["variants"]:
+        layers = [(find_wav(ref, stem.format(n=v)), float(off), float(gain)) for stem, off, gain in fire["layers"]]
+        for who, ch in (("plr", 2), ("npc", 1)):
+            p = out / f"fire_{who}_{v}.wav"
+            sounds.mix(layers, p, channels=ch)
+            rows.append((f"{name}_fire_{who}", p, who == "plr"))
+
+    # reloads: Rust parts placed at the borrowed anim's notetracks, scaled to the GDT reload time
+    for event, rc in cfg.get("reloads", {}).items():
+        an = xbin.read_xanim(bo3 / rc["anim"])
+        anim_len = len(an["frames"]) / float(an["framerate"])
+        total = float(w["fields"].get(rc["time_field"], anim_len))
+        k = total / anim_len
+        layers = []
+        for nt in an["notetracks"]:
+            for part in rc["events"].get(nt["name"], []):
+                stem, _, delay = part.partition("@")
+                layers.append((find_wav(ref, stem), nt["frame"] / an["framerate"] * k + float(delay or 0), 1.0))
+        if not layers:
+            continue
+        for who, ch in (("plr", 2), ("npc", 1)):
+            p = out / f"{event}_{who}.wav"
+            sounds.mix(layers, p, channels=ch)
+            rows.append((f"{name}_{event}_{who}", p, who == "plr"))
+        print(f"   {event}: {len(layers)} parts over {total:.2f} s (anim x{k:.2f})")
+
+    for event, stems in cfg.get("simple", {}).items():
+        layers = [(find_wav(ref, s), 0.0, 1.0) for s in stems]
+        for who, ch in (("plr", 2), ("npc", 1)):
+            p = out / f"{event}_{who}.wav"
+            sounds.mix(layers, p, channels=ch)
+            rows.append((f"{name}_{event}_{who}", p, who == "plr"))
+
+    # alias CSV (columns from your Mod Tools' example alias file) + zone config
+    header = (bo3 / "share/raw/sound/aliases/user_aliases.csv").read_text(encoding="latin-1").splitlines()[0].rstrip(",").split(",")
+    aliases = stage / "sound" / "aliases" / f"{mod_name}.csv"
+    aliases.parent.mkdir(parents=True, exist_ok=True)
+    lines = [",".join(header)] if not aliases.exists() else aliases.read_text(encoding="latin-1").splitlines()
+    for alias, p, plr in rows:
+        vals = {"Name": alias, "FileSpec": rel(p), "Template": "UIN_MOD", "Bus": "bus_fx",
+                "VolumeGroup": "grp_weapon" if plr else "grp_weapon_3p", "VolMin": "92", "VolMax": "95",
+                "LimitCount": "6", "LimitType": "oldest", "PitchMin": "-30", "PitchMax": "30",
+                "PanType": "2d" if plr else "3d", "DuckGroup": "snp_wpn_1p" if plr else "",
+                "DistMin": "" if plr else "120", "DistMaxDry": "" if plr else "8000", "DistMaxWet": "" if plr else "10000"}
+        lines.append(",".join(vals.get(h, "") for h in header))
+    aliases.write_text("\r\n".join(lines) + "\r\n", encoding="latin-1")
+    # The sound zone must be named like the fastfile it goes in (zm_mod), and alias files are looked up relative to
+    # <BO3_DIR>/share/raw/sound/aliases, so point back up into our mod folder.
+    szc = stage / "sound" / "zoneconfig" / "zm_mod.szc"
+    szc.parent.mkdir(parents=True, exist_ok=True)
+    alias_rel = f"../../../../mods/{mod_name}/sound/aliases/{mod_name}.csv"
+    szc.write_text(json.dumps({"Name": "zm_mod", "Parent": "", "IsStandalone": True, "IsShipped": True,
+                               "NoStreamBank": False, "OptimizePoint": False, "MapFile": "",
+                               "Sources": [{"Type": "ALIAS", "Name": mod_name, "Filename": alias_rel, "Specs": []}],
+                               "Ducks": [], "MusicFiles": []}, indent=1))
+    print(f"   {len(rows)} aliases -> sound/aliases/{mod_name}.csv")
+    a = lambda ev, who: f"{name}_{ev}_{who}"  # noqa: E731
+    fields = {"fireSound": a("fire", "npc"), "fireSoundPlayer": a("fire", "plr"),
+              "lastShotSound": a("fire", "npc"), "lastShotSoundPlayer": a("fire", "plr")}
+    for gdt_field, ev in (("reloadSound", "reload"), ("reloadEmptySound", "reload_empty"),
+                          ("raiseSound", "raise"), ("firstRaiseSound", "first_raise")):
+        if any(r[0] == a(ev, "plr") for r in rows):
+            fields[gdt_field] = a(ev, "npc"); fields[gdt_field + "Player"] = a(ev, "plr")
+    return fields
+
+
+USING_ANCHOR = "#using scripts\\zm\\_zm_utility;"
+REMAP_ANCHOR = "\tlocation = level.scr_zm_map_start_location;"
+
+
+def patch_zm_weapons(bo3: Path, stage: Path) -> None:
+    """Copy scripts/zm/_zm_weapons.gsc/.csc from your Mod Tools and add two lines to each: a #using of our
+    _bo3_rust_wallbuys script and a call to bo3_rust_wallbuys::remap() just before the wall buy structs are
+    matched to the game mode (init_spawnable_weapon_upgrade() on the server, init() on the client).
+    No Treyarch script is stored in this repo; the patched copies exist only in the build."""
+    for ext in ("gsc", "csc"):
+        src = bo3 / "share" / "raw" / "scripts" / "zm" / f"_zm_weapons.{ext}"
+        text = src.read_text(encoding="latin-1")
+        nl = "\r\n" if "\r\n" in text else "\n"
+        u_anchor = USING_ANCHOR
+        r_anchor = REMAP_ANCHOR
+        if text.count(u_anchor) != 1 or text.count(r_anchor) != 1:
+            raise SystemExit(f"{src.name}: patch anchors not found exactly once; has the Mod Tools script changed?")
+        # The Mod Tools don't ship every stock script (e.g. scripts/zm/_bb.gsc). A #using of a missing file stops the
+        # compiler, so drop it when this script never calls into that namespace; the real one still loads in game.
+        raw = bo3 / "share" / "raw"
+        for m in re.finditer(r"^#using\s+([^;\s]+);[^\r\n]*\r?\n", text, re.M):
+            inc = m.group(1)
+            if (raw / (inc.replace("\\", "/") + "." + ext)).exists():
+                continue
+            ns = inc.split("\\")[-1].lstrip("_")
+            if re.search(rf"\b{re.escape(ns)}::", text):
+                raise SystemExit(f"{src.name}: uses {inc} (not in the Mod Tools) and calls {ns}::; can't patch safely")
+            text = text.replace(m.group(0), f"// bo3-rust: removed unused #using {inc}; (no source in the Mod Tools){nl}", 1)
+            print(f"   {src.name}: dropped unused #using {inc}")
+        text = text.replace(u_anchor, u_anchor + nl + "#using scripts\\zm\\_bo3_rust_wallbuys; // bo3-rust", 1)
+        text = text.replace(r_anchor, "\tbo3_rust_wallbuys::remap( spawnable_weapon_spawns ); // bo3-rust: Rust wall buys" + nl + nl + r_anchor, 1)
+        out = stage / "scripts" / "zm" / f"_zm_weapons.{ext}"
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(text, encoding="latin-1", newline="")
+        print(f"   {out.relative_to(stage)}")
 
 
 def main() -> int:
@@ -249,20 +422,30 @@ def main() -> int:
     stage.mkdir(parents=True)
     print(f"BO3 {bo3}\nmod {mod_name}\nstage {stage}\n")
 
+    recoil_rows = []
     for wj in sorted((MOD_SRC / "weapons").glob("*.json")):
         w = json.loads(wj.read_text())
         if a.only_weapon and w["name"] != a.only_weapon:
             continue
-        build_weapon(w, bo3, mod_name, stage, blender)
+        recoil_rows.append(build_weapon(w, bo3, mod_name, stage, blender))
 
-    for sub in ("zone_source", "scripts", "gamedata", "sound"):
+    for sub in ("zone_source", "scripts", "gamedata", "sound", "english"):
         if (MOD_SRC / sub).is_dir():
             shutil.copytree(MOD_SRC / sub, stage / sub, dirs_exist_ok=True)
+
+    print("\n[tables] recoil")
+    rt = stage / "gamedata" / "weapons" / "zm" / "bo3_rust_recoil.csv"
+    rt.parent.mkdir(parents=True, exist_ok=True)
+    rt.write_text("\r\n".join([RECOIL_HEADER, *recoil_rows]) + "\r\n")
+    print("   " + "\n   ".join(recoil_rows))
+
+    print("\n[scripts] patching stock _zm_weapons for the wall buy swap")
+    patch_zm_weapons(bo3, stage)
 
     dest = bo3 / "mods" / mod_name
     print(f"\n[copy] {stage} -> {dest}")
     dest.mkdir(parents=True, exist_ok=True)
-    for sub in ("zone_source", "scripts", "gamedata", "sound", "source_data", "model_export", "images"):
+    for sub in ("zone_source", "scripts", "gamedata", "sound", "sound_assets", "english", "source_data", "model_export", "images"):
         if (dest / sub).exists():
             shutil.rmtree(dest / sub)  # only folders this build owns
         if (stage / sub).exists():
