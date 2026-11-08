@@ -1,0 +1,111 @@
+{
+  "_comment": "Rust Semi-Automatic Rifle as a BO3 zombies weapon. tools/build.py turns this into a GDT by cloning the stock entries named in 'base' from YOUR Mod Tools install and applying 'fields'. Only our values live here. Stats come from reference/rust/semi_auto_rifle/weapon_data.json (Rust: 0.175 s repeat delay = 343 rpm, semi-auto, 16 rounds, 4.4 s reload, 40 dmg/shot, damage falls to 0.8x between 20 and 100 m).",
+  "name": "rust_sar",
+  "asset": "rust_sar_zm",
+  "rust_weapon": "semi_auto_rifle",
+  "base": {
+    "weapon_gdt": "source_data/smg_standard.gdt",
+    "weapon_entry": "smg_standard_mp",
+    "attachment_entry": "au_smg_standard_none",
+    "model_gdt": "model_export/wpn_t7_smg_ap9.gdt",
+    "material_entry": "mtl_wpn_t7_smg_ap9_bolt",
+    "image_entries": {
+      "c": "i_wpn_t7_smg_ap9_bolt_c",
+      "n": "i_wpn_t7_smg_ap9_bolt_n",
+      "g": "i_wpn_t7_smg_ap9_bolt_g",
+      "s": "i_wpn_t7_smg_ap9_bolt_s",
+      "o": "i_wpn_t7_smg_ap9_bolt_o"
+    },
+    "model_entry": "wpn_t7_smg_ap9_view"
+  },
+  "viewmodel": {
+    "fbx": "fbx/FBX_Animator/v_sar/v_sar.fbx",
+    "xmodel": "rust_sar_view",
+    "units_per_blender_unit": 3937.0,
+    "align_to": {
+      "_comment": "Line the SAR up with the AP9 (Kuda) so the AP9 viewmodel anims hold it: trigger centre and bore height measured from wpn_t7_smg_ap9_view by build.py.",
+      "model": "model_export/weapons_t7/ap9_gremlin/wpn_t7_smg_ap9_view.XMODEL_BIN",
+      "trigger_material": "mtl_wpn_t7_smg_ap9_trigger",
+      "barrel_material": "mtl_wpn_t7_smg_ap9_barrel"
+    },
+    "anim_bones_from": {
+      "_comment": "Bones the AP9 anims drive get the AP9 bind pose, so the mag and bolt stay put at idle.",
+      "tag_clip": "model_export/weapons_t7/ap9_gremlin/wpn_t7_smg_ap9_mag_view.XMODEL_BIN",
+      "tag_bolt_animate": "model_export/weapons_t7/ap9_gremlin/wpn_t7_smg_ap9_view.XMODEL_BIN"
+    },
+    "bone_groups": {
+      "tag_clip": ["magazine", "joint10", "bullet", "joint12"],
+      "tag_bolt_animate": ["bolt"]
+    },
+    "trigger_group": "trigger",
+    "barrel_mesh": "barrel",
+    "materials": {
+      "main": "main",
+      "barrel": "barrel",
+      "stock": "stock",
+      "grip_mag": "gripmag"
+    }
+  },
+  "textures": {
+    "_comment": "Rust texture (by name prefix in reference/rust/<weapon>/textures) -> BO3 image maps. sg = Unity specular (RGB) + smoothness (A).",
+    "main": "sar_main",
+    "barrel": "sar_barrel",
+    "stock": "sar_stock",
+    "gripmag": "sar_gripmag"
+  },
+  "fields": {
+    "_comment": "Overrides on the cloned smg_standard_mp entry. Damage is a first guess for zombies, to tune in game.",
+    "displayName": "WEAPON_SMG_STANDARD",
+    "gunModel": "rust_sar_view",
+    "worldModel": "wpn_t7_smg_ap9_world",
+    "attachViewModel5": "",
+    "attachWorldModel5": "",
+    "ammoName": "rust_sar",
+    "clipName": "rust_sar",
+    "weaponClass": "rifle",
+    "fireType": "Single Shot",
+    "fireTime": "0.175",
+    "lastFireTime": "0.175",
+    "clipSize": "16",
+    "ammoCountClipRelative": "1",
+    "maxAmmo": "10",
+    "startAmmo": "10",
+    "reloadTime": "3.2",
+    "reloadEmptyTime": "4.4",
+    "damage": "150",
+    "damage2": "140",
+    "damage3": "130",
+    "damage4": "120",
+    "damage5": "120",
+    "minDamage": "120",
+    "maxDamageRange": "787",
+    "damageRange2": "1500",
+    "damageRange3": "2500",
+    "damageRange4": "3500",
+    "damageRange5": "3937",
+    "minDamageRange": "3937",
+    "hipViewKickPitchMin": "0",
+    "hipViewKickPitchMax": "0",
+    "hipViewKickYawMin": "0",
+    "hipViewKickYawMax": "0",
+    "hipViewKickCenterSpeed": "0",
+    "hipViewKickMinMagnitude": "0",
+    "adsViewKickPitchMin": "0",
+    "adsViewKickPitchMax": "0",
+    "adsViewKickYawMin": "0",
+    "adsViewKickYawMax": "0",
+    "adsViewKickCenterSpeed": "0",
+    "adsViewKickMinMagnitude": "0",
+    "camo": "",
+    "acv_extbarrel": "",
+    "acv_extclip": "",
+    "acv_fastreload": "",
+    "acv_fmj": "",
+    "acv_grip": "",
+    "acv_quickdraw": "",
+    "acv_rf": "",
+    "acv_stalker": "",
+    "acv_steadyaim": "",
+    "acv_suppressed": ""
+  }
+}

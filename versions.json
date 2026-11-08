@@ -7,8 +7,10 @@
   "tools": {
     "AssetRipper": { "repo": "https://github.com/AssetRipper/AssetRipper", "version": "GUI.Free build compiled 2026-08-24 18:48:30 UTC (compile_time.txt)" },
     "AssetStudio": { "repo": "https://github.com/aelurum/AssetStudio", "version": "AssetStudioModCLI x64, AssetStudioMod v0.20.0.0" },
-    "Blender": { "version": "4.2 or newer; Ryan uses 5.x" },
-    "BlenderCoD": { "repo": "https://github.com/CoDEmanX/blender-cod", "version": "" },
+    "Blender": { "version": "4.2 or newer; tested with 5.1" },
+    "Pillow": { "version": "10.4.0 tested" },
+    "lz4": { "version": "4.3.2 tested (optional)" },
+    "BlenderCoD": { "repo": "https://github.com/CoDEmanX/blender-cod", "version": "not used (no Blender 5 support); replaced by tools/xbin.py" },
     "Cast": { "repo": "https://github.com/dtzxporter/cast", "version": "" },
     "BO3Enhanced": { "repo": "https://github.com/shiversoftdev/BO3Enhanced", "version": "", "optional": true }
   }

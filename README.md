@@ -28,8 +28,8 @@ Progress and plans are in [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Status
 
-Workspace only. The build pipeline (`tools/build.py`) and the mod scripts in `mod/` are being written.
-Until then, `python tools/doctor.py` checks that everything this project needs is installed and found.
+M1 in progress: the Rust Semi-Automatic Rifle (`rust_sar`) converts and links into a mod (`python tools/build.py`).
+Not yet on a wall buy. `python tools/doctor.py` checks that everything this project needs is installed and found.
 
 ## Folder layout
 

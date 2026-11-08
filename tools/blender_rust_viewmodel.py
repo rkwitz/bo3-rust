@@ -1,0 +1,148 @@
+"""Blender (5.x) script: Rust viewmodel FBX -> BO3 .xmodel_bin (or .xmodel_export text if "out" ends in _export).
+
+Run by tools/build.py, or by hand:
+    blender -b --factory-startup --python tools/blender_rust_viewmodel.py -- <config.json>
+
+config.json (build.py writes it):
+{
+  "fbx": "reference/rust/semi_auto_rifle/fbx/FBX_Animator/v_sar/v_sar.fbx",
+  "out": ".../rust_sar_view.xmodel_bin",
+  "report": ".../rust_sar_view.json",            # where the computed tags/alignment are written
+  "units_per_blender_unit": 3937.0,               # FBX imports at 1/100 m; BO3 uses inches (100 * 39.37)
+  "align": {"trigger": [2.02, 0.0, 1.23], "bore_z": 4.65},   # where the trigger centre and bore line go
+  "bone_groups": {"tag_clip": ["magazine", "joint10", "bullet", "joint12"], "tag_bolt_animate": ["bolt"]},
+  "trigger_group": "trigger", "barrel_mesh": "barrel",
+  "fixed_bones": {"tag_clip": {"offset": [..], "x": [..], "y": [..], "z": [..]}, ...},  # bind poses the stock anims expect
+  "materials": {"main": "mtl_rust_sar_main", "barrel": "mtl_rust_sar_barrel", ...},       # mesh name prefix -> material
+  "skip_meshes": []
+}
+Axes: after Blender's FBX import the Rust gun points down -Y with +Z up, so BO3 (X fwd, Y left, Z up) = (-y, x, z).
+CoD triangles wind clockwise and use flipped V, so corners are reversed and v -> 1 - v.
+"""
+import json
+import sys
+from pathlib import Path
+
+import bmesh
+import bpy
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import xbin  # noqa: E402
+
+IDENT = {"x": (1.0, 0.0, 0.0), "y": (0.0, 1.0, 0.0), "z": (0.0, 0.0, 1.0)}
+
+
+def to_bo3(v, k):
+    return (-v[1] * k, v[0] * k, v[2] * k)
+
+
+def main():
+    cfg = json.loads(Path(sys.argv[sys.argv.index("--") + 1]).read_text())
+    k = float(cfg.get("units_per_blender_unit", 3937.0))
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    bpy.ops.import_scene.fbx(filepath=cfg["fbx"])
+    skip = set(cfg.get("skip_meshes", []))
+    groups_to_bone = {g: b for b, gs in cfg["bone_groups"].items() for g in gs}
+
+    # Gather triangles in BO3 space (before alignment)
+    parts = []
+    for o in sorted((o for o in bpy.data.objects if o.type == "MESH"), key=lambda o: o.name):
+        base = o.name.split("_LOD")[0].split(".")[0]
+        if base in skip or o.name in skip:
+            continue
+        me = o.data.copy()
+        bm = bmesh.new(); bm.from_mesh(me)
+        bmesh.ops.triangulate(bm, faces=bm.faces[:])
+        bm.to_mesh(me); bm.free()
+        mw = o.matrix_world
+        nmat = mw.to_3x3().inverted().transposed()
+        gname = {g.index: g.name for g in o.vertex_groups}
+        verts = []
+        for v in me.vertices:
+            best = max(v.groups, key=lambda g: g.weight, default=None)
+            grp = gname.get(best.group) if best else None
+            verts.append({"pos": to_bo3(mw @ v.co, k), "group": grp})
+        uvl = me.uv_layers.active.data if me.uv_layers.active else None
+        cn = me.corner_normals
+        tris = []
+        for poly in me.polygons:
+            cs = []
+            for li in poly.loop_indices:
+                n = (nmat @ cn[li].vector).normalized()
+                uv = uvl[li].uv if uvl else (0.0, 0.0)
+                cs.append({"v": me.loops[li].vertex_index, "n": to_bo3(n, 1.0), "uv": (uv[0], 1.0 - uv[1])})
+            tris.append(list(reversed(cs)))
+        parts.append({"name": o.name, "base": base, "verts": verts, "tris": tris})
+
+    # Alignment: trigger centre to cfg trigger x, bore line to y=0 / cfg bore_z
+    trig = [v["pos"] for p in parts for v in p["verts"] if v["group"] == cfg.get("trigger_group", "trigger")]
+    barrel = [v["pos"] for p in parts if p["base"] == cfg.get("barrel_mesh", "barrel") for v in p["verts"]]
+    if not trig or not barrel:
+        raise SystemExit("couldn't find trigger verts or barrel mesh for alignment")
+    tc = [sum(p[i] for p in trig) / len(trig) for i in range(3)]
+    bmin = [min(p[i] for p in barrel) for i in range(3)]
+    bmax = [max(p[i] for p in barrel) for i in range(3)]
+    bore_y, bore_z = (bmin[1] + bmax[1]) / 2, (bmin[2] + bmax[2]) / 2
+    al = cfg["align"]
+    t = (al["trigger"][0] - tc[0], -bore_y, al["bore_z"] - bore_z)
+    mv = lambda p: (p[0] + t[0], p[1] + t[1], p[2] + t[2])  # noqa: E731
+
+    # Bones: root tag_weapon at origin, anim-driven tags at the stock bind poses, our own tags where the SAR has them
+    bones = [{"name": "tag_weapon", "parent": -1, "offset": (0.0, 0.0, 0.0), **IDENT}]
+    for name, pose in cfg.get("fixed_bones", {}).items():
+        bones.append({"name": name, "parent": 0, "offset": tuple(pose["offset"]),
+                      "x": tuple(pose["x"]), "y": tuple(pose["y"]), "z": tuple(pose["z"])})
+    muzzle = (bmax[0] + t[0], 0.0, al["bore_z"])
+    bolt = [mv(v["pos"]) for p in parts for v in p["verts"] if v["group"] == "bolt"]
+    brass = tuple(sum(p[i] for p in bolt) / len(bolt) for i in range(3)) if bolt else (muzzle[0] * 0.4, 0.0, al["bore_z"])
+    have = {b["name"] for b in bones}
+    for name, pos in (("tag_flash", muzzle), ("tag_brass", brass), ("tag_barrel", (bmin[0] + t[0], 0.0, al["bore_z"]))):
+        if name not in have:
+            bones.append({"name": name, "parent": 0, "offset": pos, **IDENT})
+    bidx = {b["name"]: i for i, b in enumerate(bones)}
+
+    # Materials
+    mat_names, mat_index = [], {}
+    def mat_for(base):
+        name = cfg["materials"].get(base) or next((v for kk, v in cfg["materials"].items() if base.startswith(kk)), None)
+        name = name or "mtl_rust_default"
+        if name not in mat_index:
+            mat_index[name] = len(mat_names); mat_names.append(name)
+        return mat_index[name]
+
+    model = {"bones": bones, "verts": [], "faces": [], "objects": [], "materials": []}
+    for oi, p in enumerate(parts):
+        base_v = len(model["verts"])
+        for v in p["verts"]:
+            b = groups_to_bone.get(v["group"], "tag_weapon")
+            model["verts"].append({"offset": mv(v["pos"]), "weights": [(bidx.get(b, 0), 1.0)]})
+        mi = mat_for(p["base"])
+        for tri in p["tris"]:
+            model["faces"].append({"object": oi, "material": mi, "corners": [
+                {"vert": base_v + c["v"], "normal": c["n"], "color": (255, 255, 255, 255), "uv": [c["uv"]]} for c in tri]})
+        model["objects"].append({"name": p["name"]})
+    model["materials"] = [{"name": n, "type": "Lambert", "image": f"{n}_c.tif"} for n in mat_names]
+    for i, b in enumerate(model["bones"]):
+        b["index"] = i
+    for i, v in enumerate(model["verts"]):
+        v["index"] = i
+
+    errs = xbin.check_xmodel(model)
+    if errs:
+        raise SystemExit("model check failed: " + "; ".join(errs))
+    out = Path(cfg["out"]); out.parent.mkdir(parents=True, exist_ok=True)
+    if out.suffix.lower() == ".xmodel_bin":
+        xbin.write_xmodel_bin(model, out, comment=f"bo3-rust: {Path(cfg['fbx']).name} -> {out.name}")
+    else:
+        xbin.write_xmodel_export(model, out, comment=f"bo3-rust: {Path(cfg['fbx']).name} -> {out.name}")
+    allp = [v["offset"] for v in model["verts"]]
+    report = {"translate": t, "trigger_centre_before": tc, "bore_before": [bore_y, bore_z],
+              "bbox_min": [min(p[i] for p in allp) for i in range(3)], "bbox_max": [max(p[i] for p in allp) for i in range(3)],
+              "bones": {b["name"]: b["offset"] for b in bones}, "materials": mat_names,
+              "objects": [p["name"] for p in parts], "verts": len(allp), "faces": len(model["faces"])}
+    if cfg.get("report"):
+        Path(cfg["report"]).write_text(json.dumps(report, indent=2))
+    print("XMODEL_OK", out, json.dumps({k: report[k] for k in ("verts", "faces", "bbox_min", "bbox_max")}))
+
+
+main()

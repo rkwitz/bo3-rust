@@ -1,0 +1,10 @@
+>mode,core
+>type,common
+
+#include "core_mod.class"
+
+// Keep the default cfgs in core_mod so the game does not hitch when it runs them
+rawfile,mod.cfg
+rawfile,cp_mod.cfg
+rawfile,mp_mod.cfg
+rawfile,zm_mod.cfg

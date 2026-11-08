@@ -10,3 +10,13 @@ Our scripts sit directly in here and are committed. Third-party apps go in their
   mag, reload, damage, velocity, aim cone/sway, ADS/punch). `python tools/extract_rust.py --weapon semi_auto_rifle`.
   For guns not in its `KNOWN` table pass `--folder "<Rust folder>" --prefab <prefab name>`; `--only data` for just
   the stats. Takes about 5 minutes and a few GB of RAM. Reads Rust only; output stays in gitignored `reference/`.
+- `xbin.py` — reads BO3 `.xmodel_bin` / `.xanim_bin` (the Mod Tools' compiled models and anims: `*LZ4*` + an LZ4 block
+  of the binary export format) and reads/writes `.xmodel_export` / `.xanim_export` text. Pure Python (uses `lz4` if
+  installed). `python tools/xbin.py info <file>` lists bones, materials, parts.
+- `blender_bo3_reference.py` — Blender script: loads BO3 models (bin or export) posed by an xanim frame, e.g. the
+  warrior viewhands + AP9 + our converted gun, saves a .blend and renders a side view for checking alignment.
+- `blender_rust_viewmodel.py` — Blender script used by `build.py`: Rust viewmodel FBX -> BO3 `.xmodel_export`
+  (axes, ×39.37 inches, CoD winding/UVs, tag bones, lined up with the AP9 grip and bore).
+- `build.py` — builds the mod: converts each weapon in `mod/weapons/*.json` (textures -> .tif, viewmodel ->
+  xmodel_export, GDT cloned from your Mod Tools' stock entries + our overrides), copies into
+  `<BO3_DIR>\mods\<MOD_NAME>\`, runs `gdtdb /update` and `linker_modtools.exe`. `--no-link` stops before the Mod Tools.

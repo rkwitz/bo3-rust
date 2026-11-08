@@ -25,11 +25,12 @@ Run `python tools\doctor.py` at any point to see what's still missing.
 | AssetRipper (Windows x64 release) | Pulling Rust's weapon models, textures, sounds and animations out of its Unity bundles | https://github.com/AssetRipper/AssetRipper/releases | `tools\AssetRipper\` or shared `game_modding\tools\AssetRipper\` |
 | AssetStudio (GUI, net6+ build) | Second extractor, for browsing bundles and anything AssetRipper misses | https://github.com/aelurum/AssetStudio/releases | `tools\AssetStudio\` or shared `game_modding\tools\AssetStudio\` |
 | Blender 4.2 or newer (5.x is fine) | Cleaning up Rust meshes, rigging to the BO3 viewmodel skeleton, retargeting anims | https://www.blender.org/download/ | installed |
-| Blender-CoD add-on | Exporting `.xmodel_export` / `.xanim_export`, the formats BO3's APE imports | https://github.com/CoDEmanX/blender-cod | Blender add-on |
-| Cast add-on for Blender | Importing reference rigs/anims (e.g. BO3 viewmodel arms) to line Rust guns up against | https://github.com/dtzxporter/cast/releases | Blender add-on |
+| Python packages | `pip install pillow lz4` (Pillow for textures; lz4 optional, speeds up reading BO3 *_bin files) | PyPI | installed |
+| Cast add-on for Blender (optional) | Not needed by the build. `tools/blender_bo3_reference.py` loads BO3 viewhands/anims straight from the Mod Tools' *_bin files | https://github.com/dtzxporter/cast/releases | Blender add-on |
 | BO3 Enhanced (optional, recommended) | Community security and stability patch for playing modded BO3 | https://github.com/shiversoftdev/BO3Enhanced/releases | per its readme |
 
-Install both Blender add-ons under `Edit > Preferences > Add-ons > Install from Disk`.
+No Blender add-ons are required: `tools/xbin.py` reads BO3's compiled models/anims and writes `.xmodel_export`, and the Blender
+scripts in `tools/` run with `blender --background`. (Blender-CoD isn't used; it doesn't support Blender 5.)
 
 ## Paths
 
