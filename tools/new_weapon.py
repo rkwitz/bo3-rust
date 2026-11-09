@@ -226,11 +226,19 @@ def draft(name: str, wmap: dict, template: dict) -> tuple[dict, list[str]]:
         key = re.sub(r"[^a-z0-9]+", "_", best.lower()).strip("_")
         vm_mats[b] = key
         textures[key] = usable[best]["_MainTex"][:-3]
-    if len(vbases) == 1 and len(usable) > 1:
-        names = [k for k in usable if sim(vbases[0], k) > 0.4]
-        if len(names) > 1:
-            notes.append(f"PIPELINE {vbases[0]} is one mesh with several Rust materials ({', '.join(names)}); the "
-                         "converter assigns one material per mesh, so it needs per-face material slots")
+    # per-face materials ("@<Rust material>" entries, batch 3 patch): when a gun has several base materials, a
+    # triangle's own FBX material slot picks its texture; the mesh-name entries stay as the fallback
+    base_mats = {k: v for k, v in usable.items() if not any(w in k.lower() for w in SKIN_WORDS)}
+    slot_map = {}
+    if len(base_mats) > 1:
+        for k, v in base_mats.items():
+            key = re.sub(r"[^a-z0-9]+", "_", k.lower()).strip("_")
+            slot_map["@" + k] = key
+            textures.setdefault(key, v["_MainTex"][:-3])
+        vm_mats.update(slot_map)
+        if len(vbases) < len(base_mats):
+            notes.append(f"PIPELINE {len(base_mats)} Rust materials on {len(vbases)} mesh(es): per-face '@' material "
+                         "entries added (needs the batch 3 patch)")
     barrel = next((b for b in vbases if "barrel" in b.lower()), None)
     if not barrel:
         notes.append("PIPELINE one-piece gun: barrel_mesh 'auto' (front slice of the gun; needs the batch 2 patch)")
@@ -263,6 +271,7 @@ def draft(name: str, wmap: dict, template: dict) -> tuple[dict, list[str]]:
                 key = re.sub(r"[^a-z0-9]+", "_", best.lower()).strip("_")
                 wmats[b] = key
                 textures.setdefault(key, usable[best]["_MainTex"][:-3])
+        wmats.update(slot_map)
         wbarrel = next((b for b in wmeshes if "barrel" in b.lower()), "auto")
         world = dict(template["worldmodel"])
         world.update({"fbx": f"fbx/FBX_Animator/{wpick.name}/{wpick.name}.fbx", "xmodel": f"{name}_world",
