@@ -25,9 +25,17 @@
 ## M4: BO2 feel
 - Perk limit of 4, BO2-style perk costs and jingles' timing (no BO2 assets, behaviour only)
 - No Gobblegums by default; BO2-style power-up drop rate
-- Movement closer to BO2: no thrust jump / wall run / slide boost in zombies
 - Round pacing, zombie health curve and box behaviour tuned to BO2 values
 - HUD tweaks (round counter, points) toward BO2 layout
+
+## M5: Rust movement and gun handling (replaces BO2-style movement)
+- Player movement from Rust's player files (values pulled by `tools/extract_rust.py`), applied with dvars / GSC
+  behind a toggle: walk, run, crouch and sprint speeds, jump height, gravity, air control, unlimited sprint
+- Optional Rust fall damage
+- No slide, wall run or thrust jump
+- Gun handling from Rust's weapon data: aim cone / spread at hip vs ADS and while moving, aim sway, ADS speed
+  (recoil is already Rust's, see `_bo3_rust_recoil.gsc`)
+- Maybe: bullet travel time and drop via projectile weapons; test zombie headshot reliability first
 
 ## Later
 - Rust sounds per gun, Rust-style reload anims retargeted
