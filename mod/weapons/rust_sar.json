@@ -222,7 +222,7 @@
     "walls": [
       "ar_marksman"
     ],
-    "in_box": false,
+    "in_box": true,
     "vo": "rifle"
   },
   "texture_tuning": {
