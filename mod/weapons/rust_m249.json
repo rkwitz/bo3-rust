@@ -1,0 +1,347 @@
+{
+  "_comment": "Rust M249 as a BO3 zombies weapon. Drafted by tools/new_weapon.py from reference/rust/m249 (Rust: 500 rpm, auto, 100 rounds, 7.5 s reload, 65 dmg/shot). Stats and offsets are first guesses to tune in game.",
+  "name": "rust_m249",
+  "asset": "rust_m249_zm",
+  "rust_weapon": "m249",
+  "base": {
+    "weapon_gdt": "source_data/smg_standard.gdt",
+    "weapon_entry": "smg_standard_mp",
+    "attachment_entry": "au_smg_standard_none",
+    "model_gdt": "model_export/wpn_t7_smg_ap9.gdt",
+    "material_entry": "mtl_wpn_t7_smg_ap9_bolt",
+    "image_entries": {
+      "c": "i_wpn_t7_smg_ap9_bolt_c",
+      "n": "i_wpn_t7_smg_ap9_bolt_n",
+      "g": "i_wpn_t7_smg_ap9_bolt_g",
+      "s": "i_wpn_t7_smg_ap9_bolt_s",
+      "o": "i_wpn_t7_smg_ap9_bolt_o"
+    },
+    "model_entry": "wpn_t7_smg_ap9_view"
+  },
+  "viewmodel": {
+    "fbx": "fbx/FBX_Animator/v_m249/v_m249.fbx",
+    "xmodel": "rust_m249_view",
+    "units_per_blender_unit": 3937.0,
+    "align_to": {
+      "_comment": "Line the SAR up with the AP9 (Kuda) so the AP9 viewmodel anims hold it: trigger centre and bore height measured from wpn_t7_smg_ap9_view by build.py.",
+      "model": "model_export/weapons_t7/ap9_gremlin/wpn_t7_smg_ap9_view.XMODEL_BIN",
+      "trigger_material": "mtl_wpn_t7_smg_ap9_trigger",
+      "barrel_material": "mtl_wpn_t7_smg_ap9_barrel"
+    },
+    "anim_bones_from": {
+      "_comment": "Bones the AP9 anims drive get the AP9 bind pose, so the mag and bolt stay put at idle.",
+      "tag_clip": "model_export/weapons_t7/ap9_gremlin/wpn_t7_smg_ap9_mag_view.XMODEL_BIN",
+      "tag_bolt_animate": "model_export/weapons_t7/ap9_gremlin/wpn_t7_smg_ap9_view.XMODEL_BIN"
+    },
+    "bone_groups": {
+      "tag_clip": [
+        "bullet_1",
+        "bullet_10",
+        "bullet_11",
+        "bullet_12",
+        "bullet_13",
+        "bullet_14",
+        "bullet_2",
+        "bullet_3",
+        "bullet_4",
+        "bullet_5",
+        "bullet_6",
+        "bullet_7",
+        "bullet_8",
+        "bullet_9"
+      ],
+      "tag_bolt_animate": [
+        "Bolt"
+      ]
+    },
+    "trigger_group": "trigger",
+    "barrel_mesh": "auto",
+    "materials": {
+      "bullet_1": "beltlink",
+      "bullet_10": "beltlink",
+      "bullet_11": "beltlink",
+      "bullet_12": "beltlink",
+      "bullet_13": "beltlink",
+      "bullet_14": "beltlink",
+      "bullet_2": "beltlink",
+      "bullet_3": "beltlink",
+      "bullet_4": "beltlink",
+      "bullet_5": "beltlink",
+      "bullet_6": "beltlink",
+      "bullet_7": "beltlink",
+      "bullet_8": "beltlink",
+      "bullet_9": "beltlink",
+      "bullets_15_16_17": "beltlink",
+      "m249_saw": "receiver",
+      "@beltlink": "beltlink",
+      "@receiver": "receiver",
+      "@barrel": "barrel"
+    }
+  },
+  "textures": {
+    "beltlink": "beltlink",
+    "barrel": "barrel",
+    "receiver": "receiver"
+  },
+  "fields": {
+    "displayName": "BO3_RUST_RUST_M249",
+    "gunModel": "rust_m249_view",
+    "attachViewModel5": "",
+    "attachWorldModel5": "",
+    "ammoName": "rust_m249",
+    "clipName": "rust_m249",
+    "weaponClass": "mg",
+    "fireType": "Full Auto",
+    "fireTime": "0.12",
+    "lastFireTime": "0.12",
+    "clipSize": "100",
+    "ammoCountClipRelative": "1",
+    "maxAmmo": "5",
+    "startAmmo": "5",
+    "reloadTime": "7.5",
+    "reloadEmptyTime": "7.5",
+    "damage": "244",
+    "damage2": "228",
+    "damage3": "212",
+    "damage4": "195",
+    "damage5": "195",
+    "minDamage": "195",
+    "maxDamageRange": "787",
+    "damageRange2": "1575",
+    "damageRange3": "2362",
+    "damageRange4": "3150",
+    "damageRange5": "3937",
+    "minDamageRange": "3937",
+    "hipViewKickPitchMin": "0",
+    "hipViewKickPitchMax": "0",
+    "hipViewKickYawMin": "0",
+    "hipViewKickYawMax": "0",
+    "hipViewKickCenterSpeed": "0",
+    "hipViewKickMinMagnitude": "0",
+    "adsViewKickPitchMin": "0",
+    "adsViewKickPitchMax": "0",
+    "adsViewKickYawMin": "0",
+    "adsViewKickYawMax": "0",
+    "adsViewKickCenterSpeed": "0",
+    "adsViewKickMinMagnitude": "0",
+    "camo": "",
+    "acv_extbarrel": "",
+    "acv_extclip": "",
+    "acv_fastreload": "",
+    "acv_fmj": "",
+    "acv_grip": "",
+    "acv_quickdraw": "",
+    "acv_rf": "",
+    "acv_stalker": "",
+    "acv_steadyaim": "",
+    "acv_suppressed": "",
+    "raiseTime": "1.8",
+    "firstRaiseTime": "1.8",
+    "emptyRaiseTime": "1.8",
+    "reloadAddTime": "2.40",
+    "reloadEmptyAddTime": "2.40",
+    "reloadQuickTime": "3.75",
+    "reloadQuickEmptyTime": "3.75",
+    "reloadQuickAddTime": "1.20",
+    "reticleSide": "",
+    "reticleCenter": "",
+    "reticleSideSize": "0",
+    "reticleCenterSize": "0",
+    "moveSpeedScale": "1.0"
+  },
+  "worldmodel": {
+    "fbx": "fbx/FBX_Animator/w_m249_rigged/w_m249_rigged.fbx",
+    "xmodel": "rust_m249_world",
+    "scale": 0.9,
+    "mesh_include": "_LOD0$",
+    "barrel_mesh": "auto",
+    "model_entry": "wpn_t7_smg_ap9_world",
+    "align_to": {
+      "model": "model_export/weapons_t7/ap9_gremlin/wpn_t7_smg_ap9_lod0.XMODEL_BIN",
+      "barrel_material": "mtl_wpn_t7_smg_ap9_barrel"
+    },
+    "materials": {
+      "m249": "receiver",
+      "m249_magazine": "beltlink",
+      "@beltlink": "beltlink",
+      "@receiver": "receiver",
+      "@barrel": "barrel"
+    }
+  },
+  "sounds": {
+    "fire": {
+      "variants": [
+        "01",
+        "02",
+        "03"
+      ],
+      "layers": [
+        [
+          "m249-gunshot-body-{n}",
+          0,
+          1.0
+        ],
+        [
+          "m249-gunshot-mech-{n}",
+          0,
+          0.8
+        ],
+        [
+          "m249-gunshot-tail-outdoor-{n}",
+          0,
+          0.6
+        ]
+      ]
+    },
+    "reloads": {
+      "reload": {
+        "anim": "xanim_export/t7_viewmodels/ap9/vm_ap9_reload.XANIM_BIN",
+        "time_field": "reloadTime",
+        "events": {
+          "clip_out": [
+            "clip_out"
+          ],
+          "clip_in": [
+            "clip_in",
+            "clip_slap@0.3"
+          ]
+        }
+      },
+      "reload_empty": {
+        "anim": "xanim_export/t7_viewmodels/ap9/vm_ap9_reload_empty.XANIM_BIN",
+        "time_field": "reloadEmptyTime",
+        "events": {
+          "clip_out": [
+            "clip_out"
+          ],
+          "clip_in": [
+            "clip_in",
+            "clip_slap@0.3"
+          ],
+          "rechamber pull back": [
+            "bolt_back"
+          ],
+          "rechamber release": [
+            "bolt_forward"
+          ]
+        }
+      }
+    }
+  },
+  "zm": {
+    "cost": 1000,
+    "walls": [],
+    "in_box": true,
+    "vo": "lmg"
+  },
+  "texture_tuning": {
+    "_comment": "Brightness fix: albedo multiplied in linear space (1.8 ~= +30% in sRGB, SAR main 72 -> ~95), gloss = smoothness^0.5 (0.3 -> 0.55). Set both to 1.0 for Rust's raw values.",
+    "albedo_gain_linear": 1.8,
+    "gloss_gamma": 0.5
+  },
+  "rust_anims": {
+    "_comment": "Drafted by tools/new_weapon.py; offsets copied from the SAR, tune in game.",
+    "hands_fbx": "fbx_hands/FBX_Animator/new_hands/new_hands.fbx",
+    "gun_fbx": "fbx/FBX_Animator/v_m249/v_m249.fbx",
+    "hands_avatar": "anims/new_handsAvatar",
+    "gun_avatar": "anims/v_m249Avatar",
+    "clips_dir": "anims",
+    "camera_offset": "auto",
+    "gun_body_bone": "root_connector",
+    "barrel_mesh": "auto",
+    "aim_point": "auto",
+    "skin_color": [
+      196,
+      150,
+      122
+    ],
+    "anims": [
+      {
+        "name": "idle",
+        "clip": "idle"
+      },
+      {
+        "name": "fire",
+        "clip": "fire-1"
+      },
+      {
+        "name": "fire_ads",
+        "clip": "fire_ADS",
+        "ads": true
+      },
+      {
+        "name": "reload",
+        "clip": "reload"
+      },
+      {
+        "name": "raise",
+        "clip": "deploy"
+      },
+      {
+        "name": "drop",
+        "clip": "deploy",
+        "reverse": true,
+        "step": 2
+      },
+      {
+        "name": "ads_up",
+        "type": "ads_blend",
+        "frames": 10
+      },
+      {
+        "name": "ads_down",
+        "type": "ads_blend",
+        "frames": 10,
+        "reverse": true
+      },
+      {
+        "name": "dryfire",
+        "clip": "dryfire"
+      },
+      {
+        "name": "inspect",
+        "clip": "admire"
+      }
+    ],
+    "gdt_anims": {
+      "idleAnim": "idle",
+      "emptyIdleAnim": "idle",
+      "fireAnim": "fire",
+      "lastShotAnim": "fire",
+      "adsFireAnim": "fire_ads",
+      "adsLastShotAnim": "fire_ads",
+      "reloadAnim": "reload",
+      "reloadEmptyAnim": "reload",
+      "raiseAnim": "raise",
+      "firstRaiseAnim": "raise",
+      "emptyRaiseAnim": "raise",
+      "dropAnim": "drop",
+      "emptyDropAnim": "drop",
+      "adsUpAnim": "ads_up",
+      "adsDownAnim": "ads_down"
+    },
+    "default_anim": "idle",
+    "reload_sound_from_rust_events": true,
+    "hip_offset": [
+      4.0,
+      0.0,
+      -0.5
+    ],
+    "_hip_offset": "Hip pose nudge in BO3 inches (+X forward/away, +Y left, +Z up) for non-ADS anims. Ryan saw too much of the gun at hip: pushed 4 in forward, 0.5 in down.",
+    "ads_offset": [
+      -2.0,
+      0.0,
+      0.0
+    ],
+    "_ads_offset": "ADS pose nudge along the view axis (BO3 inches, negative = closer/bigger). Rust narrows its viewmodel FOV by 30 deg in ADS, which BO3 can't do, so the gun is pulled 2 in closer instead.",
+    "event_sounds": {
+      "chainbelt": "chainbelt-1"
+    }
+  },
+  "_draft": [
+    "PIPELINE one-piece gun: barrel_mesh 'auto' (front slice of the gun; needs the batch 2 patch)",
+    "CHECK reload event 'reload_smoke' has no matching WAV (silent)",
+    "PIPELINE rust_anims.event_sounds maps clip events to WAVs; build_sounds must apply it",
+    "CHECK per-face @ slots carry the real textures; mesh fallbacks set by hand (saw/world body -> receiver)"
+  ]
+}

@@ -10,41 +10,41 @@ launcher), then fire rate and feel. A Rust gun only shows up in game once it's b
 
 | BO3 gun | Internal name | Wall buy | Rust replacement | Built | Why |
 | --- | --- | --- | --- | --- | --- |
-| MR6 | `pistol_standard` | start weapon | Semi-Automatic Pistol (`rust_sap`) | not yet | Basic semi-auto sidearm |
-| RK5 | `pistol_burst` | yes | Python Revolver (`rust_python`) | not yet | Strong sidearm upgrade |
+| MR6 | `pistol_standard` | start weapon | Semi-Automatic Pistol (`rust_sap`) | yes | Basic semi-auto sidearm |
+| RK5 | `pistol_burst` | yes | Python Revolver (`rust_python`) | yes | Strong sidearm upgrade |
 | L-CAR 9 | `pistol_fullauto` | yes | M92 Pistol (`rust_m92`) | not yet | Fast-firing pistol |
-| Bloodhound | `pistol_revolver38` | box only | Revolver (`rust_revolver`) | not yet | Revolver for revolver |
+| Bloodhound | `pistol_revolver38` | box only | Revolver (`rust_revolver`) | yes | Revolver for revolver |
 | Rift E9 | `pistol_energy` | box only | High Caliber Revolver (`rust_hcrevolver`) | not yet | Hard-hitting special pistol |
-| M1911 | `pistol_m1911` (unverified) | start weapon | Semi-Automatic Pistol (`rust_sap`) | not yet | Chronicles start pistol |
+| M1911 | `pistol_m1911` (unverified) | start weapon | Semi-Automatic Pistol (`rust_sap`) | yes | Chronicles start pistol |
 | Mauser C96 | `pistol_c96` (unverified) | box only | Prototype 17 (`rust_p17`) | not yet | Fast semi pistol |
-| Kuda | `smg_standard` | yes | Custom SMG (`rust_csmg`) | not yet | Starter SMG |
-| VMP | `smg_versatile` | yes | Thompson (`rust_thompson`) | not yet | Mid SMG, heavier hits |
-| Vesper | `smg_fastfire` | yes | MP5A4 (`rust_mp5`) | not yet | Highest fire rate SMG |
+| Kuda | `smg_standard` | yes | Custom SMG (`rust_csmg`) | yes | Starter SMG |
+| VMP | `smg_versatile` | yes | Thompson (`rust_thompson`) | yes | Mid SMG, heavier hits |
+| Vesper | `smg_fastfire` | yes | MP5A4 (`rust_mp5`) | yes | Highest fire rate SMG |
 | Pharo | `smg_burst` | box only | Prototype 17 (`rust_p17`) | not yet | Fast handgun-class, closest burst feel |
-| Weevil | `smg_capacity` | box only | Custom SMG (`rust_csmg`) | not yet | Big-mag SMG |
-| Bootlegger | `smg_sten` | yes | Thompson (`rust_thompson`) | not yet | Old-style, slower SMG |
-| M1927 | `smg_thompson` | yes | Thompson (`rust_thompson`) | not yet | Direct match |
-| MP40 | `smg_mp40` | yes | MP5A4 (`rust_mp5`) | not yet | German SMG for German SMG |
-| PPSh-41 | `smg_ppsh` | box only | MP5A4 (`rust_mp5`) | not yet | Very fast SMG |
-| AK-74u | `smg_ak74u` (unverified) | yes | Custom SMG (`rust_csmg`) | not yet | Compact SMG |
+| Weevil | `smg_capacity` | box only | Custom SMG (`rust_csmg`) | yes | Big-mag SMG |
+| Bootlegger | `smg_sten` | yes | Thompson (`rust_thompson`) | yes | Old-style, slower SMG |
+| M1927 | `smg_thompson` | yes | Thompson (`rust_thompson`) | yes | Direct match |
+| MP40 | `smg_mp40` | yes | MP5A4 (`rust_mp5`) | yes | German SMG for German SMG |
+| PPSh-41 | `smg_ppsh` | box only | MP5A4 (`rust_mp5`) | yes | Very fast SMG |
+| AK-74u | `smg_ak74u` (unverified) | yes | Custom SMG (`rust_csmg`) | yes | Compact SMG |
 | Sheiva | `ar_marksman` | yes | Semi-Automatic Rifle (`rust_sar`) | yes | Semi-auto rifle (M1, built) |
 | M8A7 | `ar_longburst` | yes | M39 Rifle (`rust_m39`) | not yet | Burst-ish precision rifle |
-| KN-44 | `ar_standard` | yes | Assault Rifle (`rust_ak`) | not yet | Standard AR |
-| ICR-1 | `ar_accurate` | yes | LR-300 Assault Rifle (`rust_lr300`) | not yet | Accurate, low-recoil AR |
+| KN-44 | `ar_standard` | yes | Assault Rifle (`rust_ak`) | yes | Standard AR |
+| ICR-1 | `ar_accurate` | yes | LR-300 Assault Rifle (`rust_lr300`) | yes | Accurate, low-recoil AR |
 | HVK-30 | `ar_cqb` | yes | HMLMG (`rust_hmlmg`) | not yet | Fast full-auto |
-| Man-O-War | `ar_damage` | box only | Assault Rifle (`rust_ak`) | not yet | Heavy-hitting AR |
-| Peacekeeper MK2 | `ar_peacekeeper` | box only | LR-300 Assault Rifle (`rust_lr300`) | not yet | AR/SMG hybrid |
-| FFAR | `ar_famas` | box only | LR-300 Assault Rifle (`rust_lr300`) | not yet | Fast-firing AR |
+| Man-O-War | `ar_damage` | box only | Assault Rifle (`rust_ak`) | yes | Heavy-hitting AR |
+| Peacekeeper MK2 | `ar_peacekeeper` | box only | LR-300 Assault Rifle (`rust_lr300`) | yes | AR/SMG hybrid |
+| FFAR | `ar_famas` | box only | LR-300 Assault Rifle (`rust_lr300`) | yes | Fast-firing AR |
 | M1 Garand | `ar_garand` | box only | SKS (`rust_sks`) | not yet | Classic semi-auto rifle |
 | M16 | `ar_m16` (unverified) | yes | M39 Rifle (`rust_m39`) | not yet | Burst rifle |
 | M14 | `ar_m14` (unverified) | yes | Semi-Automatic Rifle (`rust_sar`) | yes | Semi-auto rifle |
-| Galil | `ar_galil` (unverified) | box only | Assault Rifle (`rust_ak`) | not yet | AK-family AR |
-| KRM-262 | `shotgun_pump` | yes | Pump Shotgun (`rust_pump`) | not yet | Direct match |
-| Argus | `shotgun_precision` | box only | Double Barrel Shotgun (`rust_db`) | not yet | Slow, hard-hitting shotgun |
-| 205 Brecci | `shotgun_semiauto` | box only | Spas-12 Shotgun (`rust_spas12`) | not yet | Semi-auto shotgun |
+| Galil | `ar_galil` (unverified) | box only | Assault Rifle (`rust_ak`) | yes | AK-family AR |
+| KRM-262 | `shotgun_pump` | yes | Pump Shotgun (`rust_pump`) | yes | Direct match |
+| Argus | `shotgun_precision` | box only | Double Barrel Shotgun (`rust_db`) | yes | Slow, hard-hitting shotgun |
+| 205 Brecci | `shotgun_semiauto` | box only | Spas-12 Shotgun (`rust_spas12`) | yes | Semi-auto shotgun |
 | Haymaker 12 | `shotgun_fullauto` | box only | M4 Shotgun (`rust_m4`) | not yet | Fastest shotgun |
-| Banshii | `shotgun_energy` | box only | Waterpipe Shotgun (`rust_waterpipe`) | not yet | Odd single-shot special |
-| Olympia | `shotgun_olympia` (unverified) | yes | Double Barrel Shotgun (`rust_db`) | not yet | Double barrel for double barrel |
+| Banshii | `shotgun_energy` | box only | Waterpipe Shotgun (`rust_waterpipe`) | yes | Odd single-shot special |
+| Olympia | `shotgun_olympia` (unverified) | yes | Double Barrel Shotgun (`rust_db`) | yes | Double barrel for double barrel |
 | Dingo | `lmg_light` | box only | M249 (`rust_m249`) | not yet | Light LMG |
 | Dredge | `lmg_cqb` | box only | HMLMG (`rust_hmlmg`) | not yet | Mobile LMG |
 | BRM | `lmg_heavy` | box only | M249 (`rust_m249`) | not yet | Heavy LMG |

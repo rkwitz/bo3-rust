@@ -24,7 +24,7 @@
     "rust_lr300":     { "display": "LR-300 Assault Rifle",   "rust_ref": "lr300",            "class": "rifle",   "in_box": true },
     "rust_hmlmg":     { "display": "HMLMG",                  "rust_ref": "hmlmg",            "class": "mg",      "in_box": true },
     "rust_m249":      { "display": "M249",                   "rust_ref": "m249",             "class": "mg",      "in_box": true },
-    "rust_bolt":      { "display": "Bolt Action Rifle",      "rust_ref": "bolt_action_rifle","class": "sniper",  "in_box": true },
+    "rust_bolt":      { "display": "Bolt Action Rifle",      "rust_ref": "bolt_action",       "class": "sniper",  "in_box": true },
     "rust_l96":       { "display": "L96 Rifle",              "rust_ref": "l96",              "class": "sniper",  "in_box": true },
     "rust_crossbow":  { "display": "Crossbow",               "rust_ref": "crossbow",         "class": "special", "in_box": true },
     "rust_cbow":      { "display": "Compound Bow",           "rust_ref": "compound_bow",     "class": "special", "in_box": true },

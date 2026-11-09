@@ -41,4 +41,7 @@ LANG_ENGLISH        "Double Barrel Shotgun"
 REFERENCE           RUST_SPAS12
 LANG_ENGLISH        "Spas-12 Shotgun"
 
+REFERENCE           RUST_M249
+LANG_ENGLISH        "M249"
+
 ENDMARKER
