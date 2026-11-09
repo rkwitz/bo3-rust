@@ -1,7 +1,7 @@
-# Setup: rebuilding bo3-rust from this repo
+# Setup: rebuilding the Rust Weapon Pack from this repo
 
-This repo has no game files, so you build the mod yourself from your own copies of Black Ops III and Rust.
-It takes about an hour the first time, most of it waiting on downloads and the Rust extraction.
+This repo has no game files, so you build the pack yourself from your own copies of Black Ops III and Rust.
+Most of the time goes on downloads and the Rust extraction (about 12 minutes per gun).
 
 Run `python tools\doctor.py` at any point to see what's still missing.
 
@@ -90,9 +90,21 @@ Steam > Black Ops III > Properties > Launch Options:
 +set fs_game bo3_rust +devmap zm_factory
 ```
 
-`zm_factory` is The Giant. Swap in any zombies map name (`zm_zod`, `zm_castle`, ...) you have installed.
+`zm_factory` is The Giant. The pack works on every Treyarch zombies map you have installed; swap in its name:
+
+| Map | Name | Map | Name |
+| --- | --- | --- | --- |
+| Shadows of Evil | `zm_zod` | Der Eisendrache | `zm_castle` |
+| The Giant | `zm_factory` | Zetsubou No Shima | `zm_island` |
+| Gorod Krovi | `zm_stalingrad` | Revelations | `zm_genesis` |
+
+(Zombies Chronicles maps have their own names, such as `zm_prototype`, `zm_asylum`, `zm_moon`, `zm_tomb`.)
+
 Add toggles from the table below to the same line, for example `+set bo3_rust_box both`.
 Clear the launch options to play normal BO3 again.
+
+Workshop custom maps can't be played with the mod: BO3 won't load a mod and a usermap together. The pack would have
+to be built into the map, the way `tools/make_testmap.py` does for the test map, which needs the map's source.
 
 For testing, this line gives you a Rust gun on spawn and shows script errors:
 
@@ -104,21 +116,34 @@ For testing, this line gives you a Rust gun on spawn and shows script errors:
 
 Set them on the launch line (`+set <dvar> <value>`) or in the console (`~`) while playing.
 
+**Weapon pack**
+
 | Dvar | Values (default first) | What it does | When it applies |
 | --- | --- | --- | --- |
 | `bo3_rust_walls` | `rust` / `bo3` | Wall buys are Rust guns, or the stock BO3 guns (`bo3` also keeps the stock starting pistol) | at map load: put it on the launch line, or set it in the console and restart the map (F9) |
 | `bo3_rust_box` | `rust` / `both` / `bo3` | Mystery Box gives only Rust guns, Rust + BO3 guns, or the stock box | live (re-read every second) |
 | `bo3_rust_box_specials` | `1` / `0` | `0` also takes wonder weapons and equipment (Ray Gun, Monkey Bombs) out of a Rust box | live |
-| `bo3_rust_testmap_points` | number | Test map `zm_rust_test` only: starting points (default in `testmap/README.md`) | at map load |
-| `bo3_rust_testmap_rounds` | `1` / empty | Test map only: `1` keeps normal rounds; default is no rounds, just the stationary test zombies | at map load |
 | `bo3_rust_recoil` | `1` / `0` | Rust recoil patterns on Rust guns | live |
 | `bo3_rust_hitsounds` | `1` / `0` | Rust hit marker and headshot sounds | live |
+
+**Optional extras**
+
+| Dvar | Values (default first) | What it does | When it applies |
+| --- | --- | --- | --- |
+| `bo3_rust_gums` | empty / `1` | Gobblegum machines are switched off and hidden; `1` keeps them (stock BO3) | at map load |
 | `bo3_rust_crosshair` | `1` / `0` | Rust centre-dot crosshair (BO3's own crosshair is off) | live |
+
+The mod's `zm_mod.cfg` also binds right mouse to hold-to-aim, like Rust.
+
+**Testing**
+
+| Dvar | Values (default first) | What it does | When it applies |
+| --- | --- | --- | --- |
 | `bo3_rust_test` | `0` / `1` | Gives the first Rust gun on spawn | on spawn |
 | `bo3_rust_debug` | `1` / `0` | Status overlay at the top centre | live |
 | `bo3_rust_panel` | `0` / `1` | Mod log panel, top left (F8 toggles it) | live |
-
-The mod also binds right mouse to hold-to-aim, like Rust.
+| `bo3_rust_testmap_points` | number | Test map `zm_rust_test` only: starting points (default in `testmap/README.md`) | at map load |
+| `bo3_rust_testmap_rounds` | `1` / empty | Test map only: `1` keeps normal rounds; default is no rounds, just the stationary test zombies | at map load |
 
 ## Logs and testing keys
 
