@@ -5,6 +5,9 @@
 // reference/rust/fx, see tools/extract_rust.py --fx). Hooks the stock zombie damage and death callbacks and
 // always returns false, so BO3's own damage handling is unchanged.
 //
+// BO3's own zombie hit sound ("zmb_hit_alert", zm_audio::sndPlayerHitAlert) only plays when a map sets
+// level.sndZHDAudio, which many stock maps do. While our sounds are on we keep that flag off, so you only hear Rust's.
+//
 // Dvar bo3_rust_hitsounds: empty or 1 = on (default), 0 = off.
 
 #using scripts\codescripts\struct;
@@ -34,6 +37,21 @@ function __main__()
 	level.bo3_rust_hitsounds_started = true;
 	zm_spawner::register_zombie_damage_callback( &on_zombie_damage );
 	zm_spawner::register_zombie_death_event_callback( &on_zombie_death );
+	level thread mute_stock_hit_alert();
+}
+
+// Maps set level.sndZHDAudio in their own main, which can run after us, so keep putting it back.
+function mute_stock_hit_alert()
+{
+	level endon( "end_game" );
+	while ( true )
+	{
+		if ( enabled() )
+		{
+			level.sndZHDAudio = false;
+		}
+		wait 0.5;
+	}
 }
 
 function enabled()
@@ -67,6 +85,7 @@ function on_zombie_damage( mod, hit_location, hit_origin, player, amount, weapon
 {
 	if ( enabled() && isdefined( player ) && IsPlayer( player ) && is_bullet( mod ) )
 	{
+		level.sndZHDAudio = false;	// BO3's hit alert checks this flag on every hit
 		if ( is_head( hit_location ) )
 		{
 			play( player, BO3R_HEAD_ALIAS, false );
