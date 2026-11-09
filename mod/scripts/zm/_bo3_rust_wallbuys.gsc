@@ -71,6 +71,15 @@ function remap( spawns )
 	}
 }
 
+function yes_no( b )
+{
+	if ( IS_TRUE( b ) )
+	{
+		return "yes";
+	}
+	return "NO";
+}
+
 function on_player_spawned()
 {
 	self endon( "disconnect" );
@@ -89,6 +98,8 @@ function on_player_spawned()
 			cost = level.zombie_weapons[ first ].cost;
 		}
 		self IPrintLn( "bo3-rust: " + defs[0]["name"] + " cost " + cost + ", walls '" + GetDvarString( "bo3_rust_walls" ) + "', test '" + GetDvarString( "bo3_rust_test" ) + "', recoil '" + GetDvarString( "bo3_rust_recoil" ) + "'" );
+		// are our sound aliases loaded? (they come from the mod's own sound bank)
+		self IPrintLn( "bo3-rust sounds: fire " + yes_no( SoundExists( defs[0]["name"] + "_fire_plr" ) ) + ", reload " + yes_no( SoundExists( defs[0]["name"] + "_reload_plr" ) ) + ", hit " + yes_no( SoundExists( "bo3_rust_hit_marker" ) ) );
 	}
 
 	if ( GetDvarString( "bo3_rust_test" ) != "1" )

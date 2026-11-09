@@ -535,7 +535,11 @@ def main() -> int:
             "recoil": (recoil_new or recoil or {}).get("m_Name"),
             "counts": {"meshes": count("meshes", "*.obj"), "rig_fbx": count("fbx", "*.fbx"), "hands_fbx": count("fbx_hands", "*.fbx"),
                        "textures": count("textures", "*.png"), "audio": count("audio", "*.wav"), "clips": n_clips},
-            "viewmodel_rig": bool(rig)}, indent=2))
+            "viewmodel_rig": bool(rig),
+            "warnings": [w for w, bad in (("no viewmodel rig", not rig), ("no damage/ammo", not s.get("damage_per_shot")),
+                                          ("no recoil", not (recoil_new or recoil)), ("no viewmodel clips", n_clips == 0),
+                                          ("no audio", count("audio", "*.wav") == 0), ("no textures", count("textures", "*.png") == 0))
+                         if bad]}, indent=2))
     print(f"\nDone. {s['rounds_per_minute']} rpm, mag {s['magazine_size']}, reload {s['reloadTime_s']} s, "
           f"{s['damage_per_shot']} dmg, {s['projectile_velocity_mps']} m/s")
     for label, r in (("Recoil", recoil), ("Recoil override (newRecoilOverride)", recoil_new)):

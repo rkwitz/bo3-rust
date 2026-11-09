@@ -236,16 +236,25 @@ def build_weapon(w: dict, bo3: Path, mod_name: str, stage: Path, blender: Path) 
     out_entries = []
     # xmodel
     view_file = f"{vm['xmodel']}.xmodel_bin" if ra else xout.name
-    xm = clone(mgdt, base["model_entry"], {"filename": gdt_path(f"..\\{mod_rel}\\model_export\\{name}\\{view_file}")}, "xmodel")
+    view_over = {"filename": gdt_path(f"..\\{mod_rel}\\model_export\\{name}\\{view_file}")}
+    if ra:
+        view_over["type"] = "animated"  # skinned (Rust arms use up to 4 weights); "rigid" drops them
+    xm = clone(mgdt, base["model_entry"], view_over, "xmodel")
     out_entries.append((vm["xmodel"], "xmodel.gdf", xm))
     anim_fields = {}
     if ra:
         out_entries += rust_anim_gdt_entries(w, bo3, mgdt, mod_rel, rust_report, stage)
-        # every stock anim field (vm_ap9_*) -> our default anim, then the explicit mapping
+        # every stock anim field (vm_ap9_*) -> our default anim, then the explicit mapping. Stock *additive* anims
+        # (walk/jump/fall/land: tag_view + tag_torso bob only) are kept: they work with any rig, while an absolute
+        # anim in an additive slot gets its whole pose added twice (the gun twisted sideways when moving).
         stock = wgdt[base["weapon_entry"]]["fields"]
+        agdt = parse_gdt(bo3 / "xanim_export" / "t7_xanim_viewmodel.gdt")
+        additive = {n for n, e in agdt.items() if e["fields"].get("type") == "additive"}
         default = f"vm_{name}_{ra.get('default_anim', 'idle')}"
-        anim_fields = {k: default for k, v in stock.items() if v.lower().startswith("vm_")}
+        anim_fields = {k: default for k, v in stock.items() if v.lower().startswith("vm_") and v not in additive}
         anim_fields.update({k: f"vm_{name}_{v}" for k, v in ra["gdt_anims"].items()})
+        kept = sorted(k for k, v in stock.items() if v in additive)
+        print(f"   kept stock additive anims for: {', '.join(kept)}")
     if wout:
         wxm = clone(mgdt, wm["model_entry"], {"filename": gdt_path(f"..\\{mod_rel}\\model_export\\{name}\\{wout.name}"),
                                               # one mesh in every LOD slot for now (the stock entry expects 4)
@@ -308,7 +317,7 @@ def build_rust_viewmodel(w: dict, ra: dict, ref: Path, bo3: Path, xdir: Path, bl
     if not cam:
         raise SystemExit(f"no camera_offset for {name}: set it in the weapon json or re-run tools/extract_rust.py")
     cfg = {"dump": str(dump), "hands_avatar": one(ra["hands_avatar"]), "gun_avatar": one(ra["gun_avatar"]), "clips": clips,
-           "camera_offset": cam, "aim_point": aim, "idle_clip": "idle",
+           "camera_offset": cam, "aim_point": aim, "idle_clip": "idle", "hip_offset": ra.get("hip_offset", [0, 0, 0]),
            "ap9_skeleton": str(bo3 / "model_export/weapons_t7/ap9_gremlin/wpn_t7_smg_ap9_skeleton.XMODEL_BIN"),
            "ap9_idle": str(bo3 / "xanim_export/t7_viewmodels/ap9/vm_ap9_idle.XANIM_BIN"),
            "name": name, "gun_body_bone": ra.get("gun_body_bone", "joint14"), "barrel_mesh": ra.get("barrel_mesh", "barrel"),
@@ -335,7 +344,8 @@ def rust_anim_gdt_entries(w: dict, bo3: Path, mgdt: dict, mod_rel: str, report: 
     def path(f):
         return gdt_path(f"..\\{mod_rel}\\model_export\\{name}\\{f}")
     skel_src = "wpn_t7_smg_ap9_skeleton" if "wpn_t7_smg_ap9_skeleton" in mgdt else w["base"]["model_entry"]
-    out.append((f"{name}_skeleton", "xmodel.gdf", clone(mgdt, skel_src, {"filename": path(f"{name}_skeleton.xmodel_bin")}, "skeleton xmodel")))
+    out.append((f"{name}_skeleton", "xmodel.gdf", clone(mgdt, skel_src, {"filename": path(f"{name}_skeleton.xmodel_bin"),
+                                                                       "type": "animated"}, "skeleton xmodel")))
     agdt = parse_gdt(bo3 / "xanim_export" / "t7_xanim_viewmodel.gdt")
     for an in report["anims"]:
         out.append((an, "xanim.gdf", clone(agdt, "vm_ap9_idle", {"filename": path(f"{an}.xanim_bin"),
@@ -563,6 +573,8 @@ def main() -> int:
     ap = argparse.ArgumentParser(description="Build and link the bo3-rust mod")
     ap.add_argument("--no-link", action="store_true", help="stop after copying into mods\\<MOD_NAME>")
     ap.add_argument("--only-weapon", help="build just this weapon json (name)")
+    ap.add_argument("--stage-only", action="store_true",
+                    help="convert into build/ only; don't touch <BO3_DIR>/mods (safe while the game is running)")
     a = ap.parse_args()
 
     env = doctor.load_env()
@@ -598,6 +610,10 @@ def main() -> int:
 
     print("\n[scripts] patching stock _zm_weapons for the wall buy swap")
     patch_zm_weapons(bo3, stage)
+
+    if a.stage_only:
+        print(f"\ndone (--stage-only): {stage}")
+        return 0
 
     dest = bo3 / "mods" / mod_name
     print(f"\n[copy] {stage} -> {dest}")

@@ -370,6 +370,10 @@ def build(cfg: dict) -> dict:
         return rd, [-ra[0], -ra[1], -ra[2]]  # the aim point is Rust's eye position: put it on the camera
 
     ads_delta = ads_delta_from_aim()
+    # hip pose nudge (BO3 inches: +X forward, +Y left, +Z up), for the non-ADS anims only. Rust squashes its
+    # viewmodel to 56% depth and renders it with its own FOV, neither of which BO3 bones can reproduce exactly.
+    hip = [float(c) for c in cfg.get("hip_offset", [0, 0, 0])]
+    hip_delta = ([[1, 0, 0], [0, 1, 0], [0, 0, 1]], hip) if any(hip) else None
 
     def write_anim(aname, frames_poses, fps, notes=()):
         parts = [{"name": n} for n in part_names]
@@ -386,7 +390,8 @@ def build(cfg: dict) -> dict:
         if spec.get("type") == "ads_blend":  # 2-part ADS transition like stock
             n = max(2, int(spec.get("frames", 9)))
             a = {"parts": [{"name": "tag_view"}, {"name": "tag_torso"}], "framerate": 30, "frames": [], "notetracks": []}
-            t0 = ap9_pose0["tag_torso"]; t1 = compose(ads_delta, t0) if ads_delta else t0
+            t0 = compose(hip_delta, ap9_pose0["tag_torso"]) if hip_delta else ap9_pose0["tag_torso"]
+            t1 = compose(ads_delta, ap9_pose0["tag_torso"]) if ads_delta else ap9_pose0["tag_torso"]
             ident = ([[1, 0, 0], [0, 1, 0], [0, 0, 1]], [0.0, 0.0, 0.0])
             for i in range(n):
                 k = i / (n - 1)
@@ -405,7 +410,7 @@ def build(cfg: dict) -> dict:
         idx = idx[::step]
         if spec.get("max_frames"):
             idx = idx[:int(spec["max_frames"])]
-        delta = ads_delta if spec.get("ads") else None
+        delta = ads_delta if spec.get("ads") else hip_delta
         poses = [frame_parts(rust_world(frames[i]), delta) for i in idx]
         notes = [] if spec.get("reverse") else [(int(round(t * fps / step)), n) for t, n in evs]
         write_anim(aname, poses, fps / step, notes)
