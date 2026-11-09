@@ -358,13 +358,18 @@ def main() -> int:
     # 4. Ammo and bullet
     print("[4] Ammo (items.preload.bundle) and bullet prefab (assetscenes.bundle)")
     ammo_def_id = ((bp.get("primaryMagazine") or {}).get("ammoType") or {}).get("m_PathID", 0)
-    ammo_rows = studio.asset_list(preload, work, "assets/prefabs/ammo/")
-    ammo_container = next((r["Container"] for r in ammo_rows if int(r["PathID"]) == ammo_def_id), None)
-    ammo_ids = [r["PathID"] for r in ammo_rows if r["Container"] == ammo_container
-                and r["Name"] in ("ItemDefinition", "ItemModProjectile")]
-    ammo = studio.json_dump(preload, work, ammo_ids)
-    ammo_def = next((d for d in ammo.values() if "shortname" in d), None)
-    ammo_mod = next((d for d in ammo.values() if "projectileVelocity" in d), None)
+    # follow the ammo ItemDefinition to its GameObject and components (AssetStudio's container names for shared
+    # item objects can be wrong, e.g. pistol ammo is listed under a fish prefab)
+    ammo_def = ammo_mod = None
+    if ammo_def_id:
+        d = by_id(studio.json_dump(preload, work, [ammo_def_id]), ammo_def_id)
+        if d:
+            ammo_def = d
+            go_id = d.get("m_GameObject", {}).get("m_PathID", 0)
+            go = by_id(studio.json_dump(preload, work, [go_id]), go_id) or {}
+            cids = [c["component"]["m_PathID"] for c in go.get("m_Component", [])]
+            comps_a = studio.json_dump(preload, work, cids)
+            ammo_mod = next((v for (s, p), v in comps_a.items() if p in cids and "projectileVelocity" in v), None)
     bullet_path = guid_to_path.get((ammo_mod or {}).get("projectileObject", {}).get("guid", ""))
     projectile = None
     if bullet_path:
