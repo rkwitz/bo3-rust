@@ -575,7 +575,7 @@ def patch_zm_weapons(bo3: Path, stage: Path) -> None:
             text = text.replace(m.group(0), f"// bo3-rust: removed unused #using {inc}; (no source in the Mod Tools){nl}", 1)
             print(f"   {src.name}: dropped unused #using {inc}")
         text = text.replace(u_anchor, u_anchor + nl + "#using scripts\\zm\\_bo3_rust_wallbuys; // bo3-rust", 1)
-        text = text.replace(r_anchor, "\tbo3_rust_wallbuys::remap( spawnable_weapon_spawns ); // bo3-rust: Rust wall buys" + nl + nl + r_anchor, 1)
+        text = text.replace(r_anchor, "\tspawnable_weapon_spawns = bo3_rust_wallbuys::remap( spawnable_weapon_spawns ); // bo3-rust: Rust wall buys" + nl + nl + r_anchor, 1)
         out = stage / "scripts" / "zm" / f"_zm_weapons.{ext}"
         out.parent.mkdir(parents=True, exist_ok=True)
         out.write_text(text, encoding="latin-1", newline="")

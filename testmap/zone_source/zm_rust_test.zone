@@ -1,0 +1,18 @@
+>class,zm_mod_level
+>group,modtools
+
+// bo3-rust test map. Generated map: python tools/make_testmap.py
+
+xmodel,skybox_default_day
+material,luts_t7_default
+xmodel,wpn_t7_ar_shva_world
+
+// BSP
+col_map,maps/zm/zm_rust_test.d3dbsp
+gfx_map,maps/zm/zm_rust_test.d3dbsp
+
+// Audio
+sound,zm_rust_test
+
+scriptparsetree,scripts/zm/zm_rust_test.gsc
+scriptparsetree,scripts/zm/zm_rust_test.csc

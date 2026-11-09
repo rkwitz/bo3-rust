@@ -96,10 +96,11 @@ function remap( spawns )
 {
 	init_all_modules();
 	register_rust_weapons();
+	spawns = drop_unbuilt( spawns );
 	bo3_rust_box::report_walls( spawns );
 	if ( !rust_walls_enabled() )
 	{
-		return;
+		return spawns;
 	}
 	map = rust_wall_map();
 	foreach ( s in spawns )
@@ -109,6 +110,30 @@ function remap( spawns )
 			s.zombie_weapon_upgrade = map[ s.zombie_weapon_upgrade ];
 		}
 	}
+	return spawns;
+}
+
+// Wall buys that name a Rust gun directly (the test map zm_rust_test has one for every Rust gun) are dropped
+// until that gun is built, so the map never needs recompiling as guns are added.
+// Must match drop_unbuilt() in _bo3_rust_wallbuys.csc.
+function drop_unbuilt( spawns )
+{
+	built = [];
+	defs = get_rust_weapon_defs();
+	foreach ( def in defs )
+	{
+		built[ def["name"] ] = true;
+	}
+	out = [];
+	foreach ( s in spawns )
+	{
+		if ( isdefined( s.zombie_weapon_upgrade ) && IsSubStr( s.zombie_weapon_upgrade, "rust_" ) && !isdefined( built[ s.zombie_weapon_upgrade ] ) )
+		{
+			continue;
+		}
+		out[ out.size ] = s;
+	}
+	return out;
 }
 
 function yes_no( b )
