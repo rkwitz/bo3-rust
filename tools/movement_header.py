@@ -24,6 +24,8 @@ FALLBACK = {
     "gravity": 9.81 * 2.5,      # m/s^2 (Unity gravity * Rust gravity multiplier)
     "fall_damage_min_velocity": 10.0,   # m/s where fall damage starts
     "fall_damage_lethal_velocity": 22.0,  # m/s where a fall kills
+    "crouch_jump_boost": 1.0,   # m/s extra upward speed when crouching while rising (Rust tucks legs; tune in game)
+    "sprint_ramp_time": 0.5,    # s to go from walk to full sprint (replace with code value from Cpp2IL)
 }
 
 
@@ -48,6 +50,11 @@ def write_movement_header(movement_json: Path, out_gsh: Path, log=print):
         "RUST_SPRINT_SCALE": round(data["run_speed"] / walk, 3),
         "RUST_CROUCH_SCALE": round(data["crouch_speed"] / walk, 3),
         "RUST_AIM_MOVE_SCALE": round(data["aim_move_scale"], 3),
+        # Ryan chose BO3 speeds with Rust feel (2026-11-09): sprint ramps from BO3 jog speed
+        # to BO3 sprint speed over Rust's ramp time.
+        "RUST_SPRINT_RAMP_TIME": round(data["sprint_ramp_time"], 3),
+        "RUST_CROUCH_JUMP_BOOST": round(data["crouch_jump_boost"] * M, 1),
+        "RUST_SPRINT_RAMP_START": round(1.0 / BO3_SPRINT_SCALE, 3),
         "RUST_JUMP_HEIGHT": round(data["jump_height"] * M, 1),
         "RUST_GRAVITY": round(g * M),
         "RUST_FALL_MIN_HEIGHT": round(_fall_height(data["fall_damage_min_velocity"], g) * M),

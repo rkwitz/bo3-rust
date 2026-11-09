@@ -1,7 +1,7 @@
 // Rust player movement for bo3-rust.
 // Values come from scripts\zm\_rust_movement_data.gsh, which tools/build.py
 // generates from reference/rust/player/movement.json (the user's own Rust install).
-// Toggle: bo3_rust_movement rust|bo3   (bo3 = stock movement, for testing)
+// Toggle: bo3_rust_movement bo3|rust   (default bo3 = stock movement; Rust movement shelved, maps/mantles are built for BO3)
 
 #using scripts\codescripts\struct;
 #using scripts\shared\callbacks_shared;
@@ -30,7 +30,7 @@ function start()
 	level.rust_movement_started = true;
 
 	if ( GetDvarString( "bo3_rust_movement" ) == "" )
-		SetDvar( "bo3_rust_movement", "rust" );
+		SetDvar( "bo3_rust_movement", "bo3" ); // Ryan 2026-11-09: stock BO3 movement; Rust movement is opt-in via +set bo3_rust_movement rust
 
 	callback::on_spawned( &on_player_spawned );
 	level thread world_dvar_loop();
@@ -103,17 +103,54 @@ function on_player_spawned()
 	self.rust_gravity = RUST_GRAVITY;	// shown on the F8 panel
 
 	self thread speed_loop();
+	self thread crouch_jump_loop();
 }
 
-// Crouch and aim speeds are applied per player, since BO3 has no reliable
-// dvar for either. Re-applied every frame because zm scripts (last stand,
-// revive, some perks) reset the move scale and perks.
+// Rust crouch jump: crouching in the air tucks your legs, so you clear higher ledges.
+// BO3 can't shrink the player capsule from script, so instead give one small upward push
+// per jump when crouch is pressed while still rising. Server-side SetVelocity, so tune
+// RUST_CROUCH_JUMP_BOOST in game if it feels snappy.
+function crouch_jump_loop()
+{
+	self endon( "disconnect" );
+	self endon( "rust_movement_spawned" );
+
+	boosted = false;
+	while ( true )
+	{
+		WAIT_SERVER_FRAME;
+
+		if ( self IsOnGround() )
+		{
+			boosted = false;
+			continue;
+		}
+		if ( boosted || !is_enabled() )
+			continue;
+
+		vel = self GetVelocity();
+		if ( vel[2] <= 0 )
+			continue;
+
+		if ( self StanceButtonPressed() || self GetStance() == "crouch" )
+		{
+			self SetVelocity( ( vel[0], vel[1], vel[2] + RUST_CROUCH_JUMP_BOOST ) );
+			boosted = true;
+		}
+	}
+}
+
+// Ryan chose BO3 speeds with Rust feel (2026-11-09). Walk, crouch and ADS stay stock BO3; the
+// Rust part is sprint acceleration: sprint starts at jog speed and ramps to full BO3 sprint over
+// RUST_SPRINT_RAMP_TIME, like Rust's sprint ramp. Re-applied every frame because zm scripts
+// (last stand, revive, some perks) reset the move scale and perks.
 function speed_loop()
 {
 	self endon( "disconnect" );
 	self endon( "rust_movement_spawned" );
 
 	last_scale = -1;
+	sprint_time = 0;
 	while ( true )
 	{
 		WAIT_SERVER_FRAME;
@@ -121,18 +158,21 @@ function speed_loop()
 		if ( !is_enabled() )
 			continue;
 
-		// g_speed and player_sprintSpeedScale are ignored by the engine when a mod sets them,
-		// so the whole Rust speed lives in the move scale, relative to stock BO3 speeds.
 		if ( !self HasPerk( "specialty_unlimitedsprint" ) )
 			self SetPerk( "specialty_unlimitedsprint" );
 
-		scale = RUST_WALK_MOVE_SCALE;
+		scale = 1.0;
 		if ( self IsSprinting() )
-			scale = RUST_SPRINT_MOVE_SCALE;
-		if ( self GetStance() == "crouch" )
-			scale = RUST_WALK_MOVE_SCALE * RUST_CROUCH_SCALE;
-		if ( self PlayerAds() > 0.5 )
-			scale = scale * RUST_AIM_MOVE_SCALE;
+		{
+			sprint_time += SERVER_FRAME;
+			t = sprint_time / RUST_SPRINT_RAMP_TIME;
+			if ( t < 1 )
+				scale = RUST_SPRINT_RAMP_START + ( 1 - RUST_SPRINT_RAMP_START ) * t;
+		}
+		else
+		{
+			sprint_time = 0;
+		}
 
 		if ( scale != last_scale )
 		{
