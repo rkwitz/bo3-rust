@@ -100,10 +100,35 @@ function yes_no( b )
 	return "NO";
 }
 
+// One HUD text line (HUD elems are proven to draw on stock maps: the crosshair dot is one; iPrintLn did not show).
+function status_line( text, row )
+{
+	t = NewClientHudElem( self );
+	t.horzAlign = "center";
+	t.vertAlign = "top";
+	t.alignX = "center";
+	t.alignY = "top";
+	t.x = 0;
+	t.y = 70 + row * 16;
+	t.fontscale = 1.4;
+	t.foreground = true;
+	t.hidewheninmenu = true;
+	t.alpha = 1;
+	t SetText( text );
+	return t;
+}
+
 function on_player_spawned()
 {
 	self endon( "disconnect" );
 	self endon( "death" );
+
+	// started from both our spawn callback and the crosshair's spawn thread; run once at a time
+	if ( IS_TRUE( self.bo3_rust_status_running ) )
+	{
+		return;
+	}
+	self.bo3_rust_status_running = true;
 
 	register_rust_weapons();
 	wait 3;	// let the stock spawn loadout go in first
@@ -113,29 +138,44 @@ function on_player_spawned()
 	if ( GetDvarString( "bo3_rust_debug" ) != "0" )
 	{
 		cost = "missing";
-		if ( isdefined( level.zombie_weapons[ first ] ) )
+		if ( isdefined( level.zombie_weapons ) && isdefined( level.zombie_weapons[ first ] ) )
 		{
-			cost = level.zombie_weapons[ first ].cost;
+			cost = "" + level.zombie_weapons[ first ].cost;
 		}
-		self IPrintLnBold( "bo3-rust loaded" );
-		self IPrintLn( "bo3-rust: " + defs[0]["name"] + " cost " + cost + ", walls '" + GetDvarString( "bo3_rust_walls" ) + "', test '" + GetDvarString( "bo3_rust_test" ) + "', recoil '" + GetDvarString( "bo3_rust_recoil" ) + "'" );
+		lines = [];
+		lines[ lines.size ] = self status_line( "bo3-rust loaded", 0 );
+		lines[ lines.size ] = self status_line( defs[0]["name"] + " cost " + cost + "  walls '" + GetDvarString( "bo3_rust_walls" ) + "'  test '" + GetDvarString( "bo3_rust_test" ) + "'", 1 );
 		// are our sound aliases loaded? (they come from the mod's own sound bank)
-		self IPrintLn( "bo3-rust sounds: fire " + yes_no( SoundExists( defs[0]["name"] + "_fire_plr" ) ) + ", reload " + yes_no( SoundExists( defs[0]["name"] + "_reload_plr" ) ) + ", hit " + yes_no( SoundExists( "bo3_rust_hit_marker" ) ) );
+		lines[ lines.size ] = self status_line( "sounds: fire " + yes_no( SoundExists( defs[0]["name"] + "_fire_plr" ) ) + "  reload " + yes_no( SoundExists( defs[0]["name"] + "_reload_plr" ) ) + "  hit " + yes_no( SoundExists( "bo3_rust_hit_marker" ) ) + "  stock " + yes_no( SoundExists( "zmb_cha_ching" ) ), 2 );
+		lines[ lines.size ] = self status_line( "sound test: 1) stock purchase sound  2) Rust gunshot", 3 );
+		IPrintLn( "bo3-rust loaded: " + defs[0]["name"] + " cost " + cost );	// also goes to the console log
 		// audible probe: a stock BO3 sound, then ours, so a tester can tell "all sound broken" from "our bank missing"
-		self IPrintLn( "bo3-rust sound test: 1) stock purchase sound  2) Rust gunshot" );
 		self PlaySoundToPlayer( "zmb_cha_ching", self );
 		wait 1.5;
 		self PlaySoundToPlayer( defs[0]["name"] + "_fire_plr", self );
+		self thread clear_status( lines, 12 );
 	}
 
-	if ( GetDvarString( "bo3_rust_test" ) != "1" )
+	if ( GetDvarString( "bo3_rust_test" ) == "1" )
 	{
-		return;
+		for ( tries = 0; tries < 5 && !self HasWeapon( first ); tries++ )
+		{
+			self zm_weapons::weapon_give( first );
+			wait 1;
+		}
+		self SwitchToWeapon( first );
 	}
-	for ( tries = 0; tries < 5 && !self HasWeapon( first ); tries++ )
+	self.bo3_rust_status_running = false;
+}
+
+function clear_status( lines, seconds )
+{
+	wait seconds;
+	foreach ( t in lines )
 	{
-		self zm_weapons::weapon_give( first );
-		wait 1;
+		if ( isdefined( t ) )
+		{
+			t Destroy();
+		}
 	}
-	self SwitchToWeapon( first );
 }

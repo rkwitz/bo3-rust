@@ -35,3 +35,16 @@ scripts in `tools/` run with `blender --background`. (Blender-CoD isn't used; it
 ## Paths
 
 If `doctor.py` can't find a game, copy `.env.example` to `.env` and fill in the folder.
+
+## Playing / testing the mod
+
+Steam > Black Ops III > Properties > Launch Options (clear it to play normal BO3):
+
+```
++set fs_game bo3_rust +set bo3_rust_test 1 +set developer 2 +set logfile 2 +devmap zm_factory
+```
+
+`zm_factory` is The Giant. `bo3_rust_test 1` hands you the first Rust gun on spawn; `developer 2` shows script
+errors; `logfile 2` writes a console log every session. After playing, run `python tools/read_log.py` to see
+script errors and bo3-rust messages. Other toggles: `bo3_rust_walls bo3`, `bo3_rust_recoil 0`,
+`bo3_rust_hitsounds 0`, `bo3_rust_crosshair 0`, `bo3_rust_movement bo3`, `bo3_rust_debug 0`.

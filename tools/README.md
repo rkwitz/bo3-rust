@@ -31,3 +31,5 @@ Our scripts sit directly in here and are committed. Third-party apps go in their
 - `blender_dump_skinned.py` — Blender script: dumps skinned meshes (up to 4 weights) and armature rest poses to JSON.
 - `rust_viewmodel.py` — Rust arms + gun + Rust clips -> BO3 viewmodel xmodel, skeleton xmodel and xanims
   (used by `build.py` for weapons with a `rust_anims` section).
+- `read_log.py` — finds the newest BO3 console log (the mod's `zm_mod.cfg` turns on `logfile 2`) and prints script
+  errors, bo3-rust lines and sound / missing-asset warnings. `--all` for the whole log, `--list` for every log.

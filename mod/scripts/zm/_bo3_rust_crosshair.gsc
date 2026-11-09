@@ -6,6 +6,7 @@
 #using scripts\codescripts\struct;
 #using scripts\shared\callbacks_shared;
 #using scripts\shared\system_shared;
+#using scripts\zm\_bo3_rust_wallbuys;
 
 #insert scripts\shared\shared.gsh;
 
@@ -33,6 +34,9 @@ function on_player_spawned()
 	self endon( "disconnect" );
 	self notify( "bo3_rust_crosshair" );
 	self endon( "bo3_rust_crosshair" );
+
+	// this spawn thread is proven to run on stock maps, so it also starts the status / test-give thread
+	self thread bo3_rust_wallbuys::on_player_spawned();
 
 	if ( !isdefined( self.bo3_rust_dot ) )
 	{
