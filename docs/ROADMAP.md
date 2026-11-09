@@ -22,11 +22,7 @@
 - Option for a mixed pool (Rust + BO3)
 - Pack-a-Punch versions of Rust guns (camo, name, damage tiers)
 
-## M4: BO2 feel
-- Perk limit of 4, BO2-style perk costs and jingles' timing (no BO2 assets, behaviour only)
-- No Gobblegums by default; BO2-style power-up drop rate
-- Round pacing, zombie health curve and box behaviour tuned to BO2 values
-- HUD tweaks (round counter, points) toward BO2 layout
+## M4: No Gobblegums (machines removed by default; bo3_rust_gums 1 keeps them). BO3's own rules, perks, box, PaP/AAT and HUD stay stock (Ryan, 2026-11-09).
 
 ## M5: Rust gun handling
 - Movement stays stock BO3 by Ryan's choice (2026-11-09): BO3 maps and mantles are built for BO3 movement.
