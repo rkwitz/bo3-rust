@@ -80,7 +80,7 @@ your own Mod Tools' stock entries), generates the weapon pools from `mod\weapon_
 lines; ignore them).
 
 Options: `--no-link` (stop before the Mod Tools), `--only-weapon rust_sar`, `--mod-name <name>` (build a separate
-test copy), `--no-sound`.
+test copy), `--stage-only` (convert into build/ only, safe while the game runs).
 
 ## 6. Play
 
