@@ -11,3 +11,4 @@ Read `README.md`, then `SETUP.md`, then `docs/ROADMAP.md` and `docs/WEAPON_MAP.m
 - The mod must build from a fresh clone plus the user's own game installs: `python tools/doctor.py` first,
   then `python tools/build.py` (once it exists).
 - Offline / private lobbies only. Never touch online services or anti-cheat.
+- Run `python tools/check_repo.py` before any commit you intend to push; it must print `ok`.

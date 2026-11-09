@@ -1,63 +1,161 @@
-# Setup
+# Setup: rebuilding bo3-rust from this repo
 
-Everything needed to work on bo3-rust, laid out under `Documents\game_modding\bo3-rust`.
+This repo has no game files, so you build the mod yourself from your own copies of Black Ops III and Rust.
+It takes about an hour the first time, most of it waiting on downloads and the Rust extraction.
+
 Run `python tools\doctor.py` at any point to see what's still missing.
 
-## Games (Steam)
+## 1. Install the games (Steam)
 
-1. **Call of Duty: Black Ops III**, installed and launched once. Usually
+1. **Call of Duty: Black Ops III.** Install it and launch it once. Usually
    `C:\Program Files (x86)\Steam\steamapps\common\Call of Duty Black Ops III`.
-2. **Call of Duty: Black Ops III - Mod Tools**: in Steam, switch the Library filter to include *Tools*,
-   find it and install. It installs into the same BO3 folder (adds `bin\`, `mod_tools\`, `share\`,
-   `source_data\`, `model_export\`, `zone_source\`). Then launch **Mod Tools Launcher**
-   (`bin\modlauncher.exe`) once so it finishes setup.
-   If Steam put the Mod Tools in a separate `Call of Duty Black Ops III 455130` folder, run
-   `powershell -ExecutionPolicy Bypass -File tools\link_modtools.ps1` to link them into the BO3 folder.
-3. **Rust** (Facepunch), installed and updated. Usually
-   `C:\Program Files (x86)\Steam\steamapps\common\Rust`. We only read `Bundles\` from it.
+   You only need the base game and the zombies maps you want to play (The Giant is in the base game).
+2. **Call of Duty: Black Ops III - Mod Tools** (free). In Steam, set the Library filter to include *Tools*, find it
+   and install. It adds `bin\`, `share\`, `source_data\`, `model_export\` and `zone_source\` to the BO3 folder.
+   Launch **Mod Tools Launcher** (`bin\modlauncher.exe`) once so it finishes setting up.
+   If Steam put the Mod Tools in a separate `Call of Duty Black Ops III 455130` folder, link them into the BO3 folder:
+   `powershell -ExecutionPolicy Bypass -File tools\link_modtools.ps1`
+3. **Rust** (Facepunch). Installed and up to date. Usually `C:\Program Files (x86)\Steam\steamapps\common\Rust`.
+   The tools only read its `Bundles\` folder and never change the install. You don't need to own anything beyond
+   the base game, and you never have to launch it.
 
-## Apps to install (Windows release downloads, not source)
+## 2. Install the apps
 
-| App | Used for | Get it | Put it in |
+Download the Windows release builds (not the source code). Pinned versions are in [versions.json](versions.json).
+
+| App | Needed? | Used for | Get it | Put it in |
+| --- | --- | --- | --- | --- |
+| Git | yes | Cloning this repo | https://git-scm.com/downloads | installed |
+| Python 3.10+ | yes | All our tools (tick **Add python.exe to PATH**) | https://www.python.org/downloads/ | installed |
+| Pillow | yes | Texture conversion in `build.py` | `pip install pillow` | Python |
+| lz4 | optional | Faster reading of BO3 `*_bin` files | `pip install lz4` | Python |
+| AssetStudioModCLI (x64, net6+) | yes | `extract_rust.py` pulls Rust's models, textures, sounds, anims and stats with it | https://github.com/aelurum/AssetStudio/releases | `tools\AssetStudio\` (or a shared `..\tools\AssetStudio\`) |
+| Blender 4.2 or newer (5.x fine) | yes | `build.py` runs it in the background to convert Rust models | https://www.blender.org/download/ | installed (or set `BLENDER_EXE`) |
+| AssetRipper | optional | Browsing Rust's bundles by hand | https://github.com/AssetRipper/AssetRipper/releases | `tools\AssetRipper\` |
+| Cpp2IL | optional | Reading Rust's exact movement constants from a **copy** of `GameAssembly.dll` | https://github.com/SamboyCoding/Cpp2IL/releases | `tools\Cpp2IL\` |
+| BO3 Enhanced | optional, recommended | Community security and stability patch for modded BO3 | https://github.com/shiversoftdev/BO3Enhanced/releases | per its readme |
+
+No Blender add-ons are needed: `tools/xbin.py` reads and writes BO3's model/anim formats itself.
+
+## 3. Get the repo and check everything
+
+```bat
+cd %USERPROFILE%\Documents
+git clone https://github.com/rkwitz/bo3-rust.git
+cd bo3-rust
+pip install pillow lz4
+python tools\doctor.py
+```
+
+Every required line should say `[ok]`. If a game or Blender isn't found, copy `.env.example` to `.env` and fill in
+`BO3_DIR`, `RUST_DIR` or `BLENDER_EXE`. `MOD_NAME` (default `bo3_rust`) is the folder created under `<BO3>\mods\`.
+
+## 4. Extract from Rust
+
+`tools/extract_rust.py` reads your Rust install and writes into `reference/rust/` (gitignored). Each gun takes about
+12 minutes and a few GB of RAM. **Run only one extraction at a time**: two at once can corrupt the output.
+
+```bat
+python tools\extract_rust.py --weapon semi_auto_rifle   :: one gun
+python tools\extract_rust.py --fx                       :: shared hit marker / headshot sounds
+python tools\extract_rust.py --all                      :: every gun in the weapon map (resumable, hours)
+python tools\weapon_map.py                              :: what's built, extracted and still to do
+```
+
+Only guns that have a `mod\weapons\<name>.json` get built, so you only need to extract those (plus `--fx`).
+`weapon_map.py` tells you which ones. Other options: `--only data` (just the stats), `--force` (redo with `--all`),
+`--folder "<Rust folder>" --prefab <name>` for a gun that isn't in the map yet.
+
+**Optional, Rust movement values.** The build works without this (it uses rough public figures and prints a
+warning). For Rust's exact numbers, copy `GameAssembly.dll` from the Rust folder somewhere outside it, run Cpp2IL
+on the copy, and save the values as `reference/rust/player/movement.json` (see `tools/movement_header.py` for the
+fields). Never run Cpp2IL on the live install.
+
+After a Rust update, re-run the extraction for the guns you use, then rebuild.
+
+## 5. Build the mod
+
+```bat
+python tools\build.py
+```
+
+It converts each weapon in `mod\weapons\*.json` (textures, viewmodel, arms and anims, sounds, a GDT cloned from
+your own Mod Tools' stock entries), generates the weapon pools from `mod\weapon_map.json`, copies everything into
+`<BO3>\mods\bo3_rust\`, and runs the Mod Tools' `gdtdb` and linker. It never starts the game. Logs go to
+`build\logs\`. A clean link ends with no errors (the Mod Tools print thousands of harmless `Duplicate` asset-db
+lines; ignore them).
+
+Options: `--no-link` (stop before the Mod Tools), `--only-weapon rust_sar`, `--mod-name <name>` (build a separate
+test copy), `--no-sound`.
+
+## 6. Play
+
+Steam > Black Ops III > Properties > Launch Options:
+
+```
++set fs_game bo3_rust +devmap zm_factory
+```
+
+`zm_factory` is The Giant. Swap in any zombies map name (`zm_zod`, `zm_castle`, ...) you have installed.
+Add toggles from the table below to the same line, for example `+set bo3_rust_box both`.
+Clear the launch options to play normal BO3 again.
+
+For testing, this line gives you a Rust gun on spawn and shows script errors:
+
+```
++set fs_game bo3_rust +set bo3_rust_test 1 +set developer 2 +devmap zm_factory
+```
+
+## Toggles
+
+Set them on the launch line (`+set <dvar> <value>`) or in the console (`~`) while playing.
+
+| Dvar | Values (default first) | What it does | When it applies |
 | --- | --- | --- | --- |
-| Git | Version control and GitHub | https://git-scm.com/downloads | installed |
-| Python 3.10+ | Our build/extract scripts (tick **Add python.exe to PATH**) | https://www.python.org/downloads/ | installed |
-| AssetRipper (Windows x64 release) | Pulling Rust's weapon models, textures, sounds and animations out of its Unity bundles | https://github.com/AssetRipper/AssetRipper/releases | `tools\AssetRipper\` or shared `game_modding\tools\AssetRipper\` |
-| AssetStudio (GUI, net6+ build) | Second extractor, for browsing bundles and anything AssetRipper misses | https://github.com/aelurum/AssetStudio/releases | `tools\AssetStudio\` or shared `game_modding\tools\AssetStudio\` |
-| Blender 4.2 or newer (5.x is fine) | Cleaning up Rust meshes, rigging to the BO3 viewmodel skeleton, retargeting anims | https://www.blender.org/download/ | installed |
-| Python packages | `pip install pillow lz4` (Pillow for textures; lz4 optional, speeds up reading BO3 *_bin files) | PyPI | installed |
-| Cast add-on for Blender (optional) | Not needed by the build. `tools/blender_bo3_reference.py` loads BO3 viewhands/anims straight from the Mod Tools' *_bin files | https://github.com/dtzxporter/cast/releases | Blender add-on |
-| BO3 Enhanced (optional, recommended) | Community security and stability patch for playing modded BO3 | https://github.com/shiversoftdev/BO3Enhanced/releases | per its readme |
+| `bo3_rust_walls` | `rust` / `bo3` | Wall buys are Rust guns, or the stock BO3 guns (`bo3` also keeps the stock starting pistol) | at map load: put it on the launch line, or set it in the console and restart the map (F9) |
+| `bo3_rust_box` | `rust` / `both` / `bo3` | Mystery Box gives only Rust guns, Rust + BO3 guns, or the stock box | live (re-read every second) |
+| `bo3_rust_box_specials` | `1` / `0` | `0` also takes wonder weapons and equipment (Ray Gun, Monkey Bombs) out of a Rust box | live |
+| `bo3_rust_recoil` | `1` / `0` | Rust recoil patterns on Rust guns | live |
+| `bo3_rust_hitsounds` | `1` / `0` | Rust hit marker and headshot sounds | live |
+| `bo3_rust_crosshair` | `1` / `0` | Rust centre-dot crosshair (BO3's own crosshair is off) | live |
+| `bo3_rust_movement` | `rust` / `bo3` | Rust movement speeds, jump and gravity, or stock BO3 movement | live |
+| `bo3_rust_test` | `0` / `1` | Gives the first Rust gun on spawn | on spawn |
+| `bo3_rust_debug` | `1` / `0` | Status overlay at the top centre | live |
+| `bo3_rust_panel` | `0` / `1` | Mod log panel, top left (F8 toggles it) | live |
 
-No Blender add-ons are required: `tools/xbin.py` reads BO3's compiled models/anims and writes `.xmodel_export`, and the Blender
-scripts in `tools/` run with `blender --background`. (Blender-CoD isn't used; it doesn't support Blender 5.)
-
-## Paths
-
-If `doctor.py` can't find a game, copy `.env.example` to `.env` and fill in the folder.
-
-## Playing / testing the mod
-
-Steam > Black Ops III > Properties > Launch Options (clear it to play normal BO3):
-
-```
-+set fs_game bo3_rust +set bo3_rust_test 1 +set developer 2 +set logfile 2 +devmap zm_factory
-```
-
-`zm_factory` is The Giant. `bo3_rust_test 1` hands you the first Rust gun on spawn; `developer 2` shows script
-errors; `logfile 2` writes a console log every session. After playing, run `python tools/read_log.py` to see
-script errors and bo3-rust messages. Other toggles: `bo3_rust_walls bo3`, `bo3_rust_recoil 0`,
-`bo3_rust_hitsounds 0`, `bo3_rust_crosshair 0`, `bo3_rust_movement bo3`, `bo3_rust_debug 0`.
+The mod also binds right mouse to hold-to-aim, like Rust.
 
 ## Logs and testing keys
 
-The Steam build of BO3 doesn't write a console log (it ignores `logfile`). To get one, leave this running while
-you play (start it before launching the game):
+The Steam build of BO3 ignores `logfile`, so it writes no console log. To get one, start this before launching
+the game and leave it running:
 
-    python tools/bo3_console.py
+```bat
+python tools\bo3_console.py
+```
 
-It records the game's console text from Windows' debug output into `build/logs/bo3_console_<date>.txt`. It only
-listens; it doesn't touch the game process or files. Read it with `python tools/read_log.py`.
+It records the game's console text from Windows' debug output into `build\logs\bo3_console_<date>.txt` and only
+listens (it doesn't touch the game). Read the useful parts with `python tools\read_log.py`.
 
-In game: F8 shows/hides the mod's log panel (top left: the mod's last lines and the live movement values),
-F9 restarts the map, F10 quits straight away, F11 tries to dump the console to `bo3_rust_console.txt`.
+In game: **F8** shows/hides the mod's log panel, **F9** restarts the map, **F10** quits straight away,
+**F11** tries to dump the console to `bo3_rust_console.txt`.
+
+## Troubleshooting
+
+- **`doctor.py` can't find BO3 or Rust:** set `BO3_DIR` / `RUST_DIR` in `.env`.
+- **Linker can't find Mod Tools files:** Mod Tools are in the separate `... 455130` folder; run `tools\link_modtools.ps1`.
+- **Wall buys are still BO3 guns:** check `bo3_rust_walls` isn't `bo3`, and that the map has the wall buy you expect
+  (see `docs/WEAPON_MAP.md`). The overlay's status line shows what the mod found.
+- **Box gives BO3 guns in `rust` mode:** expected until at least four Rust box guns are built.
+- **No Rust sounds:** run `python tools\extract_rust.py --fx` and re-extract the gun, then rebuild.
+- **The mod doesn't load:** launch options must include `+set fs_game bo3_rust` and the mod folder must exist under
+  `<BO3>\mods\bo3_rust\`. Rebuild and check `build\logs\` for linker errors.
+
+## Before you push (contributors)
+
+```bat
+python tools\check_repo.py
+```
+
+It fails if anything under `reference/` or `build/`, any binary, or any game/media file is tracked or staged.
+Never commit `.env`, extracted files, the built mod, or third-party apps.
