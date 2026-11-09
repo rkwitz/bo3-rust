@@ -33,6 +33,19 @@ import xbin  # noqa: E402
 IDENT = {"x": (1.0, 0.0, 0.0), "y": (0.0, 1.0, 0.0), "z": (0.0, 0.0, 1.0)}
 
 
+def uv_sliver(cs, verts, max_area=0.5):
+    """True for a triangle with (near) zero UV area and a small surface (BO3 square inches)."""
+    uv = [c["uv"] for c in cs]
+    au = abs((uv[1][0] - uv[0][0]) * (uv[2][1] - uv[0][1]) - (uv[2][0] - uv[0][0]) * (uv[1][1] - uv[0][1]))
+    if au > 1e-10:
+        return False
+    p = [verts[c["v"]]["pos"] for c in cs]
+    a = [p[1][i] - p[0][i] for i in range(3)]
+    b = [p[2][i] - p[0][i] for i in range(3)]
+    x = (a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0])
+    return 0.5 * (x[0] ** 2 + x[1] ** 2 + x[2] ** 2) ** 0.5 < max_area
+
+
 def to_bo3(v, k):
     return (-v[1] * k, v[0] * k, v[2] * k)
 
@@ -73,6 +86,8 @@ def main():
                 n = (nmat @ cn[li].vector).normalized()
                 uv = uvl[li].uv if uvl else (0.0, 0.0)
                 cs.append({"v": me.loops[li].vertex_index, "n": to_bo3(n, 1.0), "uv": (uv[0], 1.0 - uv[1])})
+            if len(cs) == 3 and uv_sliver(cs, verts):
+                continue
             tris.append(list(reversed(cs)))
         parts.append({"name": o.name, "base": base, "verts": verts, "tris": tris})
 
@@ -85,6 +100,21 @@ def main():
         ext = [max(q[i] for q in allp) - min(q[i] for q in allp) for i in range(3)]
         c_all = [sum(q[i] for q in allp) / len(allp) for i in range(3)]
         c_bar = [sum(q[i] for q in bar) / len(bar) for i in range(3)] if bar else c_all
+        if not bar:
+            # one-piece gun: no barrel mesh, so take the front as the end away from the trigger (it sits behind the
+            # middle of every Rust gun), mirrored about the bounding box centre
+            trig = [v["pos"] for p in parts for v in p["verts"] if v["group"] == cfg.get("trigger_group", "trigger")]
+            box_c = [(max(q[i] for q in allp) + min(q[i] for q in allp)) / 2 for i in range(3)]
+            if trig:
+                t_c = [sum(q[i] for q in trig) / len(trig) for i in range(3)]
+                c_bar, c_all = [2 * box_c[i] - t_c[i] for i in range(3)], box_c
+            print("AUTO_ORIENT no barrel mesh, " + ("using the trigger" if trig else "no trigger either: unchanged"))
+        fwd = cfg.get("forward")
+        if fwd:
+            # explicit override: where the muzzle points after import
+            ext = [1.0, 0.0, 0.0] if fwd in ("+x", "-x") else [0.0, 1.0, 0.0]
+            c_bar = [{"+x": 1, "-x": -1}.get(fwd, 0), {"+y": 1, "-y": -1}.get(fwd, 0), 0]
+            c_all = [0, 0, 0]
         if ext[1] > ext[0]:
             rot = (lambda q: (q[1], -q[0], q[2])) if c_bar[1] > c_all[1] else (lambda q: (-q[1], q[0], q[2]))
         elif c_bar[0] < c_all[0]:
@@ -104,7 +134,14 @@ def main():
     al = cfg["align"]
     barrel = [v["pos"] for p in parts if p["base"] == cfg.get("barrel_mesh", "barrel") for v in p["verts"]]
     if not barrel:
-        raise SystemExit("couldn't find the barrel mesh for alignment")
+        # one-piece gun: the front slice of the whole gun stands in for the barrel (bore height and muzzle)
+        allp = [v["pos"] for p in parts for v in p["verts"]]
+        if not allp:
+            raise SystemExit("no meshes to align")
+        x_hi, x_lo = max(q[0] for q in allp), min(q[0] for q in allp)
+        frac = float(cfg.get("barrel_front_fraction", 0.12))
+        barrel = [q for q in allp if q[0] >= x_hi - (x_hi - x_lo) * frac]
+        print(f"BARREL_FALLBACK front {frac:.0%} of the gun ({len(barrel)} verts)")
     bmin = [min(p[i] for p in barrel) for i in range(3)]
     bmax = [max(p[i] for p in barrel) for i in range(3)]
     bore_y, bore_z = (bmin[1] + bmax[1]) / 2, (bmin[2] + bmax[2]) / 2

@@ -11,4 +11,25 @@ LANG_ENGLISH        "Assault Rifle"
 REFERENCE           RUST_CSMG
 LANG_ENGLISH        "Custom SMG"
 
+REFERENCE           RUST_THOMPSON
+LANG_ENGLISH        "Thompson"
+
+REFERENCE           RUST_MP5
+LANG_ENGLISH        "MP5A4"
+
+REFERENCE           RUST_PYTHON
+LANG_ENGLISH        "Python Revolver"
+
+REFERENCE           RUST_PUMP
+LANG_ENGLISH        "Pump Shotgun"
+
+REFERENCE           RUST_SAP
+LANG_ENGLISH        "Semi-Automatic Pistol"
+
+REFERENCE           RUST_REVOLVER
+LANG_ENGLISH        "Revolver"
+
+REFERENCE           RUST_WATERPIPE
+LANG_ENGLISH        "Waterpipe Shotgun"
+
 ENDMARKER

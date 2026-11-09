@@ -219,7 +219,7 @@ def build_weapon(w: dict, bo3: Path, mod_name: str, stage: Path, blender: Path) 
                 "units_per_blender_unit": vm.get("units_per_blender_unit", 3937.0) * scale,
                 "align": {"muzzle_x": view_report["bones"]["tag_flash"][0] * scale, "bore_z": (wbmn[2] + wbmx[2]) / 2},
                 "mesh_include": wm.get("mesh_include", ".*"), "bone_groups": {}, "fixed_bones": {},
-                "barrel_mesh": wm.get("barrel_mesh", "barrel"),
+                "barrel_mesh": wm.get("barrel_mesh", "barrel"), "forward": wm.get("forward"),
                 "materials": {k: f"mtl_{name}_{v}" for k, v in wm["materials"].items()}}
         blender_convert(blender, wcfg, f"{name}_worldmodel")
 

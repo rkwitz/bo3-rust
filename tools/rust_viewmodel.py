@@ -145,16 +145,18 @@ def blender_dir_to_unity(n):
     return [-n[0], n[2], -n[1]]
 
 
-def sliver(tri, verts, max_area=0.01) -> bool:
-    """True for a triangle with zero UV area and a tiny surface (in BO3 square inches)."""
-    uv = [c[2] for c in tri["c"]]
-    au = abs((uv[1][0] - uv[0][0]) * (uv[2][1] - uv[0][1]) - (uv[2][0] - uv[0][0]) * (uv[1][1] - uv[0][1]))
-    if au > 1e-12:
-        return False
+def sliver(tri, verts, max_area=0.5, min_area=1e-4) -> bool:
+    """True for a triangle the linker would warn about: degenerate (no surface; "Degenerate triangle") or zero UV
+    area on a small surface ("Texture stretching"). Areas in BO3 square inches."""
     p = [[x * 100 * INCH for x in verts[c[0]]["p"]] for c in tri["c"]]
     u = [p[1][i] - p[0][i] for i in range(3)]; v = [p[2][i] - p[0][i] for i in range(3)]
     x = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]]
-    return 0.5 * math.sqrt(sum(t * t for t in x)) < max_area
+    area = 0.5 * math.sqrt(sum(t * t for t in x))
+    if area < min_area:
+        return True
+    uv = [c[2] for c in tri["c"]]
+    au = abs((uv[1][0] - uv[0][0]) * (uv[2][1] - uv[0][1]) - (uv[2][0] - uv[0][0]) * (uv[1][1] - uv[0][1]))
+    return au <= 1e-10 and area < max_area
 
 
 # ---------------------------------------------------------------- build
@@ -209,7 +211,7 @@ def build(cfg: dict) -> dict:
         if n not in mat_idx:
             mat_idx[n] = len(mats); mats.append(n)
         return mat_idx[n]
-    barrel_pts = []
+    barrel_pts, gun_pts = [], []
     for fi, entry in enumerate(dump["files"]):
         for me in entry["meshes"]:
             base = me["name"].split(".")[0]
@@ -230,6 +232,8 @@ def build(cfg: dict) -> dict:
                 kept = {bi: w for bi, w in merged.items() if w >= 0.02} or {max(merged, key=merged.get): 1.0}
                 tot = sum(kept.values())
                 model["verts"].append({"offset": tuple(p), "weights": [(bi, w / tot) for bi, w in kept.items()]})
+                if fi == 1:
+                    gun_pts.append(p)
                 if fi == 1 and base.startswith(cfg.get("barrel_mesh", "barrel")):
                     barrel_pts.append(p)
             oi = len(model["objects"]); model["objects"].append({"name": me["name"]})
@@ -244,6 +248,7 @@ def build(cfg: dict) -> dict:
     model["materials"] = [{"name": n, "type": "Lambert", "image": f"{n}_c.tif"} for n in mats]
 
     # tag_flash at the muzzle (front of the barrel, on the bore line), tag_brass at the bolt; both under the gun body
+    barrel_pts = barrel_pts or gun_pts  # one-piece gun (barrel_mesh "auto"): front slice of the whole gun
     fx = max(p[0] for p in barrel_pts)
     front = [p for p in barrel_pts if p[0] > fx - 0.6]
     muzzle = [fx, sum(p[1] for p in front) / len(front), sum(p[2] for p in front) / len(front)]
