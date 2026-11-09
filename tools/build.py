@@ -614,13 +614,16 @@ def main() -> int:
     ap.add_argument("--only-weapon", help="build just this weapon json (name)")
     ap.add_argument("--stage-only", action="store_true",
                     help="convert into build/ only; don't touch <BO3_DIR>/mods (safe while the game is running)")
+    ap.add_argument("--mod-name", help="build into mods/<this> instead of MOD_NAME (e.g. a test variant)")
+    ap.add_argument("--no-sound", action="store_true",
+                    help="test variant: leave out the mod's sound zone (no 'sound,zm_mod' line, no .szc)")
     a = ap.parse_args()
 
     env = doctor.load_env()
     bo3 = doctor.find_game(env, "BO3_DIR", "Call of Duty Black Ops III", "BlackOps3.exe")
     if not bo3 or not (bo3 / "bin" / "linker_modtools.exe").exists():
         raise SystemExit("BO3 with Mod Tools not found. Run python tools/doctor.py")
-    mod_name = env.get("MOD_NAME", "bo3_rust")
+    mod_name = a.mod_name or env.get("MOD_NAME", "bo3_rust")
     blender = find_blender(env)
     stage = BUILD / "mods" / mod_name
     if stage.exists():
@@ -643,6 +646,11 @@ def main() -> int:
             shutil.copytree(MOD_SRC / sub, stage / sub, dirs_exist_ok=True)
     for cfg in MOD_SRC.glob("*.cfg"):  # e.g. zm_mod.cfg: packed into core_mod and run when the mod loads
         shutil.copy2(cfg, stage / cfg.name)
+    if a.no_sound:
+        zone = stage / "zone_source" / "zm_mod.zone"
+        zone.write_text("".join(l for l in zone.read_text().splitlines(True) if l.strip() != "sound,zm_mod"))
+        shutil.rmtree(stage / "sound" / "zoneconfig", ignore_errors=True)
+        print("\n[no-sound variant] removed sound,zm_mod from the zone and the .szc")
 
     print("\n[scripts] generated weapon data")
     write_data_gsh(recoil_rows, stage / "scripts" / "zm" / "_bo3_rust_data.gsh")
