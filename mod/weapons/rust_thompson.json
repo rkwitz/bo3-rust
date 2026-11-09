@@ -121,6 +121,7 @@
     "moveSpeedScale": "1.0"
   },
   "worldmodel": {
+    "forward": "+y",
     "fbx": "fbx/FBX_Animator/w_thompson_rigged/w_thompson_rigged.fbx",
     "xmodel": "rust_thompson_world",
     "scale": 0.9,
