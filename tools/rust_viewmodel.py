@@ -341,9 +341,22 @@ def build(cfg: dict) -> dict:
     names_g = U.tos(gav)
     leaf_path = {p.split("/")[-1]: p for p in names_g.values() if p}
 
+    names_h = U.tos(hav)
+    hand_path = {p.split("/")[-1]: p for p in names_h.values() if p}
+
     def rust_world(frame):
-        w = U.world_matrices(frame)
-        return {leaf: sp.matrix(w[p]) for leaf, p in leaf_path.items() if p in w}
+        # frame = (gun-avatar sample, hands-avatar sample). Most clips animate the arms through paths the gun Avatar
+        # also has, but some (LR-300: its Avatar nests the rig under "Armature/") only reach the arms through the
+        # hands Avatar's paths, so arm bones are taken from the hands sample whenever it has them.
+        fg, fh = frame
+        w = U.world_matrices(fg)
+        out = {leaf: sp.matrix(w[p]) for leaf, p in leaf_path.items() if p in w}
+        if fh is not None:
+            wh = U.world_matrices(fh)
+            for leaf, p in hand_path.items():
+                if p in wh:
+                    out[leaf] = sp.matrix(wh[p])
+        return out
 
     def frame_parts(rw, torso_delta=None):
         """Pose per part name for one frame."""
@@ -372,6 +385,8 @@ def build(cfg: dict) -> dict:
     for cname, path in cfg["clips"].items():
         clip = U.load_clip(path)
         frames, fps = U.sample(clip, gav)
+        frames_h, _ = U.sample(clip, hav)
+        frames = [(f, frames_h[i] if i < len(frames_h) else None) for i, f in enumerate(frames)]
         clips[cname] = (frames, fps, U.events(clip))
 
     def ads_delta_from_aim():
