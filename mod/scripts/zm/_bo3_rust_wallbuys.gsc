@@ -169,13 +169,7 @@ function on_player_spawned()
 		lines[ lines.size ] = self status_line( defs[0]["name"] + " cost " + cost + "  walls '" + GetDvarString( "bo3_rust_walls" ) + "'  test '" + GetDvarString( "bo3_rust_test" ) + "'", 1 );
 		// are our sound aliases loaded? (they come from the mod's own sound bank)
 		lines[ lines.size ] = self status_line( "sounds: fire " + yes_no( SoundExists( defs[0]["name"] + "_fire_plr" ) ) + "  reload " + yes_no( SoundExists( defs[0]["name"] + "_reload_plr" ) ) + "  hit " + yes_no( SoundExists( "bo3_rust_hit_marker" ) ) + "  stock " + yes_no( SoundExists( "zmb_cha_ching" ) ), 2 );
-		lines[ lines.size ] = self status_line( "sound test: 1) stock purchase sound  2) Rust gunshot", 3 );
 		bo3_rust_log::log( defs[0]["name"] + " cost " + cost + "  sounds: fire " + yes_no( SoundExists( defs[0]["name"] + "_fire_plr" ) ) + " hit " + yes_no( SoundExists( "bo3_rust_hit_marker" ) ) + " stock " + yes_no( SoundExists( "zmb_cha_ching" ) ) );
-		bo3_rust_log::log( "sound test: playing zmb_cha_ching, then " + defs[0]["name"] + "_fire_plr" );
-		// audible probe: a stock BO3 sound, then ours, so a tester can tell "all sound broken" from "our bank missing"
-		self PlaySoundToPlayer( "zmb_cha_ching", self );
-		wait 1.5;
-		self PlaySoundToPlayer( defs[0]["name"] + "_fire_plr", self );
 		self thread clear_status( lines, 20 );
 	}
 
