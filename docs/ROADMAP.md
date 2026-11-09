@@ -28,10 +28,8 @@
 - Round pacing, zombie health curve and box behaviour tuned to BO2 values
 - HUD tweaks (round counter, points) toward BO2 layout
 
-## M5: Rust gun handling (Rust movement shelved)
-- Rust movement is shelved by Ryan's choice (2026-11-09): BO3 maps and mantles are built for BO3 movement, so the
-  mod keeps stock BO3 movement. The code stays in `_rust_movement.gsc` behind the `bo3_rust_movement` dvar
-  (default `bo3`; `+set bo3_rust_movement rust` turns on the Rust sprint ramp, crouch-jump, gravity and the rest).
+## M5: Rust gun handling
+- Movement stays stock BO3 by Ryan's choice (2026-11-09): BO3 maps and mantles are built for BO3 movement.
 - Gun handling from Rust's weapon data: aim cone / spread at hip vs ADS and while moving, aim sway, ADS speed
   (recoil is already Rust's, see `_bo3_rust_recoil.gsc`)
 - Maybe: bullet travel time and drop via projectile weapons; test zombie headshot reliability first

@@ -32,7 +32,6 @@ Download the Windows release builds (not the source code). Pinned versions are i
 | AssetStudioModCLI (x64, net6+) | yes | `extract_rust.py` pulls Rust's models, textures, sounds, anims and stats with it | https://github.com/aelurum/AssetStudio/releases | `tools\AssetStudio\` (or a shared `..\tools\AssetStudio\`) |
 | Blender 4.2 or newer (5.x fine) | yes | `build.py` runs it in the background to convert Rust models | https://www.blender.org/download/ | installed (or set `BLENDER_EXE`) |
 | AssetRipper | optional | Browsing Rust's bundles by hand | https://github.com/AssetRipper/AssetRipper/releases | `tools\AssetRipper\` |
-| Cpp2IL | optional | Reading Rust's exact movement constants from a **copy** of `GameAssembly.dll` | https://github.com/SamboyCoding/Cpp2IL/releases | `tools\Cpp2IL\` |
 | BO3 Enhanced | optional, recommended | Community security and stability patch for modded BO3 | https://github.com/shiversoftdev/BO3Enhanced/releases | per its readme |
 
 No Blender add-ons are needed: `tools/xbin.py` reads and writes BO3's model/anim formats itself.
@@ -65,11 +64,6 @@ python tools\weapon_map.py                              :: what's built, extract
 Only guns that have a `mod\weapons\<name>.json` get built, so you only need to extract those (plus `--fx`).
 `weapon_map.py` tells you which ones. Other options: `--only data` (just the stats), `--force` (redo with `--all`),
 `--folder "<Rust folder>" --prefab <name>` for a gun that isn't in the map yet.
-
-**Optional, Rust movement values.** The build works without this (it uses rough public figures and prints a
-warning). For Rust's exact numbers, copy `GameAssembly.dll` from the Rust folder somewhere outside it, run Cpp2IL
-on the copy, and save the values as `reference/rust/player/movement.json` (see `tools/movement_header.py` for the
-fields). Never run Cpp2IL on the live install.
 
 After a Rust update, re-run the extraction for the guns you use, then rebuild.
 
@@ -118,7 +112,6 @@ Set them on the launch line (`+set <dvar> <value>`) or in the console (`~`) whil
 | `bo3_rust_recoil` | `1` / `0` | Rust recoil patterns on Rust guns | live |
 | `bo3_rust_hitsounds` | `1` / `0` | Rust hit marker and headshot sounds | live |
 | `bo3_rust_crosshair` | `1` / `0` | Rust centre-dot crosshair (BO3's own crosshair is off) | live |
-| `bo3_rust_movement` | `rust` / `bo3` | Rust movement speeds, jump and gravity, or stock BO3 movement | live |
 | `bo3_rust_test` | `0` / `1` | Gives the first Rust gun on spawn | on spawn |
 | `bo3_rust_debug` | `1` / `0` | Status overlay at the top centre | live |
 | `bo3_rust_panel` | `0` / `1` | Mod log panel, top left (F8 toggles it) | live |

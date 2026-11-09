@@ -20,7 +20,6 @@
 #using scripts\zm\_bo3_rust_recoil;
 #using scripts\zm\_bo3_rust_hitsounds;
 #using scripts\zm\_bo3_rust_crosshair;
-#using scripts\zm\_rust_movement;
 #using scripts\zm\_bo3_rust_log;
 #using scripts\zm\_bo3_rust_box;
 #using scripts\zm\_bo3_rust_bo2;
@@ -88,7 +87,6 @@ function init_all_modules()
 	bo3_rust_recoil::__init__();
 	bo3_rust_hitsounds::__main__();
 	bo3_rust_crosshair::__init__();
-	rust_movement::start();
 	bo3_rust_box::start();
 	bo3_rust_bo2::start();
 	bo3_rust_log::log( "modules started (walls " + GetDvarString( "bo3_rust_walls" ) + ")" );

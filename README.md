@@ -1,7 +1,7 @@
 # bo3-rust
 
 Black Ops III Zombies played with the guns from Rust: Rust guns on the wall buys, a Rust-only Mystery Box,
-Rust recoil, sounds, hit markers and movement, with Black Ops II-style zombies rules (perks, rounds, box).
+Rust recoil, sounds and hit markers, stock BO3 movement, with Black Ops II-style zombies rules (perks, rounds, box).
 
 > **This repository contains no game files.** No Treyarch/Activision or Facepunch models, textures, sounds,
 > animations, stats tables or code are in it. The tools here read **your own** installs of Black Ops III and Rust
@@ -16,7 +16,6 @@ Rust recoil, sounds, hit markers and movement, with Black Ops II-style zombies r
   `bo3_rust_box bo3` gives the stock box. You can change it in the console mid-game.
 - **Rust gun feel.** Rust's own recoil patterns applied per shot, Rust gun sounds, hit marker and headshot sounds,
   and Rust's centre-dot crosshair.
-- **Rust movement** (in progress). Rust walk/run/crouch speeds, jump and gravity (`bo3_rust_movement bo3` for stock movement).
 - **BO2-style zombies.** Perk limit, box and power-up behaviour, pacing (in progress, see the roadmap).
 
 Every toggle is listed in [SETUP.md](SETUP.md#toggles). Progress is in [docs/ROADMAP.md](docs/ROADMAP.md).
@@ -41,7 +40,7 @@ You need: Windows 10/11, **Black Ops III** + **Black Ops III Mod Tools** (free, 
 ## Status
 
 Working in game: the Rust Semi-Automatic Rifle on the Sheiva wall buy, with the wall swap toggle, script recoil,
-the dot crosshair and the debug overlay. Rust sounds, arms/animations and movement are being tested. Until at least
+the dot crosshair and the debug overlay. Rust sounds and arms/animations are being tested. Until at least
 four Rust guns are built, `bo3_rust_box rust` behaves like `both` so the box isn't empty.
 The other guns are mapped in `mod/weapon_map.json` and switch on as each one goes through the
 conversion pipeline (`python tools\weapon_map.py` shows what's built, extracted and still to do).
@@ -52,7 +51,7 @@ conversion pipeline (`python tools\weapon_map.py` shows what's built, extracted 
 | --- | --- | --- |
 | `mod/` | Our GSC/CSC scripts, zone files, weapon map and per-weapon JSON for the BO3 mod | Yes |
 | `tools/*.py` | Our build and extraction scripts ([tools/README.md](tools/README.md)) | Yes |
-| `tools/<App>/` | Third-party apps (AssetStudio, AssetRipper, Cpp2IL), downloaded by you | Never |
+| `tools/<App>/` | Third-party apps (AssetStudio, AssetRipper), downloaded by you | Never |
 | `reference/` | Files extracted from your games (Rust models, textures, sounds, anims, stats) | Never |
 | `build/` | Generated mod files and build logs | Never |
 | `docs/` | Roadmap, weapon map, how things work | Yes |

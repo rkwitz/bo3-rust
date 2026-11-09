@@ -17,7 +17,6 @@ scriptparsetree,scripts/zm/_bo3_rust_wallbuys.csc
 scriptparsetree,scripts/zm/_bo3_rust_recoil.gsc
 scriptparsetree,scripts/zm/_bo3_rust_hitsounds.gsc
 scriptparsetree,scripts/zm/_bo3_rust_crosshair.gsc
-scriptparsetree,scripts/zm/_rust_movement.gsc
 scriptparsetree,scripts/zm/_bo3_rust_log.gsc
 scriptparsetree,scripts/zm/_bo3_rust_box.gsc
 scriptparsetree,scripts/zm/_bo3_rust_bo2.gsc

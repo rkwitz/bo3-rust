@@ -1,7 +1,7 @@
 # BO2 feel (ROADMAP M4)
 
 The mod plays BO3 zombies with BO2's rules. Only behaviour changes: no BO2 models, sounds or HUD art are used.
-Movement is not part of this: it's Rust movement (M5, `_rust_movement.gsc`).
+Movement is not part of this: it stays stock BO3 (Ryan's choice).
 
 Script: `mod/scripts/zm/_bo3_rust_bo2.gsc`, started from `bo3_rust_wallbuys::init_all_modules()`.
 
@@ -43,6 +43,5 @@ growing x1.14, max 4 a round), box cost 950 and the teddy bear odds (safe for th
 
 ## Not done yet
 
-- HUD: BO3's zombies HUD is Lua, not GSC. Moving the round counter and points toward BO2's layout needs a Lua HUD
-  override in the mod. That's planned separately.
+- HUD: kept as stock BO3 on purpose. BO3's zombies HUD is Lua, so a BO2 layout would need a Lua HUD override.
 - Perk machine locations on The Giant are still random (BO3 behaviour).

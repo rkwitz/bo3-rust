@@ -663,13 +663,6 @@ def main() -> int:
     for w in recoil_rows:
         print(f"   {w['name']}: cost {w['zm'].get('cost')}, walls {w['zm'].get('walls')}, recoil {w['recoil']}")
 
-    print("\n[scripts] Rust movement values")
-    import movement_header
-    mv = movement_header.write_movement_header(REPO / "reference" / "rust" / "player" / "movement.json",
-                                               stage / "scripts" / "zm" / "_rust_movement_data.gsh",
-                                               log=lambda m: print("   " + m))
-    print("   " + ", ".join(f"{k}={v}" for k, v in mv.items()))
-
     print("\n[scripts] patching stock _zm_weapons for the wall buy swap")
     patch_zm_weapons(bo3, stage)
     check_dev_only_calls(stage / "scripts")
