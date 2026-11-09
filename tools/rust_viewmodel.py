@@ -152,7 +152,9 @@ def sliver(tri, verts, max_area=0.5, min_area=1e-4) -> bool:
     u = [p[1][i] - p[0][i] for i in range(3)]; v = [p[2][i] - p[0][i] for i in range(3)]
     x = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]]
     area = 0.5 * math.sqrt(sum(t * t for t in x))
-    if area < min_area:
+    w = [p[(i + 1) % 3][j] - p[i][j] for i in range(3) for j in range(3)]
+    longest = max(sum(w[i * 3 + j] ** 2 for j in range(3)) for i in range(3))
+    if area < min_area or (longest > 0 and 2 * area / longest < 1e-3):  # no surface, or a needle (height/length)
         return True
     uv = [c[2] for c in tri["c"]]
     au = abs((uv[1][0] - uv[0][0]) * (uv[2][1] - uv[0][1]) - (uv[2][0] - uv[0][0]) * (uv[1][1] - uv[0][1]))
