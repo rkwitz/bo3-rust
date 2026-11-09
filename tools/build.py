@@ -302,7 +302,8 @@ def build_rust_viewmodel(w: dict, ra: dict, ref: Path, bo3: Path, xdir: Path, bl
         raise SystemExit(f"skinned mesh dump failed, see build/logs/{log.name}")
 
     def one(pattern):
-        hits = sorted(ref.glob(pattern + " @*.json"))
+        # "name @123" pins one clip file (Rust skins can share clip names); otherwise the first "name @*" match
+        hits = sorted(ref.glob(pattern + ".json")) or sorted(ref.glob(pattern + " @*.json"))
         if not hits:
             raise SystemExit(f"missing {pattern} in {ref}; run tools/extract_rust.py --weapon {w['rust_weapon']}")
         return str(hits[0])
@@ -451,8 +452,10 @@ def build_sounds(w: dict, ref: Path, bo3: Path, stage: Path, mod_name: str, rust
             anim_len = info["length"]
             total = float(w["fields"].get(rc["time_field"], anim_len))
             k = total / anim_len
-            layers = [(find_wav(ref, ev), t * k, 1.0) for t, ev in rust_report["events"][rust_anim]
-                      if list((ref / "audio").glob(f"{ev} @*.wav"))]
+            # rust_anims.event_sounds maps Rust effect names (grab_magazine) to WAV stems (ak74u-grab-magazine)
+            es = ra.get("event_sounds", {})
+            layers = [(find_wav(ref, es.get(ev, ev)), t * k, 1.0) for t, ev in rust_report["events"][rust_anim]
+                      if list((ref / "audio").glob(f"{es.get(ev, ev)} @*.wav"))]
         else:
             an = xbin.read_xanim(bo3 / rc["anim"])
             anim_len = len(an["frames"]) / float(an["framerate"])

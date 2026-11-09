@@ -5,4 +5,10 @@ FILENOTES           "bo3-rust localized strings"
 REFERENCE           RUST_SAR
 LANG_ENGLISH        "Semi-Automatic Rifle"
 
+REFERENCE           RUST_AK
+LANG_ENGLISH        "Assault Rifle"
+
+REFERENCE           RUST_CSMG
+LANG_ENGLISH        "Custom SMG"
+
 ENDMARKER
