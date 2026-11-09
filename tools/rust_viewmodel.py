@@ -195,7 +195,8 @@ def build(cfg: dict) -> dict:
         for n in src:
             visit(n)
         for n in order:
-            if n not in rest:
+            # some gun FBXs (LR-300) carry the whole arm rig too: keep the hands' copy of a shared bone
+            if n not in rest or "rs_" + n in index:
                 continue
             r, t = sp.matrix(rest[n])
             p = src[n]["parent"]
@@ -239,6 +240,13 @@ def build(cfg: dict) -> dict:
                 if fi == 1 and base.startswith(cfg.get("barrel_mesh", "barrel")):
                     barrel_pts.append(p)
             oi = len(model["objects"]); model["objects"].append({"name": me["name"]})
+            # per-face materials: FBX slot (Rust material) name -> "@<name>" entry in the JSON's materials map
+            slot_mi = {}
+            if fi != 0:
+                for si, sname in enumerate(me.get("materials", [])):
+                    hit = cfg["materials"].get("@" + sname.split(".")[0])
+                    if hit:
+                        slot_mi[si] = mat(hit)
             for tri in me["tris"]:
                 if sliver(tri, me["verts"]):
                     continue  # zero-UV-area slivers make the linker warn "Texture stretching"
@@ -246,7 +254,7 @@ def build(cfg: dict) -> dict:
                 for vi, n, uv in reversed(tri["c"]):  # CoD winds clockwise
                     cs.append({"vert": v0 + vi, "normal": tuple(sp.dir(blender_dir_to_unity(n))), "color": (255, 255, 255, 255),
                                "uv": [(uv[0], 1.0 - uv[1])]})
-                model["faces"].append({"object": oi, "material": mi, "corners": cs})
+                model["faces"].append({"object": oi, "material": slot_mi.get(tri.get("m"), mi), "corners": cs})
     model["materials"] = [{"name": n, "type": "Lambert", "image": f"{n}_c.tif"} for n in mats]
 
     # tag_flash at the muzzle (front of the barrel, on the bore line), tag_brass at the bolt; both under the gun body

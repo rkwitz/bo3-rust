@@ -1,0 +1,344 @@
+{
+  "_comment": "Rust LR-300 Assault Rifle as a BO3 zombies weapon. Drafted by tools/new_weapon.py from reference/rust/lr300 (Rust: 500 rpm, auto, 30 rounds, 4 s reload, 40 dmg/shot). Stats and offsets are first guesses to tune in game.",
+  "name": "rust_lr300",
+  "asset": "rust_lr300_zm",
+  "rust_weapon": "lr300",
+  "base": {
+    "weapon_gdt": "source_data/smg_standard.gdt",
+    "weapon_entry": "smg_standard_mp",
+    "attachment_entry": "au_smg_standard_none",
+    "model_gdt": "model_export/wpn_t7_smg_ap9.gdt",
+    "material_entry": "mtl_wpn_t7_smg_ap9_bolt",
+    "image_entries": {
+      "c": "i_wpn_t7_smg_ap9_bolt_c",
+      "n": "i_wpn_t7_smg_ap9_bolt_n",
+      "g": "i_wpn_t7_smg_ap9_bolt_g",
+      "s": "i_wpn_t7_smg_ap9_bolt_s",
+      "o": "i_wpn_t7_smg_ap9_bolt_o"
+    },
+    "model_entry": "wpn_t7_smg_ap9_view"
+  },
+  "viewmodel": {
+    "fbx": "fbx/FBX_Animator/v_lr300/v_lr300.fbx",
+    "xmodel": "rust_lr300_view",
+    "units_per_blender_unit": 3937.0,
+    "align_to": {
+      "_comment": "Line the SAR up with the AP9 (Kuda) so the AP9 viewmodel anims hold it: trigger centre and bore height measured from wpn_t7_smg_ap9_view by build.py.",
+      "model": "model_export/weapons_t7/ap9_gremlin/wpn_t7_smg_ap9_view.XMODEL_BIN",
+      "trigger_material": "mtl_wpn_t7_smg_ap9_trigger",
+      "barrel_material": "mtl_wpn_t7_smg_ap9_barrel"
+    },
+    "anim_bones_from": {
+      "_comment": "Bones the AP9 anims drive get the AP9 bind pose, so the mag and bolt stay put at idle.",
+      "tag_clip": "model_export/weapons_t7/ap9_gremlin/wpn_t7_smg_ap9_mag_view.XMODEL_BIN",
+      "tag_bolt_animate": "model_export/weapons_t7/ap9_gremlin/wpn_t7_smg_ap9_view.XMODEL_BIN"
+    },
+    "bone_groups": {
+      "tag_clip": [
+        "_HOLD_magazine",
+        "bullet",
+        "joint10",
+        "joint12",
+        "joint12_end",
+        "magazine"
+      ],
+      "tag_bolt_animate": [
+        "bolt",
+        "charging_handle"
+      ]
+    },
+    "trigger_group": "trigger",
+    "barrel_mesh": "auto",
+    "materials": {
+      "LR300": "lr300receiver",
+      "LR300_sights": "lr300sights",
+      "@LR300Receiver": "lr300receiver",
+      "@LR300Sights": "lr300sights",
+      "@heatshield": "heatshield",
+      "@body": "body",
+      "@LR300Magazine": "lr300magazine",
+      "@LR300Stock": "lr300stock",
+      "@LR300GripAssembly": "lr300gripassembly"
+    }
+  },
+  "textures": {
+    "lr300sights": "LR300Sights",
+    "lr300receiver": "LR300Receiver",
+    "heatshield": "heatshield",
+    "body": "body",
+    "lr300magazine": "LR300Magazine",
+    "lr300stock": "LR300Stock",
+    "lr300gripassembly": "LR300GripAssembly"
+  },
+  "fields": {
+    "displayName": "BO3_RUST_RUST_LR300",
+    "gunModel": "rust_lr300_view",
+    "attachViewModel5": "",
+    "attachWorldModel5": "",
+    "ammoName": "rust_lr300",
+    "clipName": "rust_lr300",
+    "weaponClass": "rifle",
+    "fireType": "Full Auto",
+    "fireTime": "0.12",
+    "lastFireTime": "0.12",
+    "clipSize": "30",
+    "ammoCountClipRelative": "1",
+    "maxAmmo": "10",
+    "startAmmo": "10",
+    "reloadTime": "4",
+    "reloadEmptyTime": "4",
+    "damage": "150",
+    "damage2": "140",
+    "damage3": "130",
+    "damage4": "120",
+    "damage5": "120",
+    "minDamage": "120",
+    "maxDamageRange": "787",
+    "damageRange2": "1575",
+    "damageRange3": "2362",
+    "damageRange4": "3150",
+    "damageRange5": "3937",
+    "minDamageRange": "3937",
+    "hipViewKickPitchMin": "0",
+    "hipViewKickPitchMax": "0",
+    "hipViewKickYawMin": "0",
+    "hipViewKickYawMax": "0",
+    "hipViewKickCenterSpeed": "0",
+    "hipViewKickMinMagnitude": "0",
+    "adsViewKickPitchMin": "0",
+    "adsViewKickPitchMax": "0",
+    "adsViewKickYawMin": "0",
+    "adsViewKickYawMax": "0",
+    "adsViewKickCenterSpeed": "0",
+    "adsViewKickMinMagnitude": "0",
+    "camo": "",
+    "acv_extbarrel": "",
+    "acv_extclip": "",
+    "acv_fastreload": "",
+    "acv_fmj": "",
+    "acv_grip": "",
+    "acv_quickdraw": "",
+    "acv_rf": "",
+    "acv_stalker": "",
+    "acv_steadyaim": "",
+    "acv_suppressed": "",
+    "raiseTime": "1.5",
+    "firstRaiseTime": "1.5",
+    "emptyRaiseTime": "1.5",
+    "reloadAddTime": "1.28",
+    "reloadEmptyAddTime": "1.28",
+    "reloadQuickTime": "2.00",
+    "reloadQuickEmptyTime": "2.00",
+    "reloadQuickAddTime": "0.64",
+    "reticleSide": "",
+    "reticleCenter": "",
+    "reticleSideSize": "0",
+    "reticleCenterSize": "0",
+    "moveSpeedScale": "1.0"
+  },
+  "worldmodel": {
+    "fbx": "fbx/FBX_Animator/w_lr300_rigged/w_lr300_rigged.fbx",
+    "xmodel": "rust_lr300_world",
+    "scale": 0.9,
+    "mesh_include": "_LOD0$",
+    "barrel_mesh": "auto",
+    "model_entry": "wpn_t7_smg_ap9_world",
+    "align_to": {
+      "model": "model_export/weapons_t7/ap9_gremlin/wpn_t7_smg_ap9_lod0.XMODEL_BIN",
+      "barrel_material": "mtl_wpn_t7_smg_ap9_barrel"
+    },
+    "materials": {
+      "LR300": "lr300receiver",
+      "Magazine": "lr300magazine",
+      "@LR300Receiver": "lr300receiver",
+      "@LR300Sights": "lr300sights",
+      "@heatshield": "heatshield",
+      "@body": "body",
+      "@LR300Magazine": "lr300magazine",
+      "@LR300Stock": "lr300stock",
+      "@LR300GripAssembly": "lr300gripassembly"
+    }
+  },
+  "sounds": {
+    "fire": {
+      "variants": [
+        "01",
+        "02",
+        "03"
+      ],
+      "layers": [
+        [
+          "lr300-gunshot-body-{n}",
+          0,
+          1.0
+        ],
+        [
+          "lr300-gunshot-mech-{n}",
+          0,
+          0.8
+        ],
+        [
+          "lr300-gunshot-tail-outdoor-{n}",
+          0,
+          0.6
+        ]
+      ]
+    },
+    "reloads": {
+      "reload": {
+        "anim": "xanim_export/t7_viewmodels/ap9/vm_ap9_reload.XANIM_BIN",
+        "time_field": "reloadTime",
+        "events": {
+          "clip_out": [
+            "clip_out"
+          ],
+          "clip_in": [
+            "clip_in",
+            "clip_slap@0.3"
+          ]
+        }
+      },
+      "reload_empty": {
+        "anim": "xanim_export/t7_viewmodels/ap9/vm_ap9_reload_empty.XANIM_BIN",
+        "time_field": "reloadEmptyTime",
+        "events": {
+          "clip_out": [
+            "clip_out"
+          ],
+          "clip_in": [
+            "clip_in",
+            "clip_slap@0.3"
+          ],
+          "rechamber pull back": [
+            "bolt_back"
+          ],
+          "rechamber release": [
+            "bolt_forward"
+          ]
+        }
+      }
+    }
+  },
+  "zm": {
+    "cost": 1500,
+    "walls": [
+      "ar_accurate"
+    ],
+    "in_box": true,
+    "vo": "rifle"
+  },
+  "texture_tuning": {
+    "_comment": "Brightness fix: albedo multiplied in linear space (1.8 ~= +30% in sRGB, SAR main 72 -> ~95), gloss = smoothness^0.5 (0.3 -> 0.55). Set both to 1.0 for Rust's raw values.",
+    "albedo_gain_linear": 1.8,
+    "gloss_gamma": 0.5
+  },
+  "rust_anims": {
+    "_comment": "Drafted by tools/new_weapon.py; offsets copied from the SAR, tune in game.",
+    "hands_fbx": "fbx_hands/FBX_Animator/new_hands/new_hands.fbx",
+    "gun_fbx": "fbx/FBX_Animator/v_lr300/v_lr300.fbx",
+    "hands_avatar": "anims/new_handsAvatar",
+    "gun_avatar": "anims/v_lr300Avatar",
+    "clips_dir": "anims",
+    "camera_offset": "auto",
+    "gun_body_bone": "joint2",
+    "barrel_mesh": "auto",
+    "aim_point": "auto",
+    "skin_color": [
+      196,
+      150,
+      122
+    ],
+    "anims": [
+      {
+        "name": "idle",
+        "clip": "idle"
+      },
+      {
+        "name": "fire",
+        "clip": "fire-1"
+      },
+      {
+        "name": "fire_ads",
+        "clip": "fire_ADS",
+        "ads": true
+      },
+      {
+        "name": "reload",
+        "clip": "reload"
+      },
+      {
+        "name": "raise",
+        "clip": "deploy"
+      },
+      {
+        "name": "drop",
+        "clip": "deploy",
+        "reverse": true,
+        "step": 2
+      },
+      {
+        "name": "ads_up",
+        "type": "ads_blend",
+        "frames": 10
+      },
+      {
+        "name": "ads_down",
+        "type": "ads_blend",
+        "frames": 10,
+        "reverse": true
+      },
+      {
+        "name": "dryfire",
+        "clip": "dryfire"
+      },
+      {
+        "name": "inspect",
+        "clip": "admire"
+      }
+    ],
+    "gdt_anims": {
+      "idleAnim": "idle",
+      "emptyIdleAnim": "idle",
+      "fireAnim": "fire",
+      "lastShotAnim": "fire",
+      "adsFireAnim": "fire_ads",
+      "adsLastShotAnim": "fire_ads",
+      "reloadAnim": "reload",
+      "reloadEmptyAnim": "reload",
+      "raiseAnim": "raise",
+      "firstRaiseAnim": "raise",
+      "emptyRaiseAnim": "raise",
+      "dropAnim": "drop",
+      "emptyDropAnim": "drop",
+      "adsUpAnim": "ads_up",
+      "adsDownAnim": "ads_down"
+    },
+    "default_anim": "idle",
+    "reload_sound_from_rust_events": true,
+    "hip_offset": [
+      4.0,
+      0.0,
+      -0.5
+    ],
+    "_hip_offset": "Hip pose nudge in BO3 inches (+X forward/away, +Y left, +Z up) for non-ADS anims. Ryan saw too much of the gun at hip: pushed 4 in forward, 0.5 in down.",
+    "ads_offset": [
+      -2.0,
+      0.0,
+      0.0
+    ],
+    "_ads_offset": "ADS pose nudge along the view axis (BO3 inches, negative = closer/bigger). Rust narrows its viewmodel FOV by 30 deg in ADS, which BO3 can't do, so the gun is pulled 2 in closer instead.",
+    "event_sounds": {
+      "bolt_catch": "lr300-bolt-catch"
+    }
+  },
+  "_draft": [
+    "PIPELINE 8 Rust materials on 2 mesh(es): per-face '@' material entries added (needs the batch 3 patch)",
+    "PIPELINE one-piece gun: barrel_mesh 'auto' (front slice of the gun; needs the batch 2 patch)",
+    "CHECK sight meshes ['LR300_sights']: Rust may hide these until ADS",
+    "CHECK reload event 'clip_in' has no matching WAV (silent)",
+    "CHECK reload event 'clip_out' has no matching WAV (silent)",
+    "CHECK reload event 'grab_magazine' has no matching WAV (silent)",
+    "PIPELINE rust_anims.event_sounds maps clip events to WAVs; build_sounds must apply it",
+    "hand-checked: mesh fallback LR300 -> receiver (w_LR300 is the space skin), dropped @w_LR300"
+  ]
+}

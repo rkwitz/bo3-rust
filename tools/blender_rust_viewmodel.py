@@ -79,7 +79,7 @@ def main():
             verts.append({"pos": to_bo3(mw @ v.co, k), "group": grp})
         uvl = me.uv_layers.active.data if me.uv_layers.active else None
         cn = me.corner_normals
-        tris = []
+        tris, tri_m = [], []
         for poly in me.polygons:
             cs = []
             for li in poly.loop_indices:
@@ -89,7 +89,9 @@ def main():
             if len(cs) == 3 and uv_sliver(cs, verts):
                 continue
             tris.append(list(reversed(cs)))
-        parts.append({"name": o.name, "base": base, "verts": verts, "tris": tris})
+            tri_m.append(poly.material_index)
+        slots = [m.name.split(".")[0] if m else "" for m in o.data.materials]
+        parts.append({"name": o.name, "base": base, "verts": verts, "tris": tris, "tri_m": tri_m, "slots": slots})
 
     # Auto-orient: Rust's FBX files don't all use the same forward axis (the SAR world model's barrel lies along
     # Blender X, its viewmodel's along -Y). BO3 wants the barrel along +X, so rotate about Z until the longest
@@ -186,8 +188,10 @@ def main():
             b = groups_to_bone.get(v["group"], "tag_weapon")
             model["verts"].append({"offset": mv(v["pos"]), "weights": [(bidx.get(b, 0), 1.0)]})
         mi = mat_for(p["base"])
-        for tri in p["tris"]:
-            model["faces"].append({"object": oi, "material": mi, "corners": [
+        # per-face materials: FBX slot (Rust material) name -> "@<name>" entry in the JSON's materials map
+        slot_mi = {si: mat_for("@" + sn) for si, sn in enumerate(p.get("slots", [])) if "@" + sn in cfg["materials"]}
+        for ti, tri in enumerate(p["tris"]):
+            model["faces"].append({"object": oi, "material": slot_mi.get(p["tri_m"][ti], mi), "corners": [
                 {"vert": base_v + c["v"], "normal": c["n"], "color": (255, 255, 255, 255), "uv": [c["uv"]]} for c in tri]})
         model["objects"].append({"name": p["name"]})
     model["materials"] = [{"name": n, "type": "Lambert", "image": f"{n}_c.tif"} for n in mat_names]
