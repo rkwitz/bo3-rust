@@ -10,7 +10,7 @@
 //                         -> BO2: 2 s for any player count, x0.95 per round, floor 0.08
 //   Juggernog             100 + 100 = 200 health -> 160 total, like BO2
 //   perk limit            4 (same as BO2; set explicitly so a map or gum can't raise it)
-//   Gobblegum machines    hidden and disabled (BO2 had none)
+//   Gobblegum machines    switched off and hidden (BO2 had none)
 //   Alternate Ammo Types  off, and upgraded guns can't be repacked (BO2 Pack-a-Punch was one upgrade only)
 // Unchanged because BO3 already matches BO2: zombie health curve, zombie count per round, perk prices,
 // power-up drop rate (2000 points, x1.14, max 4 per round), box cost 950 and teddy bear odds, round break 10 s.
@@ -22,7 +22,8 @@
 
 #using scripts\codescripts\struct;
 #using scripts\shared\flag_shared;
-#using scripts\zm\_zm_bgb_machine;
+#using scripts\shared\clientfield_shared;
+#using scripts\zm\_zm_unitrigger;
 #using scripts\zm\_bo3_rust_log;
 
 #insert scripts\shared\shared.gsh;
@@ -149,8 +150,10 @@ function apply_perks()
 
 // The map opts into Gobblegums in an autoexec on both server and client, and the bgb systems register
 // clientfields from that, so turning level.bgb_in_use off here would break the client/server match. Instead the
-// machines are left set up but hidden and disabled. Fire sale brings them back for 30 s; disabled means they
-// can't be used, and they're hidden again once it ends.
+// machines stay set up but get switched off with our own code: their use trigger (a unitrigger stub) is
+// unregistered, the zbarrier pieces are hidden and the machine light clientfield is cleared. This doesn't call
+// into bgb_machine (the Mod Tools only ship a stub of that script). Fire sale tries to bring machines back; the
+// loop puts them away again within a second.
 function no_gobblegums()
 {
 	if ( gums_kept() || !IS_TRUE( level.bgb_in_use ) )
@@ -168,26 +171,43 @@ function no_gobblegums()
 		return;
 	}
 	wait 1;	// let bgb_machine finish placing the starting machine
-	bo3_rust_log::log( "bo2 feel: hiding " + level.bgb_machines.size + " Gobblegum machines" );
+	bo3_rust_log::log( "bo2 feel: switching off " + level.bgb_machines.size + " Gobblegum machines" );
 	while ( true )
 	{
-		fire_sale = IS_TRUE( level.zombie_vars[ "zombie_powerup_fire_sale_on" ] );
 		foreach ( m in level.bgb_machines )
 		{
-			m.disabled = true;
-			if ( !fire_sale && !IS_TRUE( m.hidden ) && !isdefined( m.bgb_machine_user ) && !IS_TRUE( m.bgb_machine_open ) )
+			if ( isdefined( m ) )
 			{
-				m thread bgb_machine::hide_bgb_machine();
+				m switch_off_gum_machine();
 			}
 		}
-		wait 2;
+		wait 1;
+	}
+}
+
+function switch_off_gum_machine()
+{
+	self.disabled = true;	// bgb_machine_think ignores uses while this is set
+	if ( isdefined( self.unitrigger_stub ) && IS_TRUE( self.unitrigger_stub.registered ) )
+	{
+		zm_unitrigger::unregister_unitrigger( self.unitrigger_stub );
+	}
+	if ( !IS_TRUE( self.bo3_rust_off ) )
+	{
+		self.bo3_rust_off = true;
+		self clientfield::set( "zm_bgb_machine", 0 );
+	}
+	for ( i = 0; i < self GetNumZBarrierPieces(); i++ )
+	{
+		self HideZBarrierPiece( i );
 	}
 }
 
 // ---- no Alternate Ammo Types -----------------------------------------------------------------------------------
 
 // aat::acquire returns at once when level.aat_in_use is off. Pack-a-Punch would still offer a 2500 point repack on
-// upgraded guns (it only asks zm_weapons::weapon_supports_aat, which checks the exemption list), so every
+// upgraded guns (it asks zm_weapons::weapon_supports_aat, which returns false for guns on aat::is_exempt_weapon's
+// list, level.aat_exemptions[ weapon ], kept by the engine's aat_shared script), so every
 // upgraded gun goes on that list. Re-run now and then for guns registered later (our Rust guns, map specials).
 function no_aat()
 {

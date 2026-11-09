@@ -26,7 +26,7 @@ with the BO2 scripts (`maps/mp/zombies/_zm*.gsc`). We don't copy either game's s
 | Spawn delay | 2 / 1.5 / 0.89 / 0.67 s for 1-4 players, x0.95 per round, floor 0.1 | 2 s for any player count, x0.95 per round, floor 0.08 | BO3 `get_zombie_spawn_delay`, BO2 `round_think` |
 | Juggernog health | 100 + 100 = 200 | 160 | `zombie_perk_juggernaut_health` |
 | Perk limit | 4 | 4 (forced, so nothing raises it) | `level.perk_purchase_limit` |
-| Gobblegum machines | on | hidden and disabled | BO2 had none |
+| Gobblegum machines | on | switched off and hidden | BO2 had none |
 | Alternate Ammo Types | on, repack for 2500 | off, no repacking | BO2 PaP was a single upgrade |
 
 The speed ramp is the biggest change. A zombie's speed is a random roll from `round x multiplier` to that plus 35:
