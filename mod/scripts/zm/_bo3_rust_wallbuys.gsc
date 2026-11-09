@@ -21,6 +21,8 @@
 #using scripts\zm\_bo3_rust_hitsounds;
 #using scripts\zm\_bo3_rust_crosshair;
 #using scripts\zm\_rust_movement;
+#using scripts\zm\_bo3_rust_log;
+#using scripts\shared\flag_shared;
 
 #insert scripts\shared\shared.gsh;
 
@@ -66,11 +68,13 @@ function init_all_modules()
 		return;
 	}
 	level.bo3_rust_modules_started = true;
+	bo3_rust_log::init();
 	__init__();
 	bo3_rust_recoil::__init__();
 	bo3_rust_hitsounds::__main__();
 	bo3_rust_crosshair::__init__();
-	rust_movement::__init__();
+	rust_movement::start();
+	bo3_rust_log::log( "modules started (walls " + GetDvarString( "bo3_rust_walls" ) + ")" );
 }
 
 function remap( spawns )
@@ -121,16 +125,18 @@ function status_line( text, row )
 function on_player_spawned()
 {
 	self endon( "disconnect" );
-	self endon( "death" );
 
-	// started from both our spawn callback and the crosshair's spawn thread; run once at a time
-	if ( IS_TRUE( self.bo3_rust_status_running ) )
-	{
-		return;
-	}
-	self.bo3_rust_status_running = true;
+	// started from both our spawn callback and the crosshair's spawn thread; one copy per player at a time
+	self notify( "bo3_rust_status" );
+	self endon( "bo3_rust_status" );
 
 	register_rust_weapons();
+	bo3_rust_log::log( "player spawned" );
+	// zm spawns players behind a black loading screen; wait until it's gone so the overlay can be seen
+	if ( isdefined( level.flag ) && isdefined( level.flag[ "initial_blackscreen_passed" ] ) )
+	{
+		level flag::wait_till( "initial_blackscreen_passed" );
+	}
 	wait 3;	// let the stock spawn loadout go in first
 
 	defs = get_rust_weapon_defs();
@@ -148,12 +154,13 @@ function on_player_spawned()
 		// are our sound aliases loaded? (they come from the mod's own sound bank)
 		lines[ lines.size ] = self status_line( "sounds: fire " + yes_no( SoundExists( defs[0]["name"] + "_fire_plr" ) ) + "  reload " + yes_no( SoundExists( defs[0]["name"] + "_reload_plr" ) ) + "  hit " + yes_no( SoundExists( "bo3_rust_hit_marker" ) ) + "  stock " + yes_no( SoundExists( "zmb_cha_ching" ) ), 2 );
 		lines[ lines.size ] = self status_line( "sound test: 1) stock purchase sound  2) Rust gunshot", 3 );
-		IPrintLn( "bo3-rust loaded: " + defs[0]["name"] + " cost " + cost );	// also goes to the console log
+		bo3_rust_log::log( defs[0]["name"] + " cost " + cost + "  sounds: fire " + yes_no( SoundExists( defs[0]["name"] + "_fire_plr" ) ) + " hit " + yes_no( SoundExists( "bo3_rust_hit_marker" ) ) + " stock " + yes_no( SoundExists( "zmb_cha_ching" ) ) );
+		bo3_rust_log::log( "sound test: playing zmb_cha_ching, then " + defs[0]["name"] + "_fire_plr" );
 		// audible probe: a stock BO3 sound, then ours, so a tester can tell "all sound broken" from "our bank missing"
 		self PlaySoundToPlayer( "zmb_cha_ching", self );
 		wait 1.5;
 		self PlaySoundToPlayer( defs[0]["name"] + "_fire_plr", self );
-		self thread clear_status( lines, 12 );
+		self thread clear_status( lines, 20 );
 	}
 
 	if ( GetDvarString( "bo3_rust_test" ) == "1" )
@@ -165,7 +172,6 @@ function on_player_spawned()
 		}
 		self SwitchToWeapon( first );
 	}
-	self.bo3_rust_status_running = false;
 }
 
 function clear_status( lines, seconds )

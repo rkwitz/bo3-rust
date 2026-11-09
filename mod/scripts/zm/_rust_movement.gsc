@@ -7,6 +7,7 @@
 #using scripts\shared\callbacks_shared;
 #using scripts\shared\system_shared;
 #using scripts\shared\util_shared;
+#using scripts\zm\_bo3_rust_log;
 
 #insert scripts\shared\shared.gsh;
 #insert scripts\zm\_rust_movement_data.gsh;
@@ -17,14 +18,52 @@ REGISTER_SYSTEM( "rust_movement", &__init__, undefined )
 
 function __init__()
 {
+	start();
+}
+
+// Safe to call more than once. Called from the wall-buy hook (bo3_rust_wallbuys::init_all_modules), since
+// REGISTER_SYSTEM doesn't fire on stock maps.
+function start()
+{
+	if ( IS_TRUE( level.rust_movement_started ) )
+		return;
+	level.rust_movement_started = true;
+
 	if ( GetDvarString( "bo3_rust_movement" ) == "" )
 		SetDvar( "bo3_rust_movement", "rust" );
 
-	if ( !is_enabled() )
-		return;
-
-	apply_world_dvars();
 	callback::on_spawned( &on_player_spawned );
+	level thread world_dvar_loop();
+
+	// Players who spawned before we started (late hook) still get Rust movement.
+	foreach ( player in GetPlayers() )
+		player thread on_player_spawned();
+}
+
+// Map and zm scripts can set these after us, so keep putting them back.
+function world_dvar_loop()
+{
+	level endon( "end_game" );
+	ticks = 0;
+	while ( true )
+	{
+		if ( is_enabled() )
+			apply_world_dvars();
+		// log what the engine actually has right after we set it, and again later, to see if a dvar won't stick
+		if ( ticks == 0 || ticks == 15 )
+			debug_print();
+		ticks++;
+		wait 1;
+	}
+}
+
+function debug_print()
+{
+	bo3_rust_log::log( "movement " + GetDvarString( "bo3_rust_movement" )
+		+ " g_speed=" + GetDvarString( "g_speed" )
+		+ " sprint=" + GetDvarString( "player_sprintSpeedScale" )
+		+ " jump=" + GetDvarString( "jump_height" )
+		+ " grav=" + GetDvarString( "bg_gravity" ) );
 }
 
 function is_enabled()
@@ -50,6 +89,9 @@ function on_player_spawned()
 	self endon( "disconnect" );
 	self notify( "rust_movement_spawned" );
 	self endon( "rust_movement_spawned" );
+
+	if ( !is_enabled() )
+		return;
 
 	// Rust has none of BO3's advanced movement and no prone.
 	self AllowDoubleJump( false );
@@ -91,6 +133,7 @@ function speed_loop()
 		if ( scale != last_scale )
 		{
 			self SetMoveSpeedScale( scale );
+			self.rust_move_scale = scale;
 			last_scale = scale;
 		}
 	}

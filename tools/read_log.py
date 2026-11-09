@@ -4,9 +4,9 @@
     python tools/read_log.py --all      # the whole log
     python tools/read_log.py --list     # every log found, newest first
 
-The mod's zm_mod.cfg sets logfile 2 (and the recommended launch line adds +set logfile 2 +set developer 2),
-so every session writes a console log. BO3 writes it under the game folder (players\\, mods\\<mod>\\ or
-the root, depending on fs_game), so this searches those places.
+The retail Steam build ignores logfile, so the main source is build/logs/bo3_console_*.txt, recorded by
+tools/bo3_console.py from the game's debug output while you play. It also picks up a console dump made with
+F11 (condump, if this build has it) and real logfile output, in case some build does write one.
 """
 from __future__ import annotations
 
@@ -37,6 +37,8 @@ def find_logs(bo3: Path, mod: str) -> list[Path]:
             for p in r.glob("*/*.log"):
                 if "assetconvert" not in str(p):
                     found.add(p)
+    found.update(p for p in bo3.rglob("bo3_rust_console*.txt"))  # F11 condump, if the build has it
+    found.update((Path(__file__).resolve().parent.parent / "build" / "logs").glob("bo3_console_*.txt"))  # tools/bo3_console.py
     return sorted(found, key=lambda p: p.stat().st_mtime, reverse=True)
 
 

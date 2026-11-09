@@ -48,3 +48,16 @@ Steam > Black Ops III > Properties > Launch Options (clear it to play normal BO3
 errors; `logfile 2` writes a console log every session. After playing, run `python tools/read_log.py` to see
 script errors and bo3-rust messages. Other toggles: `bo3_rust_walls bo3`, `bo3_rust_recoil 0`,
 `bo3_rust_hitsounds 0`, `bo3_rust_crosshair 0`, `bo3_rust_movement bo3`, `bo3_rust_debug 0`.
+
+## Logs and testing keys
+
+The Steam build of BO3 doesn't write a console log (it ignores `logfile`). To get one, leave this running while
+you play (start it before launching the game):
+
+    python tools/bo3_console.py
+
+It records the game's console text from Windows' debug output into `build/logs/bo3_console_<date>.txt`. It only
+listens; it doesn't touch the game process or files. Read it with `python tools/read_log.py`.
+
+In game: F8 shows/hides the mod's log panel (top left: the mod's last lines and the live movement values),
+F9 restarts the map, F10 quits straight away, F11 tries to dump the console to `bo3_rust_console.txt`.
