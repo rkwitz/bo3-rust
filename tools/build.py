@@ -579,6 +579,35 @@ def patch_zm_weapons(bo3: Path, stage: Path) -> None:
         print(f"   {out.relative_to(stage)}")
 
 
+# Calls the retail game only allows inside /# ... #/ dev blocks. The linker accepts them, but the game refuses to
+# load the script ("Dev only calls must be wrapped in a devblock"). List found by scanning the Mod Tools' stock
+# scripts for builtins that only ever appear inside dev blocks.
+DEV_ONLY_CALLS = ("println", "print", "printtoprightln", "errormsg", "line", "box", "sphere", "circle", "print3d",
+                  "debugstar", "sphericalcone", "recordline", "record3dtext", "recordcircle", "recordsphere",
+                  "recordstar", "recordenttext")
+
+
+def check_dev_only_calls(scripts: Path) -> None:
+    """Fail the build if any of our scripts calls a dev-only builtin outside a /# #/ block."""
+    call = re.compile(r"(?<![\w:.&])(" + "|".join(DEV_ONLY_CALLS) + r")\s*\(", re.I)
+    bad = []
+    for p in sorted(list(scripts.rglob("*.gsc")) + list(scripts.rglob("*.csc"))):
+        text = p.read_text(encoding="latin-1")
+        text = re.sub(r"/\*.*?\*/", lambda m: "\n" * m.group(0).count("\n"), text, flags=re.S)
+        text = re.sub(r"//[^\n]*", "", text)
+        dev, line_no = False, 1
+        for piece in re.split(r"(/#|#/)", text):
+            if piece in ("/#", "#/"):
+                dev = piece == "/#"
+                continue
+            if not dev:
+                for m in call.finditer(piece):
+                    bad.append(f"{p.relative_to(scripts.parent)}:{line_no + piece.count(chr(10), 0, m.start())}: {m.group(1)}()")
+            line_no += piece.count("\n")
+    if bad:
+        raise SystemExit("dev-only calls outside /# #/ (the retail game refuses these scripts):\n  " + "\n  ".join(bad))
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description="Build and link the bo3-rust mod")
     ap.add_argument("--no-link", action="store_true", help="stop after copying into mods\\<MOD_NAME>")
@@ -629,6 +658,8 @@ def main() -> int:
 
     print("\n[scripts] patching stock _zm_weapons for the wall buy swap")
     patch_zm_weapons(bo3, stage)
+    check_dev_only_calls(stage / "scripts")
+    print("   no dev-only calls outside /# #/")
 
     if a.stage_only:
         print(f"\ndone (--stage-only): {stage}")

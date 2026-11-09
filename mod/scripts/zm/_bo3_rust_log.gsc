@@ -1,7 +1,7 @@
 // bo3-rust: the mod's log.
 //
 // bo3_rust_log::log( "text" ) sends a line three ways:
-//   1. PrintLn and IPrintLn with a "bo3-rust:" prefix. The retail game writes no log file, but its console text goes
+//   1. IPrintLn (PrintLn is dev-only and rejected by the retail game) with a "bo3-rust:" prefix. The retail game writes no log file, but its console text goes
 //      to Windows' debug output, which tools/bo3_console.py records to build/logs/bo3_console_<date>.txt.
 //   2. An on-screen panel (top left) with the last BO3R_LOG_LINES lines, plus a live line with the movement dvars,
 //      so there's always something to screenshot. F8 toggles it (bind in zm_mod.cfg; dvar bo3_rust_panel 0/1).
@@ -49,7 +49,6 @@ function init()
 
 function log( text )
 {
-	PrintLn( "bo3-rust: " + text );
 	IPrintLn( "bo3-rust: " + text );
 	if ( !isdefined( level.bo3_rust_log ) )
 	{
