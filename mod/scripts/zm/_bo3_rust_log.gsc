@@ -44,6 +44,8 @@ function init()
 	{
 		player thread on_player_spawned();
 	}
+	// persistence test: does an archived (seta) dvar set here survive in players\ after quitting?
+	SetDvar( "bo3_rust_logtest", "hello " + GetTime() );
 	log( "log started" );
 }
 
