@@ -370,6 +370,21 @@ def main() -> int:
     for key in ("thirdPersonDeploySound", "thirdPersonAimSound", "thirdPersonAimEndSound", "fireModeSound"):
         if isinstance(bp.get(key), dict):
             sound_ids.add(bp[key]["m_PathID"])
+    shot_re = re.compile(r"gunshot|fire|attack|shoot|release|launch", re.I)
+    own_sounds = [r for r in content_rows if r["Type"] == "MonoBehaviour" and "/sound/" in r["Container"]]
+    if not any(shot_re.search(r["Name"]) and "select" not in r["Name"].lower() for r in own_sounds):
+        # gunshot SoundDefinitions outside this gun's folder (M92, Rocket Launcher, bows, ...): look them up by name
+        prefixes = {prefab.lower(), prefab.lower().replace("_", "-"), folder.lower().replace(" ", "-"),
+                    prefab.lower().split("_")[0]}
+        prefixes |= {r["Name"].lower().split("-")[0] for r in own_sounds if "-" in r["Name"]}
+        prefixes -= {"", "ironsights", "mp5", "weapon", "pistol", "shotgun", "rifle"}
+        found = [r for r in studio.asset_list(content, work, ",".join(sorted(p + "-" for p in prefixes)))
+                 if r["Type"] == "MonoBehaviour" and shot_re.search(r["Name"])
+                 and any(r["Name"].lower().startswith(p + "-") for p in prefixes)
+                 and "select" not in r["Name"].lower() and "3p" not in r["Name"].lower()]
+        print(f"   gunshot sounds from outside the gun folder ({', '.join(sorted(prefixes))}): "
+              + (", ".join(sorted({r['Name'] for r in found})) or "none found"))
+        sound_ids |= {r["PathID"] for r in found}
     man_rows = [r for r in studio.asset_list(content, work, "assets/manifest.asset")
                 if r["Type"] == "MonoBehaviour" and r["Name"] == "manifest"]
     mats_wanted = [r["PathID"] for r in materials] if want("textures") else []
@@ -472,8 +487,32 @@ def main() -> int:
         # 6b. First-person animation inputs for tools/rust_viewmodel.py: the gun's viewmodel clips + Avatar
         # (model/v_*.fbx), and Rust's arms (assets/content/weapons/new_hands.fbx: Avatar, mesh, FBX).
         print("[6b] Viewmodel clips + Avatar, and Rust's first-person arms")
-        vclips = [r for r in clips if "/model/v_" in r["Container"] and "@" in r["Container"]]
-        vavatar = [r for r in content_rows if r["Type"] == "Avatar" and "/model/v_" in r["Container"] and "@" not in r["Container"]]
+        # any v_*.fbx: some guns keep every first-person clip in one v_<gun>_anims.fbx (SKS, M39, L96, bows, ...)
+        is_v = lambda r: Path(r["Container"].replace("\\", "/")).name.lower().startswith("v_")  # noqa: E731
+        vclips = [r for r in clips if is_v(r)]
+        vavatar = [r for r in content_rows if r["Type"] == "Avatar" and is_v(r) and "@" not in r["Container"]]
+        rig_name = (rig or {}).get("chain", [""])[-2:-1]
+        rig_name = rig_name[0] if rig_name else ""
+        if rig_name and not any(r["Name"].lower() == rig_name.lower() + "avatar" for r in content_rows if r["Type"] == "Avatar"):
+            # the viewmodel rig lives outside this gun's folder (Prototype 17 -> v_glock, M4 -> v_m4_shotgun_rig)
+            # or in a file not named v_*: look it up by name across content.bundle
+            g_rows = studio.asset_list(content, work, rig_name)
+            g_av = [r for r in g_rows if r["Type"] == "Avatar" and r["Name"].lower() == rig_name.lower() + "avatar"]
+            have = {r["PathID"] for r in clips} | {r["PathID"] for r in animators}
+            g_anim = [r for r in g_rows if r["Type"] == "Animator" and r["PathID"] not in have
+                      and Path(r["Container"].replace("\\", "/")).stem.lower() == rig_name.lower()]
+            g_clips = [r for r in g_rows if r["Type"] == "AnimationClip" and r["PathID"] not in have
+                       and Path(r["Container"].replace("\\", "/")).name.lower().startswith(rig_name.lower())]
+            print(f"   rig {rig_name} outside the gun's v_* files: {len(g_av)} Avatar, {len(g_anim)} Animator, "
+                  f"{len(g_clips)} more clips ({', '.join(sorted({r['Container'] for r in g_av + g_anim})) or '-'})")
+            vavatar += g_av
+            vclips += g_clips
+            clips = clips + g_clips
+            (out / "clips.json").write_text(json.dumps(
+                [{"name": r["Name"], "container": r["Container"], "pathid": r["PathID"]} for r in clips], indent=2))
+            if g_anim:
+                studio.run(content, out / "fbx", "-m", "animator", "--filter-by-pathid",
+                           ",".join(r["PathID"] for r in g_anim), "--fbx-animation", "skip", "-r")
         hands = [r for r in studio.asset_list(content, work, "assets/content/weapons/new_hands.fbx")
                  if r.get("Container", "").lower().endswith("new_hands.fbx")]
         hand_ids = [r["PathID"] for r in hands if r["Type"] in ("Avatar", "Mesh", "SkinnedMeshRenderer")]
