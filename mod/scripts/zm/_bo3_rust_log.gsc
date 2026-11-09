@@ -17,7 +17,7 @@
 
 #namespace bo3_rust_log;
 
-#define BO3R_LOG_LINES		12
+#define BO3R_LOG_LINES		10
 #define BO3R_LOG_MAX		60		// lines kept in total; after that only the console gets them (string slots)
 #define BO3R_LOG_X			6
 #define BO3R_LOG_Y			110
@@ -106,14 +106,16 @@ function on_player_spawned()
 		{
 			self.bo3_rust_log_elems[ i ] = self text_elem( BO3R_LOG_X, BO3R_LOG_Y + i * BO3R_LOG_ROW, 1.0 );
 		}
-		// live movement values: one fixed caption and four numbers (SetValue needs no string slot)
+		// live movement values, one per line: a fixed caption and a number (SetValue needs no string slot)
 		y = BO3R_LOG_Y + BO3R_LOG_LINES * BO3R_LOG_ROW + 4;
-		self.bo3_rust_live_caption = self text_elem( BO3R_LOG_X, y, 1.0 );
-		self.bo3_rust_live_caption SetText( "g_speed      jump      gravity     sprint      movescale" );
+		captions = array( "g_speed", "jump_height", "bg_gravity", "sprint scale", "move scale" );
+		self.bo3_rust_live_caption = [];
 		self.bo3_rust_live = [];
-		for ( i = 0; i < 5; i++ )
+		for ( i = 0; i < captions.size; i++ )
 		{
-			self.bo3_rust_live[ i ] = self text_elem( BO3R_LOG_X + i * 52, y + BO3R_LOG_ROW, 1.0 );
+			self.bo3_rust_live_caption[ i ] = self text_elem( BO3R_LOG_X, y + i * BO3R_LOG_ROW, 1.0 );
+			self.bo3_rust_live_caption[ i ] SetText( captions[ i ] );
+			self.bo3_rust_live[ i ] = self text_elem( BO3R_LOG_X + 90, y + i * BO3R_LOG_ROW, 1.0 );
 		}
 	}
 	self thread refresh_text();
@@ -130,7 +132,10 @@ function on_player_spawned()
 		{
 			e.alpha = alpha;
 		}
-		self.bo3_rust_live_caption.alpha = alpha;
+		foreach ( e in self.bo3_rust_live_caption )
+		{
+			e.alpha = alpha;
+		}
 		foreach ( e in self.bo3_rust_live )
 		{
 			e.alpha = alpha;
