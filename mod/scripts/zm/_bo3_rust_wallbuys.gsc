@@ -19,6 +19,8 @@
 #using scripts\zm\_zm_weapons;
 #using scripts\zm\_bo3_rust_recoil;
 #using scripts\zm\_bo3_rust_hitsounds;
+#using scripts\zm\_bo3_rust_crosshair;
+#using scripts\zm\_rust_movement;
 
 #insert scripts\shared\shared.gsh;
 
@@ -100,6 +102,11 @@ function on_player_spawned()
 		self IPrintLn( "bo3-rust: " + defs[0]["name"] + " cost " + cost + ", walls '" + GetDvarString( "bo3_rust_walls" ) + "', test '" + GetDvarString( "bo3_rust_test" ) + "', recoil '" + GetDvarString( "bo3_rust_recoil" ) + "'" );
 		// are our sound aliases loaded? (they come from the mod's own sound bank)
 		self IPrintLn( "bo3-rust sounds: fire " + yes_no( SoundExists( defs[0]["name"] + "_fire_plr" ) ) + ", reload " + yes_no( SoundExists( defs[0]["name"] + "_reload_plr" ) ) + ", hit " + yes_no( SoundExists( "bo3_rust_hit_marker" ) ) );
+		// audible probe: a stock BO3 sound, then ours, so a tester can tell "all sound broken" from "our bank missing"
+		self IPrintLn( "bo3-rust sound test: 1) stock purchase sound  2) Rust gunshot" );
+		self PlaySoundToPlayer( "zmb_cha_ching", self );
+		wait 1.5;
+		self PlaySoundToPlayer( defs[0]["name"] + "_fire_plr", self );
 	}
 
 	if ( GetDvarString( "bo3_rust_test" ) != "1" )

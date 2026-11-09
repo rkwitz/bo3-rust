@@ -120,7 +120,12 @@
     "reloadEmptyAddTime": "1.4",
     "reloadQuickTime": "2.2",
     "reloadQuickEmptyTime": "2.2",
-    "reloadQuickAddTime": "0.7"
+    "reloadQuickAddTime": "0.7",
+    "reticleSide": "",
+    "reticleCenter": "",
+    "reticleSideSize": "0",
+    "reticleCenterSize": "0",
+    "moveSpeedScale": "1.0"
   },
   "worldmodel": {
     "_comment": "Third-person model. BO3 world guns are about 0.9x their viewmodel (AP9: muzzle 12.3 vs 13.7 in), so the SAR is scaled to match and its muzzle placed at 0.9x the viewmodel's tag_flash, bore at the AP9 world model's height.",
@@ -313,6 +318,12 @@
       0.0,
       -0.5
     ],
-    "_hip_offset": "Hip pose nudge in BO3 inches (+X forward/away, +Y left, +Z up) for non-ADS anims. Ryan saw too much of the gun at hip: pushed 4 in forward, 0.5 in down."
+    "_hip_offset": "Hip pose nudge in BO3 inches (+X forward/away, +Y left, +Z up) for non-ADS anims. Ryan saw too much of the gun at hip: pushed 4 in forward, 0.5 in down.",
+    "ads_offset": [
+      -2.0,
+      0.0,
+      0.0
+    ],
+    "_ads_offset": "ADS pose nudge along the view axis (BO3 inches, negative = closer/bigger). Rust narrows its viewmodel FOV by 30 deg in ADS, which BO3 can't do, so the gun is pulled 2 in closer instead."
   }
 }

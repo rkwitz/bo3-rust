@@ -367,7 +367,11 @@ def build(cfg: dict) -> dict:
             rd = mat_from_quat(q)
         ra = mv3(rd, aim)
         report["ads"] = {"aim_point": aim, "target": tgt}
-        return rd, [-ra[0], -ra[1], -ra[2]]  # the aim point is Rust's eye position: put it on the camera
+        # the aim point is Rust's eye position: put it on the camera, then optionally slide along the view axis
+        # (ads_offset, inches, negative = closer). Rust also narrows its viewmodel FOV by 30 deg in ADS, which makes
+        # the gun bigger; BO3 can't scale the mesh, so pulling it closer is the stand-in.
+        ads_off = [float(c) for c in cfg.get("ads_offset", [0, 0, 0])]
+        return rd, [-ra[0] + ads_off[0], -ra[1] + ads_off[1], -ra[2] + ads_off[2]]
 
     ads_delta = ads_delta_from_aim()
     # hip pose nudge (BO3 inches: +X forward, +Y left, +Z up), for the non-ADS anims only. Rust squashes its

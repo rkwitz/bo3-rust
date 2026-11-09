@@ -318,6 +318,7 @@ def build_rust_viewmodel(w: dict, ra: dict, ref: Path, bo3: Path, xdir: Path, bl
         raise SystemExit(f"no camera_offset for {name}: set it in the weapon json or re-run tools/extract_rust.py")
     cfg = {"dump": str(dump), "hands_avatar": one(ra["hands_avatar"]), "gun_avatar": one(ra["gun_avatar"]), "clips": clips,
            "camera_offset": cam, "aim_point": aim, "idle_clip": "idle", "hip_offset": ra.get("hip_offset", [0, 0, 0]),
+           "ads_offset": ra.get("ads_offset", [0, 0, 0]),
            "ap9_skeleton": str(bo3 / "model_export/weapons_t7/ap9_gremlin/wpn_t7_smg_ap9_skeleton.XMODEL_BIN"),
            "ap9_idle": str(bo3 / "xanim_export/t7_viewmodels/ap9/vm_ap9_idle.XANIM_BIN"),
            "name": name, "gun_body_bone": ra.get("gun_body_bone", "joint14"), "barrel_mesh": ra.get("barrel_mesh", "barrel"),
@@ -333,6 +334,10 @@ def build_rust_viewmodel(w: dict, ra: dict, ref: Path, bo3: Path, xdir: Path, bl
     img.parent.mkdir(parents=True, exist_ok=True)
     Image.new("RGB", (64, 64), tuple(ra.get("skin_color", [196, 150, 122]))).save(img, compression="tiff_lzw")
     report["hands_image"] = str(img)
+    # skin, not metal: dark spec (~0.04 reflectance) and low gloss; without these maps the cloned weapon material
+    # rendered the arms very shiny
+    Image.new("RGB", (64, 64), (56, 56, 56)).save(img.parent / f"{name}_hands_s.tif", compression="tiff_lzw")
+    Image.new("L", (64, 64), 60).save(img.parent / f"{name}_hands_g.tif", compression="tiff_lzw")
     return report
 
 
@@ -350,11 +355,14 @@ def rust_anim_gdt_entries(w: dict, bo3: Path, mgdt: dict, mod_rel: str, report: 
     for an in report["anims"]:
         out.append((an, "xanim.gdf", clone(agdt, "vm_ap9_idle", {"filename": path(f"{an}.xanim_bin"),
                                                                  "model": path(f"{name}_skeleton.xmodel_bin")}, "xanim")))
-    rel = Path(report["hands_image"]).relative_to(stage)
-    out.append((f"i_{name}_hands_c", "image.gdf", clone(mgdt, w["base"]["image_entries"]["c"],
-                {"baseImage": gdt_path(f"{mod_rel}\\{str(rel).replace('/', chr(92))}")}, "image")))
+    img_dir = Path(report["hands_image"]).parent
+    for letter in ("c", "s", "g"):
+        rel = (img_dir / f"{name}_hands_{letter}.tif").relative_to(stage)
+        out.append((f"i_{name}_hands_{letter}", "image.gdf", clone(mgdt, w["base"]["image_entries"][letter],
+                    {"baseImage": gdt_path(f"{mod_rel}\\{str(rel).replace('/', chr(92))}")}, "image")))
     out.append((f"mtl_{name}_hands", "material.gdf", clone(mgdt, w["base"]["material_entry"],
-                {"colorMap": f"i_{name}_hands_c", "normalMap": "", "cosinePowerMap": "", "specColorMap": "", "occMap": ""}, "material")))
+                {"colorMap": f"i_{name}_hands_c", "normalMap": "", "cosinePowerMap": f"i_{name}_hands_g",
+                 "specColorMap": f"i_{name}_hands_s", "occMap": "", "specColorTint": "1 1 1 1"}, "material")))
     return out
 
 
@@ -607,6 +615,13 @@ def main() -> int:
     write_data_gsh(recoil_rows, stage / "scripts" / "zm" / "_bo3_rust_data.gsh")
     for w in recoil_rows:
         print(f"   {w['name']}: cost {w['zm'].get('cost')}, walls {w['zm'].get('walls')}, recoil {w['recoil']}")
+
+    print("\n[scripts] Rust movement values")
+    import movement_header
+    mv = movement_header.write_movement_header(REPO / "reference" / "rust" / "player" / "movement.json",
+                                               stage / "scripts" / "zm" / "_rust_movement_data.gsh",
+                                               log=lambda m: print("   " + m))
+    print("   " + ", ".join(f"{k}={v}" for k, v in mv.items()))
 
     print("\n[scripts] patching stock _zm_weapons for the wall buy swap")
     patch_zm_weapons(bo3, stage)
