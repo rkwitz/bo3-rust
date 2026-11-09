@@ -118,6 +118,16 @@ def main() -> int:
 
     print("Command-line tools")
     report(sys.version_info >= (3, 10), "Python 3.10+", sys.version.split()[0])
+    try:
+        import PIL
+        report(True, "Pillow (Python package)", PIL.__version__)
+    except ImportError:
+        report(False, "Pillow (Python package)", "pip install pillow")
+    try:
+        import lz4
+        report(True, "lz4 (Python package)", getattr(lz4, "__version__", "installed"), optional=True)
+    except ImportError:
+        report(False, "lz4 (Python package)", "pip install lz4 (optional, faster BO3 *_bin reading)", optional=True)
     v = version_of(["git", "--version"])
     report(v is not None, "Git", v or "install from https://git-scm.com/downloads")
     gh = version_of(["gh", "--version"])
@@ -140,9 +150,9 @@ def main() -> int:
 
     print("\nApps in tools/")
     ar = any_exe("AssetRipper", ["AssetRipper*.exe"])
-    report(ar is not None, "AssetRipper", str(ar) if ar else "unzip a release into tools/AssetRipper/ (here or in game_modding/tools/)")
-    ast = any_exe("AssetStudio", ["AssetStudio*.exe"])
-    report(ast is not None, "AssetStudio", str(ast) if ast else "unzip a release into tools/AssetStudio/ (here or in game_modding/tools/)", optional=True)
+    report(ar is not None, "AssetRipper", str(ar) if ar else "optional, for browsing Rust's bundles; unzip a release into tools/AssetRipper/ (here or in game_modding/tools/)", optional=True)
+    ast = any_exe("AssetStudio", ["AssetStudioModCLI.exe"])
+    report(ast is not None, "AssetStudioModCLI (used by extract_rust.py)", str(ast) if ast else "unzip the AssetStudioModCLI release into tools/AssetStudio/ (here or in game_modding/tools/)")
 
     print("\nBlender")
     blender = env.get("BLENDER_EXE") or shutil.which("blender")

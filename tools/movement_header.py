@@ -8,6 +8,11 @@ import json
 from pathlib import Path
 
 M = 39.37  # BO3 units per metre
+# Stock BO3 player speeds. The engine ignores g_speed / player_sprintSpeedScale set from a mod
+# (tested 2026-11-09: dvars read back changed, movement unchanged), so Rust speed is applied as
+# SetMoveSpeedScale relative to these.
+BO3_RUN_SPEED = 190.0
+BO3_SPRINT_SCALE = 1.5
 
 # Rough public figures, only used until the extractor has produced movement.json.
 FALLBACK = {
@@ -38,6 +43,8 @@ def write_movement_header(movement_json: Path, out_gsh: Path, log=print):
     walk = data["walk_speed"]
     values = {
         "RUST_G_SPEED": round(walk * M),
+        "RUST_WALK_MOVE_SCALE": round(walk * M / BO3_RUN_SPEED, 3),
+        "RUST_SPRINT_MOVE_SCALE": round(data["run_speed"] * M / (BO3_RUN_SPEED * BO3_SPRINT_SCALE), 3),
         "RUST_SPRINT_SCALE": round(data["run_speed"] / walk, 3),
         "RUST_CROUCH_SCALE": round(data["crouch_speed"] / walk, 3),
         "RUST_AIM_MOVE_SCALE": round(data["aim_move_scale"], 3),

@@ -60,8 +60,6 @@ function world_dvar_loop()
 function debug_print()
 {
 	bo3_rust_log::log( "movement " + GetDvarString( "bo3_rust_movement" )
-		+ " g_speed=" + GetDvarString( "g_speed" )
-		+ " sprint=" + GetDvarString( "player_sprintSpeedScale" )
 		+ " jump=" + GetDvarString( "jump_height" )
 		+ " grav=" + GetDvarString( "bg_gravity" ) );
 }
@@ -75,8 +73,6 @@ function is_enabled()
 // client rubber-bands on jumps, that dvar isn't syncing and needs a CSC SetDvar too.
 function apply_world_dvars()
 {
-	SetDvar( "g_speed", RUST_G_SPEED );
-	SetDvar( "player_sprintSpeedScale", RUST_SPRINT_SCALE );
 	SetDvar( "player_sprintUnlimited", 1 );
 	SetDvar( "jump_height", RUST_JUMP_HEIGHT );
 	SetDvar( "bg_gravity", RUST_GRAVITY );
@@ -102,6 +98,10 @@ function on_player_spawned()
 	// Rust has no stamina limit on sprinting.
 	self SetPerk( "specialty_unlimitedsprint" );
 
+	// bg_gravity set from a mod doesn't change player movement, so set it per player.
+	self SetPlayerGravity( RUST_GRAVITY );
+	self.rust_gravity = RUST_GRAVITY;	// shown on the F8 panel
+
 	self thread speed_loop();
 }
 
@@ -121,12 +121,16 @@ function speed_loop()
 		if ( !is_enabled() )
 			continue;
 
+		// g_speed and player_sprintSpeedScale are ignored by the engine when a mod sets them,
+		// so the whole Rust speed lives in the move scale, relative to stock BO3 speeds.
 		if ( !self HasPerk( "specialty_unlimitedsprint" ) )
 			self SetPerk( "specialty_unlimitedsprint" );
 
-		scale = 1.0;
+		scale = RUST_WALK_MOVE_SCALE;
+		if ( self IsSprinting() )
+			scale = RUST_SPRINT_MOVE_SCALE;
 		if ( self GetStance() == "crouch" )
-			scale = RUST_CROUCH_SCALE;
+			scale = RUST_WALK_MOVE_SCALE * RUST_CROUCH_SCALE;
 		if ( self PlayerAds() > 0.5 )
 			scale = scale * RUST_AIM_MOVE_SCALE;
 

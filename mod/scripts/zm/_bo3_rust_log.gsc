@@ -3,7 +3,7 @@
 // bo3_rust_log::log( "text" ) sends a line three ways:
 //   1. IPrintLn (PrintLn is dev-only and rejected by the retail game) with a "bo3-rust:" prefix. The retail game writes no log file, but its console text goes
 //      to Windows' debug output, which tools/bo3_console.py records to build/logs/bo3_console_<date>.txt.
-//   2. An on-screen panel (top left) with the last BO3R_LOG_LINES lines, plus a live line with the movement dvars,
+//   2. An on-screen panel (top left) with the last BO3R_LOG_LINES lines, plus live movement values (one per line),
 //      so there's always something to screenshot. F8 toggles it (bind in zm_mod.cfg; dvar bo3_rust_panel 0/1).
 //
 // Each SetText with a new string uses one of the game's limited localized-string slots, so the panel only sets
@@ -108,7 +108,7 @@ function on_player_spawned()
 		}
 		// live movement values, one per line: a fixed caption and a number (SetValue needs no string slot)
 		y = BO3R_LOG_Y + BO3R_LOG_LINES * BO3R_LOG_ROW + 4;
-		captions = array( "g_speed", "jump_height", "bg_gravity", "sprint scale", "move scale" );
+		captions = array( "move scale", "player gravity", "sprinting", "jump_height", "bg_gravity" );
 		self.bo3_rust_live_caption = [];
 		self.bo3_rust_live = [];
 		for ( i = 0; i < captions.size; i++ )
@@ -142,19 +142,29 @@ function on_player_spawned()
 		}
 		if ( shown )
 		{
-			self.bo3_rust_live[0] SetValue( GetDvarFloat( "g_speed" ) );
-			self.bo3_rust_live[1] SetValue( GetDvarFloat( "jump_height" ) );
-			self.bo3_rust_live[2] SetValue( GetDvarFloat( "bg_gravity" ) );
-			self.bo3_rust_live[3] SetValue( GetDvarFloat( "player_sprintSpeedScale" ) );
-			scale = -1;
-			if ( isdefined( self.rust_move_scale ) )
+			self.bo3_rust_live[0] SetValue( get_or( self.rust_move_scale, -1 ) );
+			self.bo3_rust_live[1] SetValue( get_or( self.rust_gravity, -1 ) );
+			sprinting = 0;
+			if ( self IsSprinting() )
 			{
-				scale = self.rust_move_scale;
+				sprinting = 1;
 			}
-			self.bo3_rust_live[4] SetValue( scale );
+			self.bo3_rust_live[2] SetValue( sprinting );
+			self.bo3_rust_live[3] SetValue( GetDvarFloat( "jump_height" ) );
+			self.bo3_rust_live[4] SetValue( GetDvarFloat( "bg_gravity" ) );
 		}
 		wait 0.5;
 	}
+}
+
+// -1 on the panel means "not set yet"
+function get_or( value, fallback )
+{
+	if ( isdefined( value ) )
+	{
+		return value;
+	}
+	return fallback;
 }
 
 function refresh_text()
