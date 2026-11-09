@@ -1,0 +1,100 @@
+{
+  "_comment": "bo3-rust weapon map: which Rust gun replaces each BO3 zombies weapon, and what the mystery box can give. tools/weapon_map.py reads this, checks it, writes docs/WEAPON_MAP.md and the generated GSC (_bo3_rust_pools.gsh). Only Rust guns that are actually built (have mod/weapons/<name>.json) go into the game; the rest wait in this file until their turn in the conversion pipeline. Rust guns are keyed by their mod weapon name (rust_<x>, the GDT entry is rust_<x>_zm); 'rust_ref' is the reference/rust/<folder> made by tools/extract_rust.py.",
+
+  "rust_guns": {
+    "rust_sap":       { "display": "Semi-Automatic Pistol",  "rust_ref": "semi_auto_pistol", "class": "pistol",  "in_box": false, "_note": "replaces the starting pistol, so not in the box (BO2 rule)" },
+    "rust_revolver":  { "display": "Revolver",               "rust_ref": "revolver",         "class": "pistol",  "in_box": true },
+    "rust_python":    { "display": "Python Revolver",        "rust_ref": "python",           "class": "pistol",  "in_box": true },
+    "rust_m92":       { "display": "M92 Pistol",             "rust_ref": "m92",              "class": "pistol",  "in_box": true },
+    "rust_p17":       { "display": "Prototype 17",           "rust_ref": "prototype17",      "class": "pistol",  "in_box": true },
+    "rust_hcrevolver":{ "display": "High Caliber Revolver",  "rust_ref": "high_caliber_revolver", "class": "pistol", "in_box": true },
+    "rust_eoka":      { "display": "Eoka Pistol",            "rust_ref": "eoka",             "class": "shotgun", "in_box": true },
+    "rust_csmg":      { "display": "Custom SMG",             "rust_ref": "custom_smg",       "class": "smg",     "in_box": true },
+    "rust_thompson":  { "display": "Thompson",               "rust_ref": "thompson",         "class": "smg",     "in_box": true },
+    "rust_mp5":       { "display": "MP5A4",                  "rust_ref": "mp5",              "class": "smg",     "in_box": true },
+    "rust_pump":      { "display": "Pump Shotgun",           "rust_ref": "pump_shotgun",     "class": "shotgun", "in_box": true },
+    "rust_db":        { "display": "Double Barrel Shotgun",  "rust_ref": "double_barrel",    "class": "shotgun", "in_box": true },
+    "rust_waterpipe": { "display": "Waterpipe Shotgun",      "rust_ref": "waterpipe",        "class": "shotgun", "in_box": true },
+    "rust_spas12":    { "display": "Spas-12 Shotgun",        "rust_ref": "spas12",           "class": "shotgun", "in_box": true },
+    "rust_m4":        { "display": "M4 Shotgun",             "rust_ref": "m4_shotgun",       "class": "shotgun", "in_box": true },
+    "rust_sar":       { "display": "Semi-Automatic Rifle",   "rust_ref": "semi_auto_rifle",  "class": "rifle",   "in_box": true },
+    "rust_sks":       { "display": "SKS",                    "rust_ref": "sks",              "class": "rifle",   "in_box": true },
+    "rust_m39":       { "display": "M39 Rifle",              "rust_ref": "m39",              "class": "rifle",   "in_box": true },
+    "rust_ak":        { "display": "Assault Rifle",          "rust_ref": "assault_rifle",    "class": "rifle",   "in_box": true },
+    "rust_lr300":     { "display": "LR-300 Assault Rifle",   "rust_ref": "lr300",            "class": "rifle",   "in_box": true },
+    "rust_hmlmg":     { "display": "HMLMG",                  "rust_ref": "hmlmg",            "class": "mg",      "in_box": true },
+    "rust_m249":      { "display": "M249",                   "rust_ref": "m249",             "class": "mg",      "in_box": true },
+    "rust_bolt":      { "display": "Bolt Action Rifle",      "rust_ref": "bolt_action_rifle","class": "sniper",  "in_box": true },
+    "rust_l96":       { "display": "L96 Rifle",              "rust_ref": "l96",              "class": "sniper",  "in_box": true },
+    "rust_crossbow":  { "display": "Crossbow",               "rust_ref": "crossbow",         "class": "special", "in_box": true },
+    "rust_cbow":      { "display": "Compound Bow",           "rust_ref": "compound_bow",     "class": "special", "in_box": true },
+    "rust_nailgun":   { "display": "Nailgun",                "rust_ref": "nailgun",          "class": "special", "in_box": true },
+    "rust_mgl":       { "display": "Multiple Grenade Launcher", "rust_ref": "mgl",           "class": "launcher","in_box": true },
+    "rust_rocket":    { "display": "Rocket Launcher",        "rust_ref": "rocket_launcher",  "class": "launcher","in_box": true },
+    "rust_flamer":    { "display": "Flame Thrower",          "rust_ref": "flamethrower",     "class": "special", "in_box": true },
+    "rust_minigun":   { "display": "Minigun",                "rust_ref": "minigun",          "class": "mg",      "in_box": true }
+  },
+
+  "_bo3_comment": "Every BO3 zombies gun (stock maps and DLC) -> closest Rust gun, by role first (pistol, SMG, AR, DMR, shotgun, LMG, sniper, launcher), then fire rate and feel. 'wall' = known wall buy on at least one stock map (from memory of the maps, to be confirmed in game: the mod logs any wall buy it has no Rust gun for). Box-only guns are mapped too so 'counterpart' lookups work for anything (e.g. a map that puts one on a wall). Names marked 'unverified' are internal names we haven't seen in the Mod Tools tables yet. Wonder weapons, equipment and melee are not guns and stay BO3.",
+
+  "bo3_weapons": {
+    "pistol_standard":    { "bo3": "MR6",            "wall": "start", "rust": "rust_sap",      "why": "Basic semi-auto sidearm" },
+    "pistol_burst":       { "bo3": "RK5",            "wall": true,    "rust": "rust_python",   "why": "Strong sidearm upgrade" },
+    "pistol_fullauto":    { "bo3": "L-CAR 9",        "wall": true,    "rust": "rust_m92",      "why": "Fast-firing pistol" },
+    "pistol_revolver38":  { "bo3": "Bloodhound",     "wall": false,   "rust": "rust_revolver", "why": "Revolver for revolver" },
+    "pistol_energy":      { "bo3": "Rift E9",        "wall": false,   "rust": "rust_hcrevolver","why": "Hard-hitting special pistol" },
+    "pistol_m1911":       { "bo3": "M1911",          "wall": "start", "rust": "rust_sap",      "why": "Chronicles start pistol", "unverified": true },
+    "pistol_c96":         { "bo3": "Mauser C96",     "wall": false,   "rust": "rust_p17",      "why": "Fast semi pistol", "unverified": true },
+
+    "smg_standard":       { "bo3": "Kuda",           "wall": true,    "rust": "rust_csmg",     "why": "Starter SMG" },
+    "smg_versatile":      { "bo3": "VMP",            "wall": true,    "rust": "rust_thompson", "why": "Mid SMG, heavier hits" },
+    "smg_fastfire":       { "bo3": "Vesper",         "wall": true,    "rust": "rust_mp5",      "why": "Highest fire rate SMG" },
+    "smg_burst":          { "bo3": "Pharo",          "wall": false,   "rust": "rust_p17",      "why": "Fast handgun-class, closest burst feel" },
+    "smg_capacity":       { "bo3": "Weevil",         "wall": false,   "rust": "rust_csmg",     "why": "Big-mag SMG" },
+    "smg_sten":           { "bo3": "Bootlegger",     "wall": true,    "rust": "rust_thompson", "why": "Old-style, slower SMG" },
+    "smg_thompson":       { "bo3": "M1927",          "wall": true,    "rust": "rust_thompson", "why": "Direct match" },
+    "smg_mp40":           { "bo3": "MP40",           "wall": true,    "rust": "rust_mp5",      "why": "German SMG for German SMG" },
+    "smg_ppsh":           { "bo3": "PPSh-41",        "wall": false,   "rust": "rust_mp5",      "why": "Very fast SMG" },
+    "smg_ak74u":          { "bo3": "AK-74u",         "wall": true,    "rust": "rust_csmg",     "why": "Compact SMG", "unverified": true },
+
+    "ar_marksman":        { "bo3": "Sheiva",         "wall": true,    "rust": "rust_sar",      "why": "Semi-auto rifle (M1, built)" },
+    "ar_longburst":       { "bo3": "M8A7",           "wall": true,    "rust": "rust_m39",      "why": "Burst-ish precision rifle" },
+    "ar_standard":        { "bo3": "KN-44",          "wall": true,    "rust": "rust_ak",       "why": "Standard AR" },
+    "ar_accurate":        { "bo3": "ICR-1",          "wall": true,    "rust": "rust_lr300",    "why": "Accurate, low-recoil AR" },
+    "ar_cqb":             { "bo3": "HVK-30",         "wall": true,    "rust": "rust_hmlmg",    "why": "Fast full-auto" },
+    "ar_damage":          { "bo3": "Man-O-War",      "wall": false,   "rust": "rust_ak",       "why": "Heavy-hitting AR" },
+    "ar_peacekeeper":     { "bo3": "Peacekeeper MK2","wall": false,   "rust": "rust_lr300",    "why": "AR/SMG hybrid" },
+    "ar_famas":           { "bo3": "FFAR",           "wall": false,   "rust": "rust_lr300",    "why": "Fast-firing AR" },
+    "ar_garand":          { "bo3": "M1 Garand",      "wall": false,   "rust": "rust_sks",      "why": "Classic semi-auto rifle" },
+    "ar_m16":             { "bo3": "M16",            "wall": true,    "rust": "rust_m39",      "why": "Burst rifle", "unverified": true },
+    "ar_m14":             { "bo3": "M14",            "wall": true,    "rust": "rust_sar",      "why": "Semi-auto rifle", "unverified": true },
+    "ar_galil":           { "bo3": "Galil",          "wall": false,   "rust": "rust_ak",       "why": "AK-family AR", "unverified": true },
+
+    "shotgun_pump":       { "bo3": "KRM-262",        "wall": true,    "rust": "rust_pump",     "why": "Direct match" },
+    "shotgun_precision":  { "bo3": "Argus",          "wall": false,   "rust": "rust_db",       "why": "Slow, hard-hitting shotgun" },
+    "shotgun_semiauto":   { "bo3": "205 Brecci",     "wall": false,   "rust": "rust_spas12",   "why": "Semi-auto shotgun" },
+    "shotgun_fullauto":   { "bo3": "Haymaker 12",    "wall": false,   "rust": "rust_m4",       "why": "Fastest shotgun" },
+    "shotgun_energy":     { "bo3": "Banshii",        "wall": false,   "rust": "rust_waterpipe","why": "Odd single-shot special" },
+    "shotgun_olympia":    { "bo3": "Olympia",        "wall": true,    "rust": "rust_db",       "why": "Double barrel for double barrel", "unverified": true },
+
+    "lmg_light":          { "bo3": "Dingo",          "wall": false,   "rust": "rust_m249",     "why": "Light LMG" },
+    "lmg_cqb":            { "bo3": "Dredge",         "wall": false,   "rust": "rust_hmlmg",    "why": "Mobile LMG" },
+    "lmg_heavy":          { "bo3": "BRM",            "wall": false,   "rust": "rust_m249",     "why": "Heavy LMG" },
+    "lmg_slowfire":       { "bo3": "48 Dredge",      "wall": false,   "rust": "rust_minigun",  "why": "Big LMG" },
+
+    "sniper_fastbolt":    { "bo3": "Locus",          "wall": false,   "rust": "rust_bolt",     "why": "Bolt sniper" },
+    "sniper_fastsemi":    { "bo3": "Drakon",         "wall": false,   "rust": "rust_sks",      "why": "Semi-auto sniper" },
+    "sniper_powerbolt":   { "bo3": "SVG-100",        "wall": false,   "rust": "rust_l96",      "why": "Heavy bolt sniper" },
+
+    "launcher_standard":  { "bo3": "XM-53",          "wall": false,   "rust": "rust_rocket",   "why": "Rocket launcher" },
+    "launcher_multi":     { "bo3": "L4 Siege",       "wall": false,   "rust": "rust_mgl",      "why": "Multi-shot launcher" },
+    "special_crossbow_dw":{ "bo3": "NX ShadowClaw",  "wall": false,   "rust": "rust_crossbow", "why": "Crossbow" }
+  },
+
+  "not_replaced": {
+    "_comment": "Kept as BO3 in every mode. 'box_special' ones stay in the box in rust mode unless bo3_rust_box_specials is 0.",
+    "box_special": ["ray_gun", "raygun_mark2", "raygun_mark3", "tesla_gun", "thundergun", "cymbal_monkey", "octobomb"],
+    "melee": ["knife", "bowie_knife"],
+    "_melee_note": "The Bowie knife wall is a melee buy (its own script), so a Rust Combat Knife there is a separate job."
+  }
+}

@@ -5,6 +5,20 @@
 #namespace bo3_rust_wallbuys;
 
 #insert scripts\zm\_bo3_rust_data.gsh;
+#insert scripts\zm\_bo3_rust_pools.gsh;
+
+// Every BO3 gun -> its built Rust counterpart (mod/weapon_map.json), with each weapon JSON's own "walls" on top.
+// Must match rust_wall_map() in _bo3_rust_wallbuys.gsc.
+function rust_wall_map()
+{
+	map = get_rust_counterparts();
+	own = get_rust_wall_map();
+	foreach ( k, v in own )
+	{
+		map[ k ] = v;
+	}
+	return map;
+}
 
 function remap( spawns )
 {
@@ -17,7 +31,7 @@ function remap( spawns )
 	{
 		return;
 	}
-	map = get_rust_wall_map();
+	map = rust_wall_map();
 	foreach ( s in spawns )
 	{
 		if ( isdefined( s.zombie_weapon_upgrade ) && isdefined( map[ s.zombie_weapon_upgrade ] ) )

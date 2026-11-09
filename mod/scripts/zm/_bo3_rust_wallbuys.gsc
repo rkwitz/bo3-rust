@@ -22,6 +22,7 @@
 #using scripts\zm\_bo3_rust_crosshair;
 #using scripts\zm\_rust_movement;
 #using scripts\zm\_bo3_rust_log;
+#using scripts\zm\_bo3_rust_box;
 #using scripts\shared\flag_shared;
 
 #insert scripts\shared\shared.gsh;
@@ -29,6 +30,19 @@
 #namespace bo3_rust_wallbuys;
 
 #insert scripts\zm\_bo3_rust_data.gsh;
+#insert scripts\zm\_bo3_rust_pools.gsh;
+
+// Every BO3 gun -> its built Rust counterpart (mod/weapon_map.json), with each weapon JSON's own "walls" on top
+function rust_wall_map()
+{
+	map = get_rust_counterparts();
+	own = get_rust_wall_map();
+	foreach ( k, v in own )
+	{
+		map[ k ] = v;
+	}
+	return map;
+}
 
 REGISTER_SYSTEM( "bo3_rust_wallbuys", &__init__, undefined )
 
@@ -74,6 +88,7 @@ function init_all_modules()
 	bo3_rust_hitsounds::__main__();
 	bo3_rust_crosshair::__init__();
 	rust_movement::start();
+	bo3_rust_box::start();
 	bo3_rust_log::log( "modules started (walls " + GetDvarString( "bo3_rust_walls" ) + ")" );
 }
 
@@ -81,11 +96,12 @@ function remap( spawns )
 {
 	init_all_modules();
 	register_rust_weapons();
+	bo3_rust_box::report_walls( spawns );
 	if ( !rust_walls_enabled() )
 	{
 		return;
 	}
-	map = get_rust_wall_map();
+	map = rust_wall_map();
 	foreach ( s in spawns )
 	{
 		if ( isdefined( s.zombie_weapon_upgrade ) && isdefined( map[ s.zombie_weapon_upgrade ] ) )
