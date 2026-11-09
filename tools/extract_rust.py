@@ -217,6 +217,37 @@ def extract_fx(verbose: bool = False) -> int:
     return 0
 
 
+def extract_all(verbose: bool = False, force: bool = False) -> int:
+    """Extract every gun in KNOWN, one subprocess each at below-normal priority (so the game stays smooth),
+    skipping guns with a completion marker. Logs to build/logs/extract_<gun>.txt; summary in build/logs/extract_all.json."""
+    logs = REPO / "build" / "logs"
+    logs.mkdir(parents=True, exist_ok=True)
+    flags = 0x00004000 if sys.platform == "win32" else 0  # BELOW_NORMAL_PRIORITY_CLASS, inherited by AssetStudio
+    summary_path = logs / "extract_all.json"
+    summary = json.loads(summary_path.read_text()) if summary_path.exists() else {}
+    for wname in KNOWN:
+        done = REPO / "reference" / "rust" / wname / "_extract_done.json"
+        if done.exists() and not force:
+            summary[wname] = {"status": "ok", **json.loads(done.read_text())}
+            print(f"{wname}: already done, skipping", flush=True)
+            continue
+        print(f"{wname}: extracting ...", flush=True)
+        log = logs / f"extract_{wname}.txt"
+        with open(log, "w", encoding="utf-8", errors="replace") as fh:
+            r = subprocess.run([sys.executable, str(Path(__file__).resolve()), "--weapon", wname] + (["-v"] if verbose else []),
+                               stdout=fh, stderr=subprocess.STDOUT, creationflags=flags)
+        if r.returncode == 0 and done.exists():
+            summary[wname] = {"status": "ok", **json.loads(done.read_text())}
+        else:
+            summary[wname] = {"status": "failed", "exit": r.returncode,
+                              "tail": log.read_text(errors="replace").splitlines()[-6:]}
+        print(f"{wname}: {summary[wname]['status']}", flush=True)
+        summary_path.write_text(json.dumps(summary, indent=2))
+    bad = [k for k, v in summary.items() if v["status"] != "ok"]
+    print(f"{len(summary) - len(bad)} ok, {len(bad)} failed: {', '.join(bad) or '-'}", flush=True)
+    return 1 if bad else 0
+
+
 def find_rust(env: dict) -> Path:
     rust = doctor.find_game(env, "RUST_DIR", "Rust", "RustClient.exe")
     if not rust:
@@ -245,7 +276,8 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--weapon", help="output folder name, e.g. semi_auto_rifle")
     ap.add_argument("--fx", action="store_true", help="extract the shared UI/FX sounds (hit marker, headshot) to reference/rust/fx")
-    ap.add_argument("--all", action="store_true", help="extract every gun in docs/WEAPON_MAP.md (see WEAPONS below)")
+    ap.add_argument("--all", action="store_true", help="extract every gun in KNOWN (the guns in docs/WEAPON_MAP.md); resumable")
+    ap.add_argument("--force", action="store_true", help="with --all: redo guns that are already complete")
     ap.add_argument("--folder", help='Rust folder under Assets/Prefabs/Weapons/, e.g. "semi auto rifle"')
     ap.add_argument("--prefab", help="Rust prefab base name, e.g. semi_auto_rifle")
     ap.add_argument("--only", choices=["all", "data", "models", "textures", "audio"], default="all")
@@ -255,12 +287,7 @@ def main() -> int:
     if a.fx:
         return extract_fx(a.verbose)
     if a.all:
-        rc = 0
-        for wname in KNOWN:
-            print(f"\n======== {wname} ========")
-            r = subprocess.run([sys.executable, __file__, "--weapon", wname] + (["-v"] if a.verbose else []))
-            rc = rc or r.returncode
-        return rc
+        return extract_all(a.verbose, a.force)
     if not a.weapon:
         ap.error("--weapon, --fx or --all is required")
 
@@ -497,6 +524,18 @@ def main() -> int:
     if not a.keep_work:
         shutil.rmtree(work, ignore_errors=True)
     s = data["summary"]
+    if a.only == "all":
+        # completion marker + inventory, used by --all to skip finished guns and to report what's missing
+        def count(sub, pat):
+            return len(list((out / sub).rglob(pat))) if (out / sub).exists() else 0
+        n_clips = len([f for f in (out / "anims").glob("*@*.json") if "Avatar" not in f.name
+                       and not f.name.startswith(("hand_mesh", "SkinnedMeshRenderer", "Default-Material"))]) if (out / "anims").exists() else 0
+        (out / "_extract_done.json").write_text(json.dumps({
+            "rust_build_id": rust_build_id(rust), "summary": s,
+            "recoil": (recoil_new or recoil or {}).get("m_Name"),
+            "counts": {"meshes": count("meshes", "*.obj"), "rig_fbx": count("fbx", "*.fbx"), "hands_fbx": count("fbx_hands", "*.fbx"),
+                       "textures": count("textures", "*.png"), "audio": count("audio", "*.wav"), "clips": n_clips},
+            "viewmodel_rig": bool(rig)}, indent=2))
     print(f"\nDone. {s['rounds_per_minute']} rpm, mag {s['magazine_size']}, reload {s['reloadTime_s']} s, "
           f"{s['damage_per_shot']} dmg, {s['projectile_velocity_mps']} m/s")
     for label, r in (("Recoil", recoil), ("Recoil override (newRecoilOverride)", recoil_new)):
