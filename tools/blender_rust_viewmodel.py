@@ -76,6 +76,30 @@ def main():
             tris.append(list(reversed(cs)))
         parts.append({"name": o.name, "base": base, "verts": verts, "tris": tris})
 
+    # Auto-orient: Rust's FBX files don't all use the same forward axis (the SAR world model's barrel lies along
+    # Blender X, its viewmodel's along -Y). BO3 wants the barrel along +X, so rotate about Z until the longest
+    # axis is X and the barrel mesh is at the +X end.
+    if cfg.get("auto_orient", True):
+        allp = [v["pos"] for p in parts for v in p["verts"]]
+        bar = [v["pos"] for p in parts if p["base"] == cfg.get("barrel_mesh", "barrel") for v in p["verts"]]
+        ext = [max(q[i] for q in allp) - min(q[i] for q in allp) for i in range(3)]
+        c_all = [sum(q[i] for q in allp) / len(allp) for i in range(3)]
+        c_bar = [sum(q[i] for q in bar) / len(bar) for i in range(3)] if bar else c_all
+        if ext[1] > ext[0]:
+            rot = (lambda q: (q[1], -q[0], q[2])) if c_bar[1] > c_all[1] else (lambda q: (-q[1], q[0], q[2]))
+        elif c_bar[0] < c_all[0]:
+            rot = lambda q: (-q[0], -q[1], q[2])  # noqa: E731
+        else:
+            rot = None
+        if rot:
+            for p in parts:
+                for v in p["verts"]:
+                    v["pos"] = rot(v["pos"])
+                for tri in p["tris"]:
+                    for c in tri:
+                        c["n"] = rot(c["n"])
+            print("AUTO_ORIENT rotated about Z")
+
     # Alignment: trigger centre to cfg trigger x, bore line to y=0 / cfg bore_z
     al = cfg["align"]
     barrel = [v["pos"] for p in parts if p["base"] == cfg.get("barrel_mesh", "barrel") for v in p["verts"]]
