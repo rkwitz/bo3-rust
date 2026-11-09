@@ -95,14 +95,17 @@ class Screen:
         w, h = img.size
         panel = img.crop((0, 0, int(w * 0.45), int(h * 0.40)))
         overlay = img.crop((int(w * 0.25), 0, int(w * 0.75), int(h * 0.20)))
-        sig = hashlib.md5(panel.resize((96, 64)).convert("L").point(lambda v: v // 32 * 32).tobytes()
-                          + overlay.resize((96, 32)).convert("L").point(lambda v: v // 32 * 32).tobytes()).hexdigest()
+        # signature from the near-white pixels only (the HUD text), so the moving game scene behind it doesn't count
+        def text_mask(region, size):
+            return region.convert("L").point(lambda v: 255 if v > 215 else 0).resize(size).point(
+                lambda v: 255 if v > 40 else 0).tobytes()
+        sig = hashlib.md5(text_mask(panel, (160, 96)) + text_mask(overlay, (160, 48))).hexdigest()
         if sig == self.last:
             return
         self.last = sig
         name = time.strftime("%H%M%S") + ".jpg"
-        if w > 1920:
-            img = img.resize((1920, int(h * 1920 / w)))
+        if w > 1600:
+            img = img.resize((1600, int(h * 1600 / w)))
         img.save(self.folder / name, quality=85)
         self.index.write(f"{time.strftime('%H:%M:%S')} {name}\n")
         self.index.flush()
@@ -200,7 +203,7 @@ def main() -> None:
     ap.add_argument("--memory", action="store_true", help="also read log text from game memory (offline only)")
     ap.add_argument("--interval", type=float, default=2.0, help="seconds between screen captures")
     ap.add_argument("--full", type=float, default=30.0, help="seconds between full memory scans")
-    ap.add_argument("--keep", type=int, default=300, help="screen captures kept per session")
+    ap.add_argument("--keep", type=int, default=2000, help="screen captures kept per session")
     a = ap.parse_args()
     k32.SetPriorityClass(k32.GetCurrentProcess(), 0x4000)  # BELOW_NORMAL: never compete with the game
     OUT.mkdir(parents=True, exist_ok=True)
