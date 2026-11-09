@@ -1,0 +1,243 @@
+"""Automatic in-game log for the retail Steam BO3: no key presses, nothing for the player to send.
+
+    python tools/bo3_watch.py              # leave running; start BO3 from Steam as usual, play, quit
+    python tools/bo3_watch.py --memory     # also read our log lines and engine errors out of the game's memory
+
+Why: the Steam build writes no console log (logfile, condump and the debug-output channel all give nothing).
+
+Default mode (screen): while blackops3.exe has a window, it captures that window every --interval seconds
+and saves a copy whenever the mod's F8 panel area (top-left) or the overlay area (top-centre) changes, into
+build/logs/watch/<session>/. Each saved picture gets a line in build/logs/watch/<session>/index.txt. It
+doesn't touch the game process; it only copies what is on screen, like OBS. Use borderless/windowed
+fullscreen: exclusive fullscreen can capture as black.
+
+--memory (opt in): it also opens the game process read-only (PROCESS_VM_READ) and scans its heap for text:
+our "bo3-rust:" lines, "****" script-error banners, and engine ERROR/WARNING lines. New strings go to
+build/logs/watch/<session>/game_log.txt as they appear. It never writes to the game or injects anything,
+but this is how external tools read a game, so only use it offline (mods/devmap), never on online servers.
+
+build/logs/watch/latest.txt names the newest session folder. Stop with Ctrl+C.
+"""
+from __future__ import annotations
+
+import argparse
+import ctypes
+import ctypes.wintypes as wt
+import hashlib
+import re
+import subprocess
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+OUT = ROOT / "build" / "logs" / "watch"
+EXE = "blackops3.exe"
+
+user32 = ctypes.WinDLL("user32", use_last_error=True)
+k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+k32.OpenProcess.restype = wt.HANDLE
+try:
+    ctypes.windll.shcore.SetProcessDpiAwareness(2)  # real pixel coordinates on scaled displays
+except Exception:
+    user32.SetProcessDPIAware()
+
+
+def find_pid() -> int | None:
+    r = subprocess.run(["tasklist", "/FI", f"IMAGENAME eq {EXE}", "/FO", "CSV", "/NH"],
+                       capture_output=True, text=True, creationflags=0x08000000)
+    for line in r.stdout.splitlines():
+        parts = [p.strip('"') for p in line.split('","')]
+        if len(parts) > 1 and parts[0].lower() == EXE:
+            return int(parts[1])
+    return None
+
+
+def main_window(pid: int):
+    found = []
+    PROC = ctypes.WINFUNCTYPE(wt.BOOL, wt.HWND, wt.LPARAM)
+
+    def cb(hwnd, _):
+        p = wt.DWORD()
+        user32.GetWindowThreadProcessId(hwnd, ctypes.byref(p))
+        if p.value == pid and user32.IsWindowVisible(hwnd):
+            r = wt.RECT()
+            user32.GetWindowRect(hwnd, ctypes.byref(r))
+            area = (r.right - r.left) * (r.bottom - r.top)
+            if area > 200 * 200:
+                found.append((area, hwnd, (r.left, r.top, r.right, r.bottom)))
+        return True
+
+    user32.EnumWindows(PROC(cb), 0)
+    if not found:
+        return None
+    _, hwnd, rect = max(found)
+    # The capture copies that screen rectangle, so only take it while the game window is in front and not
+    # minimised: otherwise it would pick up whatever other app is on top (alt-tab, Discord, the desktop).
+    fg = user32.GetForegroundWindow()
+    fg_pid = wt.DWORD()
+    user32.GetWindowThreadProcessId(fg, ctypes.byref(fg_pid))
+    if fg_pid.value != pid or user32.IsIconic(hwnd):
+        return None
+    return rect
+
+
+class Screen:
+    """Saves a capture whenever the panel (top-left) or overlay (top-centre) region changes."""
+
+    def __init__(self, folder: Path, keep: int):
+        from PIL import ImageGrab  # Pillow is already a build requirement
+        self.grab = ImageGrab.grab
+        self.folder, self.keep, self.last, self.saved = folder, keep, None, []
+        self.index = (folder / "index.txt").open("a", encoding="utf-8")
+
+    def tick(self, rect) -> None:
+        img = self.grab(bbox=rect, all_screens=True)
+        w, h = img.size
+        panel = img.crop((0, 0, int(w * 0.45), int(h * 0.40)))
+        overlay = img.crop((int(w * 0.25), 0, int(w * 0.75), int(h * 0.20)))
+        sig = hashlib.md5(panel.resize((96, 64)).convert("L").point(lambda v: v // 32 * 32).tobytes()
+                          + overlay.resize((96, 32)).convert("L").point(lambda v: v // 32 * 32).tobytes()).hexdigest()
+        if sig == self.last:
+            return
+        self.last = sig
+        name = time.strftime("%H%M%S") + ".jpg"
+        if w > 1920:
+            img = img.resize((1920, int(h * 1920 / w)))
+        img.save(self.folder / name, quality=85)
+        self.index.write(f"{time.strftime('%H:%M:%S')} {name}\n")
+        self.index.flush()
+        self.saved.append(self.folder / name)
+        while len(self.saved) > self.keep:
+            try:
+                self.saved.pop(0).unlink()
+            except OSError:
+                pass
+
+
+class MBI(ctypes.Structure):
+    _fields_ = [("BaseAddress", ctypes.c_void_p), ("AllocationBase", ctypes.c_void_p),
+                ("AllocationProtect", wt.DWORD), ("PartitionId", wt.WORD), ("RegionSize", ctypes.c_size_t),
+                ("State", wt.DWORD), ("Protect", wt.DWORD), ("Type", wt.DWORD)]
+
+
+READABLE = {0x02, 0x04, 0x08, 0x20, 0x40, 0x80}
+KEYS = re.compile(rb"bo3-rust:|\*\*\*\* |ERROR|WARNING|[Ss]cript error|Could not|Couldn't|Unable to|[Ff]ailed to")
+PRINTABLE = set(range(0x20, 0x7F))
+COLOR = re.compile(r"\^[0-9]")
+
+
+class Memory:
+    """Read-only heap scan for log text. Full scan every --full seconds; regions that held our lines every tick."""
+
+    def __init__(self, pid: int, log: Path, full: float):
+        self.h = k32.OpenProcess(0x0400 | 0x0010, False, pid)  # QUERY_INFORMATION | VM_READ
+        if not self.h:
+            raise OSError(f"OpenProcess failed ({ctypes.get_last_error()})")
+        self.seen: set[str] = set()
+        self.hot: dict[int, int] = {}
+        self.full, self.next_full = full, 0.0
+        self.log = log.open("a", encoding="utf-8")
+
+    def regions(self):
+        addr, mbi = 0, MBI()
+        while k32.VirtualQueryEx(self.h, ctypes.c_void_p(addr), ctypes.byref(mbi), ctypes.sizeof(mbi)):
+            base, size = mbi.BaseAddress or 0, mbi.RegionSize
+            if (mbi.State == 0x1000 and mbi.Type == 0x20000 and (mbi.Protect & 0xFF) in READABLE
+                    and not mbi.Protect & 0x100 and size <= 512 << 20):
+                yield base, size
+            addr = base + size
+            if addr >= 0x7FFFFFFFFFFF:
+                break
+
+    def read(self, base: int, size: int) -> bytes:
+        buf = ctypes.create_string_buffer(size)
+        n = ctypes.c_size_t()
+        k32.ReadProcessMemory(self.h, ctypes.c_void_p(base), buf, size, ctypes.byref(n))
+        return buf.raw[:n.value]
+
+    def scan(self, base: int, size: int) -> list[tuple[int, str]]:
+        out, step = [], 16 << 20
+        for off in range(0, size, step):
+            data = self.read(base + off, min(step + 1024, size - off))
+            for m in KEYS.finditer(data):
+                a = m.start()
+                while a > 0 and data[a - 1] in PRINTABLE and m.start() - a < 300:
+                    a -= 1
+                b = m.end()
+                while b < len(data) and data[b] in PRINTABLE and b - m.end() < 400:
+                    b += 1
+                s = COLOR.sub("", data[a:b].decode("ascii", "replace")).strip()
+                ours = "bo3-rust:" in s
+                if len(s) >= 8 and (ours or " " in s):
+                    out.append((base + off + a, s))
+                    if ours:
+                        self.hot[base] = size
+        return out
+
+    def tick(self) -> None:
+        now = time.time()
+        if now >= self.next_full:
+            self.next_full = now + self.full
+            todo = list(self.regions())
+        else:
+            todo = list(self.hot.items())
+        found = []
+        for base, size in todo:
+            found += self.scan(base, size)
+        stamp = time.strftime("%H:%M:%S")
+        for _, s in sorted(found):  # address order roughly follows the console buffer's order
+            if s not in self.seen:
+                self.seen.add(s)
+                self.log.write(f"{stamp} {s}\n")
+        self.log.flush()
+
+    def close(self) -> None:
+        k32.CloseHandle(self.h)
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("--memory", action="store_true", help="also read log text from game memory (offline only)")
+    ap.add_argument("--interval", type=float, default=2.0, help="seconds between screen captures")
+    ap.add_argument("--full", type=float, default=30.0, help="seconds between full memory scans")
+    ap.add_argument("--keep", type=int, default=300, help="screen captures kept per session")
+    a = ap.parse_args()
+    k32.SetPriorityClass(k32.GetCurrentProcess(), 0x4000)  # BELOW_NORMAL: never compete with the game
+    OUT.mkdir(parents=True, exist_ok=True)
+    print(f"waiting for {EXE} ... (Ctrl+C to stop)")
+    while True:
+        pid = find_pid()
+        if not pid:
+            time.sleep(3)
+            continue
+        folder = OUT / time.strftime("%Y%m%d_%H%M%S")
+        folder.mkdir(parents=True)
+        (OUT / "latest.txt").write_text(str(folder), encoding="utf-8")
+        print(f"{EXE} pid {pid}: logging to {folder}")
+        screen = Screen(folder, a.keep)
+        mem = None
+        last_mem = 0.0
+        while find_pid() == pid:
+            rect = main_window(pid)
+            if rect:
+                try:
+                    screen.tick(rect)
+                except Exception as e:  # e.g. the window is minimised or mid-resize
+                    screen.index.write(f"{time.strftime('%H:%M:%S')} capture failed: {e}\n")
+            if a.memory and time.time() - last_mem >= max(a.interval, 3):
+                last_mem = time.time()
+                try:
+                    mem = mem or Memory(pid, folder / "game_log.txt", a.full)
+                    mem.tick()
+                except OSError as e:
+                    print(f"memory: {e}")
+            time.sleep(a.interval)
+        if mem:
+            mem.close()
+        screen.index.write(f"{time.strftime('%H:%M:%S')} game closed\n")
+        screen.index.close()
+        print(f"{EXE} closed; {folder}")
+
+
+if __name__ == "__main__":
+    main()
