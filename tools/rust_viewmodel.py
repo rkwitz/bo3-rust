@@ -179,6 +179,18 @@ def build(cfg: dict) -> dict:
     arm_bones = dump["files"][0]["armatures"][0]["bones"]
     gun_bones = dump["files"][1]["armatures"][0]["bones"]
 
+    # The FBX's bind pose isn't always the Avatar's rest pose (Semi-Auto Pistol, Revolver, Double Barrel, Spas-12:
+    # the whole gun sits 14-53 cm off). Bones bind at the Avatar rest and the mesh comes from the FBX, so move each
+    # vertex by its bones' weighted (Avatar rest - FBX bind) offset, or the gun floats out of the hands.
+    def bind_delta(src, rest):
+        out = {}
+        for n, b in src.items():
+            if n in rest:
+                f = blender_to_unity([b["matrix"][0][3], b["matrix"][1][3], b["matrix"][2][3]])
+                out[n] = [rest[n][i][3] - f[i] for i in range(3)]
+        return out
+    bind_deltas = [bind_delta(arm_bones, hands_rest), bind_delta(gun_bones, gun_rest)]
+
     # model bones: tag_weapon root, then Rust bones (parents first), prefixed rs_
     bones = [{"name": "tag_weapon", "parent": -1, "offset": (0.0, 0.0, 0.0), "x": (1.0, 0.0, 0.0), "y": (0.0, 1.0, 0.0), "z": (0.0, 0.0, 1.0)}]
     index = {"tag_weapon": 0}
@@ -226,7 +238,13 @@ def build(cfg: dict) -> dict:
                 mi = mat(next((v for k, v in cfg["materials"].items() if base.startswith(k)), "mtl_rust_default"))
             v0 = len(model["verts"])
             for v in me["verts"]:
-                p = sp.point(blender_to_unity(v["p"]))
+                u = blender_to_unity(v["p"])
+                dl = bind_deltas[min(fi, 1)]
+                for bn, bw in v["w"]:
+                    d = dl.get(bn)
+                    if d:
+                        u = [u[i] + bw * d[i] for i in range(3)]
+                p = sp.point(u)
                 ws = [(index.get("rs_" + n, 0), w) for n, w in v["w"]] or [(0, 1.0)]
                 merged = {}
                 for bi, w in ws:
