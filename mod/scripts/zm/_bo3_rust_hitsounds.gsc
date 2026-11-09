@@ -27,6 +27,11 @@ function __init__()
 
 function __main__()
 {
+	if ( isdefined( level.bo3_rust_hitsounds_started ) )
+	{
+		return;
+	}
+	level.bo3_rust_hitsounds_started = true;
 	zm_spawner::register_zombie_damage_callback( &on_zombie_damage );
 	zm_spawner::register_zombie_death_event_callback( &on_zombie_death );
 }

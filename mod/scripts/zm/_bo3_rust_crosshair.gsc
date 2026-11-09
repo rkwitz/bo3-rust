@@ -1,5 +1,5 @@
-// bo3-rust: Rust-style crosshair for Rust guns: a small centre dot, hidden while aiming down sights.
-// The weapon GDTs blank BO3's own reticle (reticleSide/reticleCenter), so this is the only crosshair on Rust guns.
+// bo3-rust: Rust-style crosshair: a small centre dot with every weapon, hidden while aiming down sights.
+// BO3's own crosshair is switched off (cg_drawCrosshair 0 in the mod's zm_mod.cfg and the client script).
 //
 // Dvar bo3_rust_crosshair: empty or 1 = on (default), 0 = off.
 
@@ -52,7 +52,8 @@ function on_player_spawned()
 
 	while ( true )
 	{
-		show = GetDvarString( "bo3_rust_crosshair" ) != "0" && is_rust_weapon( self GetCurrentWeapon() ) && self PlayerADS() < 0.3;
+		// Rust's dot with every weapon (BO3's own crosshair is turned off by the mod's zm_mod.cfg / client script)
+		show = GetDvarString( "bo3_rust_crosshair" ) != "0" && self PlayerADS() < 0.3;
 		if ( show )
 		{
 			self.bo3_rust_dot.alpha = BO3R_DOT_ALPHA;

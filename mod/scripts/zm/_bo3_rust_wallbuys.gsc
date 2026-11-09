@@ -56,8 +56,26 @@ function register_rust_weapons()
 	}
 }
 
+// Start every bo3-rust module from here as well as from REGISTER_SYSTEM: remap() is called by the patched stock
+// _zm_weapons during level init (before players spawn), which is proven to run on stock maps, while our own
+// system inits may be registered too late to be run when the mod's scripts load after the map's.
+function init_all_modules()
+{
+	if ( isdefined( level.bo3_rust_modules_started ) )
+	{
+		return;
+	}
+	level.bo3_rust_modules_started = true;
+	__init__();
+	bo3_rust_recoil::__init__();
+	bo3_rust_hitsounds::__main__();
+	bo3_rust_crosshair::__init__();
+	rust_movement::__init__();
+}
+
 function remap( spawns )
 {
+	init_all_modules();
 	register_rust_weapons();
 	if ( !rust_walls_enabled() )
 	{
@@ -99,6 +117,7 @@ function on_player_spawned()
 		{
 			cost = level.zombie_weapons[ first ].cost;
 		}
+		self IPrintLnBold( "bo3-rust loaded" );
 		self IPrintLn( "bo3-rust: " + defs[0]["name"] + " cost " + cost + ", walls '" + GetDvarString( "bo3_rust_walls" ) + "', test '" + GetDvarString( "bo3_rust_test" ) + "', recoil '" + GetDvarString( "bo3_rust_recoil" ) + "'" );
 		// are our sound aliases loaded? (they come from the mod's own sound bank)
 		self IPrintLn( "bo3-rust sounds: fire " + yes_no( SoundExists( defs[0]["name"] + "_fire_plr" ) ) + ", reload " + yes_no( SoundExists( defs[0]["name"] + "_reload_plr" ) ) + ", hit " + yes_no( SoundExists( "bo3_rust_hit_marker" ) ) );

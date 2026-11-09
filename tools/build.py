@@ -513,7 +513,9 @@ def write_aliases(bo3: Path, stage: Path, mod_name: str, rows: list, ui: bool = 
     szc = stage / "sound" / "zoneconfig" / "zm_mod.szc"
     szc.parent.mkdir(parents=True, exist_ok=True)
     alias_rel = f"../../../../mods/{mod_name}/sound/aliases/{mod_name}.csv"
-    szc.write_text(json.dumps({"Name": "zm_mod", "Parent": "", "IsStandalone": True, "IsShipped": True,
+    # IsStandalone false: a mod's sound zone loads next to the map's; the usermap template's "standalone" zone is
+    # meant to be the level's only one, and the game went completely silent with it set.
+    szc.write_text(json.dumps({"Name": "zm_mod", "Parent": "", "IsStandalone": False, "IsShipped": True,
                                "NoStreamBank": False, "OptimizePoint": False, "MapFile": "",
                                "Sources": [{"Type": "ALIAS", "Name": mod_name, "Filename": alias_rel, "Specs": []}],
                                "Ducks": [], "MusicFiles": []}, indent=1))
@@ -610,6 +612,8 @@ def main() -> int:
     for sub in ("zone_source", "scripts", "gamedata", "sound", "english"):
         if (MOD_SRC / sub).is_dir():
             shutil.copytree(MOD_SRC / sub, stage / sub, dirs_exist_ok=True)
+    for cfg in MOD_SRC.glob("*.cfg"):  # e.g. zm_mod.cfg: packed into core_mod and run when the mod loads
+        shutil.copy2(cfg, stage / cfg.name)
 
     print("\n[scripts] generated weapon data")
     write_data_gsh(recoil_rows, stage / "scripts" / "zm" / "_bo3_rust_data.gsh")
@@ -638,6 +642,8 @@ def main() -> int:
             shutil.rmtree(dest / sub)  # only folders this build owns
         if (stage / sub).exists():
             shutil.copytree(stage / sub, dest / sub)
+    for cfg in stage.glob("*.cfg"):
+        shutil.copy2(cfg, dest / cfg.name)
     if a.no_link:
         print("done (--no-link)")
         return 0
