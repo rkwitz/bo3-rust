@@ -124,9 +124,10 @@ class MBI(ctypes.Structure):
 
 
 READABLE = {0x02, 0x04, 0x08, 0x20, 0x40, 0x80}
-KEYS = re.compile(rb"bo3-rust:|\*\*\*\* |ERROR|WARNING|[Ss]cript error|Could not|Couldn't|Unable to|[Ff]ailed to"
+KEYS = re.compile(rb"\[ *\d+\]\[ *\w*\] |bo3-rust:|\*\*\*\* |ERROR|WARNING|[Ss]cript error|Could not|Couldn't|Unable to|[Ff]ailed to"
                   rb"|T\d+ \w+\.gsc:\d+ \w")  # last pattern = trace_gsc.py crumbs ("T<ms> file:line function")
-ERRORS = re.compile(r"\*\*\*\* |ERROR|[Ss]cript error|Call stack|not a field|undefined|T\d+ \w+\.gsc:\d+ \w")
+CONSOLE = re.compile(r"\[ *\d+\]\[ *\w*\] ")
+ERRORS = re.compile(r"\*\*\*\* |ERROR|Error|[Ee]rror:|[Ss]cript error|Call stack|not a field|undefined|T\d+ \w+\.gsc:\d+ \w")
 PRINTABLE = set(range(0x20, 0x7F))
 COLOR = re.compile(r"\^[0-9]")
 
@@ -173,8 +174,8 @@ class Memory:
                 while b < len(data) and data[b] in PRINTABLE and b - m.end() < 400:
                     b += 1
                 s = COLOR.sub("", data[a:b].decode("ascii", "replace")).strip()
-                ours = "bo3-rust:" in s
-                if len(s) >= 8 and (ours or " " in s):
+                ours = "bo3-rust:" in s or bool(CONSOLE.search(s))  # keep re-reading the console buffer
+                if len(s) >= 8 and (ours or " " in s) and sum(ch.isalpha() for ch in s) * 3 >= len(s):
                     out.append((base + off + a, s))
                     if ours:
                         self.hot[base] = size
@@ -208,7 +209,7 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--memory", action="store_true", help="also read log text from game memory (offline only)")
     ap.add_argument("--interval", type=float, default=2.0, help="seconds between screen captures")
-    ap.add_argument("--full", type=float, default=30.0, help="seconds between full memory scans")
+    ap.add_argument("--full", type=float, default=10.0, help="seconds between full memory scans")
     ap.add_argument("--keep", type=int, default=2000, help="screen captures kept per session")
     a = ap.parse_args()
     k32.SetPriorityClass(k32.GetCurrentProcess(), 0x4000)  # BELOW_NORMAL: never compete with the game
@@ -240,6 +241,8 @@ def main() -> None:
                     mem.tick()
                 except OSError as e:
                     print(f"memory: {e}")
+                    screen.index.write(f"{time.strftime('%H:%M:%S')} memory: {e}\n")
+                    screen.index.flush()
             time.sleep(a.interval)
         if mem:
             mem.close()
