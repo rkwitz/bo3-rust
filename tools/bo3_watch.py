@@ -124,7 +124,9 @@ class MBI(ctypes.Structure):
 
 
 READABLE = {0x02, 0x04, 0x08, 0x20, 0x40, 0x80}
-KEYS = re.compile(rb"bo3-rust:|\*\*\*\* |ERROR|WARNING|[Ss]cript error|Could not|Couldn't|Unable to|[Ff]ailed to")
+KEYS = re.compile(rb"bo3-rust:|\*\*\*\* |ERROR|WARNING|[Ss]cript error|Could not|Couldn't|Unable to|[Ff]ailed to"
+                  rb"|T\d+ \w+\.gsc:\d+ \w")  # last pattern = trace_gsc.py crumbs ("T<ms> file:line function")
+ERRORS = re.compile(r"\*\*\*\* |ERROR|[Ss]cript error|Call stack|not a field|undefined|T\d+ \w+\.gsc:\d+ \w")
 PRINTABLE = set(range(0x20, 0x7F))
 COLOR = re.compile(r"\^[0-9]")
 
@@ -140,6 +142,7 @@ class Memory:
         self.hot: dict[int, int] = {}
         self.full, self.next_full = full, 0.0
         self.log = log.open("a", encoding="utf-8")
+        self.errors = (log.parent / "errors.txt").open("a", encoding="utf-8")  # just the error lines
 
     def regions(self):
         addr, mbi = 0, MBI()
@@ -192,7 +195,10 @@ class Memory:
             if s not in self.seen:
                 self.seen.add(s)
                 self.log.write(f"{stamp} {s}\n")
+                if ERRORS.search(s):
+                    self.errors.write(f"{stamp} {s}\n")
         self.log.flush()
+        self.errors.flush()
 
     def close(self) -> None:
         k32.CloseHandle(self.h)
