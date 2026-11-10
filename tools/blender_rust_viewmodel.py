@@ -35,15 +35,17 @@ IDENT = {"x": (1.0, 0.0, 0.0), "y": (0.0, 1.0, 0.0), "z": (0.0, 0.0, 1.0)}
 
 def uv_sliver(cs, verts, max_area=0.5):
     """True for a triangle with (near) zero UV area and a small surface (BO3 square inches)."""
-    uv = [c["uv"] for c in cs]
-    au = abs((uv[1][0] - uv[0][0]) * (uv[2][1] - uv[0][1]) - (uv[2][0] - uv[0][0]) * (uv[1][1] - uv[0][1]))
-    if au > 1e-10:
-        return False
     p = [verts[c["v"]]["pos"] for c in cs]
     a = [p[1][i] - p[0][i] for i in range(3)]
     b = [p[2][i] - p[0][i] for i in range(3)]
     x = (a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0])
-    return 0.5 * (x[0] ** 2 + x[1] ** 2 + x[2] ** 2) ** 0.5 < max_area
+    area = 0.5 * (x[0] ** 2 + x[1] ** 2 + x[2] ** 2) ** 0.5
+    longest = max(sum((p[(i + 1) % 3][j] - p[i][j]) ** 2 for j in range(3)) for i in range(3))
+    if area < 1e-4 or (longest > 0 and 2 * area / longest < 1e-3):  # degenerate or needle: "DROPPED VERTS"
+        return True
+    uv = [c["uv"] for c in cs]
+    au = abs((uv[1][0] - uv[0][0]) * (uv[2][1] - uv[0][1]) - (uv[2][0] - uv[0][0]) * (uv[1][1] - uv[0][1]))
+    return au <= 1e-10 and area < max_area
 
 
 def to_bo3(v, k):

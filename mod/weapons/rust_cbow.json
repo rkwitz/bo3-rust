@@ -39,9 +39,11 @@
     },
     "trigger_group": "trigger",
     "barrel_mesh": "auto",
-    "materials": {}
+    "materials": {"CompoundBow": "body"}
   },
-  "textures": {},
+  "textures": {
+    "body": "compoundbow"
+  },
   "fields": {
     "displayName": "BO3_RUST_RUST_CBOW",
     "gunModel": "rust_cbow_view",
@@ -119,7 +121,7 @@
       "model": "model_export/weapons_t7/ap9_gremlin/wpn_t7_smg_ap9_lod0.XMODEL_BIN",
       "barrel_material": "mtl_wpn_t7_smg_ap9_barrel"
     },
-    "materials": {}
+    "materials": {"w_compoundbow": "body"}
   },
   "zm": {
     "cost": 1000,
