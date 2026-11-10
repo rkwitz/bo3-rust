@@ -149,7 +149,8 @@ class Memory:
         addr, mbi = 0, MBI()
         while k32.VirtualQueryEx(self.h, ctypes.c_void_p(addr), ctypes.byref(mbi), ctypes.sizeof(mbi)):
             base, size = mbi.BaseAddress or 0, mbi.RegionSize
-            if (mbi.State == 0x1000 and mbi.Type == 0x20000 and (mbi.Protect & 0xFF) in READABLE
+            if (mbi.State == 0x1000 and (mbi.Protect & 0xFF) in READABLE
+                    and (mbi.Type == 0x20000 or (mbi.Type in (0x40000, 0x1000000) and (mbi.Protect & 0xFF) in (0x04, 0x08, 0x40, 0x80)))
                     and not mbi.Protect & 0x100 and size <= 512 << 20):
                 yield base, size
             addr = base + size
@@ -209,6 +210,8 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--memory", action="store_true", help="also read log text from game memory (offline only)")
     ap.add_argument("--interval", type=float, default=2.0, help="seconds between screen captures")
+    ap.add_argument("--mem-interval", type=float, default=0.5,
+                    help="seconds between re-reads of the console buffer (a crash loses at most this much)")
     ap.add_argument("--full", type=float, default=10.0, help="seconds between full memory scans")
     ap.add_argument("--keep", type=int, default=2000, help="screen captures kept per session")
     a = ap.parse_args()
@@ -226,15 +229,16 @@ def main() -> None:
         print(f"{EXE} pid {pid}: logging to {folder}")
         screen = Screen(folder, a.keep)
         mem = None
-        last_mem = 0.0
+        last_mem = last_shot = 0.0
         while find_pid() == pid:
-            rect = main_window(pid)
+            rect = main_window(pid) if time.time() - last_shot >= a.interval else None
             if rect:
+                last_shot = time.time()
                 try:
                     screen.tick(rect)
                 except Exception as e:  # e.g. the window is minimised or mid-resize
                     screen.index.write(f"{time.strftime('%H:%M:%S')} capture failed: {e}\n")
-            if a.memory and time.time() - last_mem >= max(a.interval, 3):
+            if a.memory and time.time() - last_mem >= a.mem_interval:
                 last_mem = time.time()
                 try:
                     mem = mem or Memory(pid, folder / "game_log.txt", a.full)
@@ -243,7 +247,7 @@ def main() -> None:
                     print(f"memory: {e}")
                     screen.index.write(f"{time.strftime('%H:%M:%S')} memory: {e}\n")
                     screen.index.flush()
-            time.sleep(a.interval)
+            time.sleep(min(a.interval, a.mem_interval) if a.memory else a.interval)
         if mem:
             mem.close()
         screen.index.write(f"{time.strftime('%H:%M:%S')} game closed\n")
