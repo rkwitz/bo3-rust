@@ -152,9 +152,15 @@ def main():
         t = (al["muzzle_x"] - bmax[0], -bore_y, al["bore_z"] - bore_z)
     else:
         trig = [v["pos"] for p in parts for v in p["verts"] if v["group"] == cfg.get("trigger_group", "trigger")]
-        if not trig:
-            raise SystemExit("couldn't find trigger verts for alignment")
-        tc = [sum(p[i] for p in trig) / len(trig) for i in range(3)]
+        if trig:
+            tc = [sum(p[i] for p in trig) / len(trig) for i in range(3)]
+        else:
+            # no trigger bone (Bolt Action: bolt/bullet/rifle_ROOT only): put the trigger 45% of the way from the
+            # back of the gun. Only the static fallback viewmodel uses this; Rust first person aligns by the rig.
+            allp = [v["pos"] for p in parts for v in p["verts"]]
+            x_lo, x_hi = min(q[0] for q in allp), max(q[0] for q in allp)
+            tc = [x_lo + 0.45 * (x_hi - x_lo), 0.0, 0.0]
+            print("TRIGGER_FALLBACK no trigger verts, using 45% of the gun's length")
         t = (al["trigger"][0] - tc[0], -bore_y, al["bore_z"] - bore_z)
     mv = lambda p: (p[0] + t[0], p[1] + t[1], p[2] + t[2])  # noqa: E731
 

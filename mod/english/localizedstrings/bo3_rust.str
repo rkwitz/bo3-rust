@@ -44,4 +44,28 @@ LANG_ENGLISH        "Spas-12 Shotgun"
 REFERENCE           RUST_M249
 LANG_ENGLISH        "M249"
 
+REFERENCE           RUST_SKS
+LANG_ENGLISH        "SKS"
+
+REFERENCE           RUST_M39
+LANG_ENGLISH        "M39 Rifle"
+
+REFERENCE           RUST_L96
+LANG_ENGLISH        "L96 Rifle"
+
+REFERENCE           RUST_M92
+LANG_ENGLISH        "M92 Pistol"
+
+REFERENCE           RUST_BOLT
+LANG_ENGLISH        "Bolt Action Rifle"
+
+REFERENCE           RUST_CROSSBOW
+LANG_ENGLISH        "Crossbow"
+
+REFERENCE           RUST_CBOW
+LANG_ENGLISH        "Compound Bow"
+
+REFERENCE           RUST_NAILGUN
+LANG_ENGLISH        "Nailgun"
+
 ENDMARKER

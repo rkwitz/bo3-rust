@@ -1,0 +1,302 @@
+{
+  "_comment": "Rust L96 Rifle as a BO3 zombies weapon. Drafted by tools/new_weapon.py from reference/rust/l96 (Rust: 23 rpm, semi, 5 rounds, 3 s reload, 80 dmg/shot). Stats and offsets are first guesses to tune in game.",
+  "name": "rust_l96",
+  "asset": "rust_l96_zm",
+  "rust_weapon": "l96",
+  "base": {
+    "weapon_gdt": "source_data/smg_standard.gdt",
+    "weapon_entry": "smg_standard_mp",
+    "attachment_entry": "au_smg_standard_none",
+    "model_gdt": "model_export/wpn_t7_smg_ap9.gdt",
+    "material_entry": "mtl_wpn_t7_smg_ap9_bolt",
+    "image_entries": {
+      "c": "i_wpn_t7_smg_ap9_bolt_c",
+      "n": "i_wpn_t7_smg_ap9_bolt_n",
+      "g": "i_wpn_t7_smg_ap9_bolt_g",
+      "s": "i_wpn_t7_smg_ap9_bolt_s",
+      "o": "i_wpn_t7_smg_ap9_bolt_o"
+    },
+    "model_entry": "wpn_t7_smg_ap9_view"
+  },
+  "viewmodel": {
+    "fbx": "fbx/FBX_Animator/v_l96/v_l96.fbx",
+    "xmodel": "rust_l96_view",
+    "units_per_blender_unit": 3937.0,
+    "align_to": {
+      "_comment": "Line the SAR up with the AP9 (Kuda) so the AP9 viewmodel anims hold it: trigger centre and bore height measured from wpn_t7_smg_ap9_view by build.py.",
+      "model": "model_export/weapons_t7/ap9_gremlin/wpn_t7_smg_ap9_view.XMODEL_BIN",
+      "trigger_material": "mtl_wpn_t7_smg_ap9_trigger",
+      "barrel_material": "mtl_wpn_t7_smg_ap9_barrel"
+    },
+    "anim_bones_from": {
+      "_comment": "Bones the AP9 anims drive get the AP9 bind pose, so the mag and bolt stay put at idle.",
+      "tag_clip": "model_export/weapons_t7/ap9_gremlin/wpn_t7_smg_ap9_mag_view.XMODEL_BIN",
+      "tag_bolt_animate": "model_export/weapons_t7/ap9_gremlin/wpn_t7_smg_ap9_view.XMODEL_BIN"
+    },
+    "bone_groups": {
+      "tag_clip": [],
+      "tag_bolt_animate": []
+    },
+    "trigger_group": "trigger",
+    "barrel_mesh": "auto",
+    "materials": {
+      "L96_viewmodel": "l96"
+    }
+  },
+  "textures": {
+    "l96": "l96"
+  },
+  "fields": {
+    "displayName": "BO3_RUST_RUST_L96",
+    "gunModel": "rust_l96_view",
+    "attachViewModel5": "",
+    "attachWorldModel5": "",
+    "ammoName": "rust_l96",
+    "clipName": "rust_l96",
+    "weaponClass": "rifle",
+    "fireType": "Single Shot",
+    "fireTime": "2.6",
+    "lastFireTime": "2.6",
+    "clipSize": "5",
+    "ammoCountClipRelative": "1",
+    "maxAmmo": "10",
+    "startAmmo": "10",
+    "reloadTime": "3",
+    "reloadEmptyTime": "3",
+    "damage": "300",
+    "damage2": "280",
+    "damage3": "260",
+    "damage4": "240",
+    "damage5": "240",
+    "minDamage": "240",
+    "maxDamageRange": "787",
+    "damageRange2": "1575",
+    "damageRange3": "2362",
+    "damageRange4": "3150",
+    "damageRange5": "3937",
+    "minDamageRange": "3937",
+    "hipViewKickPitchMin": "0",
+    "hipViewKickPitchMax": "0",
+    "hipViewKickYawMin": "0",
+    "hipViewKickYawMax": "0",
+    "hipViewKickCenterSpeed": "0",
+    "hipViewKickMinMagnitude": "0",
+    "adsViewKickPitchMin": "0",
+    "adsViewKickPitchMax": "0",
+    "adsViewKickYawMin": "0",
+    "adsViewKickYawMax": "0",
+    "adsViewKickCenterSpeed": "0",
+    "adsViewKickMinMagnitude": "0",
+    "camo": "",
+    "acv_extbarrel": "",
+    "acv_extclip": "",
+    "acv_fastreload": "",
+    "acv_fmj": "",
+    "acv_grip": "",
+    "acv_quickdraw": "",
+    "acv_rf": "",
+    "acv_stalker": "",
+    "acv_steadyaim": "",
+    "acv_suppressed": "",
+    "raiseTime": "1",
+    "firstRaiseTime": "1",
+    "emptyRaiseTime": "1",
+    "reloadAddTime": "0.96",
+    "reloadEmptyAddTime": "0.96",
+    "reloadQuickTime": "1.50",
+    "reloadQuickEmptyTime": "1.50",
+    "reloadQuickAddTime": "0.48",
+    "reticleSide": "",
+    "reticleCenter": "",
+    "reticleSideSize": "0",
+    "reticleCenterSize": "0",
+    "moveSpeedScale": "1.0"
+  },
+  "sounds": {
+    "fire": {
+      "variants": [
+        "01",
+        "02",
+        "03"
+      ],
+      "layers": [
+        [
+          "l96-gunshot-body-{n}",
+          0,
+          1.0
+        ],
+        [
+          "l96-gunshot-mech-{n}",
+          0,
+          0.8
+        ],
+        [
+          "l96-gunshot-tail-outdoor-{n}",
+          0,
+          0.6
+        ]
+      ]
+    },
+    "simple": {
+      "raise": [
+        "l96-deploy"
+      ],
+      "first_raise": [
+        "l96-deploy"
+      ]
+    },
+    "reloads": {
+      "reload": {
+        "anim": "xanim_export/t7_viewmodels/ap9/vm_ap9_reload.XANIM_BIN",
+        "time_field": "reloadTime",
+        "events": {
+          "clip_out": [
+            "clip_out"
+          ],
+          "clip_in": [
+            "clip_in",
+            "clip_slap@0.3"
+          ]
+        }
+      },
+      "reload_empty": {
+        "anim": "xanim_export/t7_viewmodels/ap9/vm_ap9_reload_empty.XANIM_BIN",
+        "time_field": "reloadEmptyTime",
+        "events": {
+          "clip_out": [
+            "clip_out"
+          ],
+          "clip_in": [
+            "clip_in",
+            "clip_slap@0.3"
+          ],
+          "rechamber pull back": [
+            "bolt_back"
+          ],
+          "rechamber release": [
+            "bolt_forward"
+          ]
+        }
+      }
+    }
+  },
+  "zm": {
+    "cost": 1000,
+    "walls": [],
+    "in_box": true,
+    "vo": "sniper"
+  },
+  "texture_tuning": {
+    "_comment": "Brightness fix: albedo multiplied in linear space (1.8 ~= +30% in sRGB, SAR main 72 -> ~95), gloss = smoothness^0.5 (0.3 -> 0.55). Set both to 1.0 for Rust's raw values.",
+    "albedo_gain_linear": 1.8,
+    "gloss_gamma": 0.5
+  },
+  "rust_anims": {
+    "_comment": "Drafted by tools/new_weapon.py; offsets copied from the SAR, tune in game.",
+    "hands_fbx": "fbx_hands/FBX_Animator/new_hands/new_hands.fbx",
+    "gun_fbx": "fbx/FBX_Animator/v_l96/v_l96.fbx",
+    "hands_avatar": "anims/new_handsAvatar",
+    "gun_avatar": "anims/v_l96Avatar",
+    "clips_dir": "anims",
+    "camera_offset": "auto",
+    "gun_body_bone": "weapon_root",
+    "barrel_mesh": "auto",
+    "aim_point": "auto",
+    "skin_color": [
+      196,
+      150,
+      122
+    ],
+    "anims": [
+      {
+        "name": "idle",
+        "clip": "idle"
+      },
+      {
+        "name": "fire",
+        "clip": "attack"
+      },
+      {
+        "name": "fire_ads",
+        "clip": "attack_ADS",
+        "ads": true
+      },
+      {
+        "name": "reload",
+        "clip": "reload"
+      },
+      {
+        "name": "raise",
+        "clip": "deploy"
+      },
+      {
+        "name": "drop",
+        "clip": "deploy",
+        "reverse": true,
+        "step": 2
+      },
+      {
+        "name": "ads_up",
+        "type": "ads_blend",
+        "frames": 10
+      },
+      {
+        "name": "ads_down",
+        "type": "ads_blend",
+        "frames": 10,
+        "reverse": true
+      },
+      {
+        "name": "dryfire",
+        "clip": "dryfire"
+      },
+      {
+        "name": "inspect",
+        "clip": "admire"
+      }
+    ],
+    "gdt_anims": {
+      "idleAnim": "idle",
+      "emptyIdleAnim": "idle",
+      "fireAnim": "fire",
+      "lastShotAnim": "fire",
+      "adsFireAnim": "fire_ads",
+      "adsLastShotAnim": "fire_ads",
+      "reloadAnim": "reload",
+      "reloadEmptyAnim": "reload",
+      "raiseAnim": "raise",
+      "firstRaiseAnim": "raise",
+      "emptyRaiseAnim": "raise",
+      "dropAnim": "drop",
+      "emptyDropAnim": "drop",
+      "adsUpAnim": "ads_up",
+      "adsDownAnim": "ads_down"
+    },
+    "default_anim": "idle",
+    "reload_sound_from_rust_events": true,
+    "hip_offset": [
+      4.0,
+      0.0,
+      -0.5
+    ],
+    "_hip_offset": "Hip pose nudge in BO3 inches (+X forward/away, +Y left, +Z up) for non-ADS anims. Ryan saw too much of the gun at hip: pushed 4 in forward, 0.5 in down.",
+    "ads_offset": [
+      -2.0,
+      0.0,
+      0.0
+    ],
+    "_ads_offset": "ADS pose nudge along the view axis (BO3 inches, negative = closer/bigger). Rust narrows its viewmodel FOV by 30 deg in ADS, which BO3 can't do, so the gun is pulled 2 in closer instead.",
+    "event_sounds": {
+      "l96_insert_mag": "l96-insert-mag",
+      "l96_reload_finish": "l96-reload-finish",
+      "l96_reload_start": "l96-reload-start",
+      "l96_remove_mag": "l96-remove-mag"
+    }
+  },
+  "_draft": [
+    "PIPELINE one-piece gun: barrel_mesh 'auto' (front slice of the gun; needs the batch 2 patch)",
+    "PIPELINE no 'trigger' bone: alignment needs another anchor",
+    "CHECK no world model FBX; the gun will use the AP9 world model",
+    "PIPELINE rust_anims.event_sounds maps clip events to WAVs; build_sounds must apply it"
+  ]
+}

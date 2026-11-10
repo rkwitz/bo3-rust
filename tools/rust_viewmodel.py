@@ -396,7 +396,13 @@ def build(cfg: dict) -> dict:
         if not aim_cfg:
             return None
         rw = rust_world(clips[cfg.get("idle_clip", "idle")][0][0])
-        r, t = rw[aim_cfg["bone"]]
+        if aim_cfg["bone"] in rw:
+            r, t = rw[aim_cfg["bone"]]
+        else:
+            # the aim point hangs off the rig's root object (Compound Bow: v_compoundbow), which the Avatar
+            # doesn't list as a bone: the root sits at the Avatar origin
+            print(f"   aim point bone {aim_cfg['bone']} not in the Avatar; using the rig root")
+            r, t = sp.matrix([[1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0], [0.0, 0.0, 0.0, 1.0]])
         def to_world(v):
             lb = [c * INCH for c in mv3(M, v)]
             return [t[i] + mv3(r, lb)[i] for i in range(3)]
