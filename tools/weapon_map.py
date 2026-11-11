@@ -53,7 +53,7 @@ def write_gsh(built: list[str], out: Path, m: dict | None = None) -> dict:
     # walls stay varied. The planned counterpart takes over as soon as it's built.
     near = {"pistol": ["pistol", "smg"], "smg": ["smg", "rifle", "pistol"], "rifle": ["rifle", "smg", "mg"],
             "shotgun": ["shotgun"], "mg": ["mg", "rifle"], "sniper": ["sniper", "rifle"],
-            "launcher": ["launcher", "special", "mg"], "special": ["special", "sniper", "rifle"]}
+            "launcher": ["launcher", "mg"], "special": ["special", "sniper", "rifle"]}
     used = {}
     for v in bo3.values():
         if v["rust"] in built_set:
