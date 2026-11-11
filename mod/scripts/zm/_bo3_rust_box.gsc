@@ -8,8 +8,9 @@
 //   bo3_rust_box           "" / "rust" = box gives only Rust guns (default)
 //                          "both"      = Rust guns plus the map's normal BO3 box
 //                          "bo3"       = the map's normal BO3 box
-//   bo3_rust_box_specials  "0" = in rust mode also take out the map's wonder weapons and equipment (Ray Gun,
-//                          Monkey Bombs, ...). Default keeps them: they aren't guns, and some maps need them.
+//   bo3_rust_box_specials  "1" = in rust mode keep the map's wonder weapons and equipment (Ray Gun, Monkey Bombs,
+//                          ...) in the box. Default ("" / "0") takes them out: the box gives only Rust weapons
+//                          (Ryan, 2026-11-11). Quest/buildable wonder weapons outside the box aren't touched.
 //   bo3_rust_walls         "bo3" also keeps the stock MR6 starting pistol (see _bo3_rust_wallbuys.gsc)
 
 #using scripts\codescripts\struct;
@@ -73,7 +74,7 @@ function watch_box_mode()
 		key = box_mode() + "/" + GetDvarString( "bo3_rust_box_specials" );
 		if ( key != last && isdefined( level.zombie_weapons ) )
 		{
-			apply_box_mode( box_mode(), GetDvarString( "bo3_rust_box_specials" ) != "0" );
+			apply_box_mode( box_mode(), GetDvarString( "bo3_rust_box_specials" ) == "1" );
 			last = key;
 		}
 		wait 1;

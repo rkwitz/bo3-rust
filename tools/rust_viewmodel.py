@@ -469,7 +469,19 @@ def build(cfg: dict) -> dict:
         if spec.get("max_frames"):
             idx = idx[:int(spec["max_frames"])]
         delta = ads_delta if spec.get("ads") else hip_delta
-        poses = [frame_parts(rust_world(frames[i]), delta) for i in idx]
+        rws = [rust_world(frames[i]) for i in idx]
+        if spec.get("rebase_to_idle", bool(spec.get("ads"))):
+            # Rust's ADS clips (fire_ADS, ...) start from its idle_ADS pose, but BO3's ADS idle is our hip idle clip
+            # moved by ads_delta. Shift the whole clip rigidly so its first frame puts the gun where the idle clip
+            # has it: otherwise the gun jumps when an ADS shot starts and snaps back when the anim ends (Semi-Auto
+            # Pistol: about 0.9 in and 0.6 deg).
+            ref_w = rust_world(clips[cfg.get("idle_clip", "idle")][0][0])
+            src_w = rust_world(frames[idx[0]])
+            leaf = body[3:]
+            if leaf in ref_w and leaf in src_w:
+                shift = compose(ref_w[leaf], invert(src_w[leaf]))
+                rws = [{k: compose(shift, v) for k, v in rw.items()} for rw in rws]
+        poses = [frame_parts(rw, delta) for rw in rws]
         notes = [] if spec.get("reverse") else [(int(round(t * fps / step)), n) for t, n in evs]
         write_anim(aname, poses, fps / step, notes)
         report["events"][aname] = [(t / step, n) for t, n in evs] if not spec.get("reverse") else []

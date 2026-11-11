@@ -32,7 +32,74 @@
     "rust_mgl":       { "display": "Multiple Grenade Launcher", "rust_ref": "mgl",           "class": "launcher","in_box": true },
     "rust_rocket":    { "display": "Rocket Launcher",        "rust_ref": "rocket_launcher",  "class": "launcher","in_box": true },
     "rust_flamer":    { "display": "Flame Thrower",          "rust_ref": "flamethrower",     "class": "special", "in_box": true },
-    "rust_minigun":   { "display": "Minigun",                "rust_ref": "minigun",          "class": "mg",      "in_box": true }
+    "rust_minigun":   { "display": "Minigun",                "rust_ref": "minigun",          "class": "mg",      "in_box": true },
+    "rust_m16a2":     { "display": "M16A2",                  "rust_ref": "m16a2",            "class": "rifle",   "in_box": true },
+    "rust_t1smg":     { "display": "T1 SMG",                 "rust_ref": "t1_smg",           "class": "smg",     "in_box": true },
+    "rust_uzi":       { "display": "Uzi",                    "rust_ref": "uzi",              "class": "smg",     "in_box": true },
+    "rust_blunderbuss":{ "display": "Blunderbuss",           "rust_ref": "blunderbuss",      "class": "shotgun", "in_box": true },
+    "rust_kriegshotgun":{ "display": "Krieg Shotgun",        "rust_ref": "krieg_shotgun",    "class": "shotgun", "in_box": true },
+    "rust_hbow":      { "display": "Hunting Bow",            "rust_ref": "hunting_bow",      "class": "special", "in_box": true, "projectile": "arrow" },
+    "rust_legacybow": { "display": "Legacy Bow",             "rust_ref": "legacy_bow",       "class": "special", "in_box": true, "projectile": "arrow" },
+    "rust_minicrossbow":{ "display": "Mini Crossbow",        "rust_ref": "mini_crossbow",    "class": "special", "in_box": true, "projectile": "bolt" },
+    "rust_speargun":  { "display": "Speargun",               "rust_ref": "speargun",         "class": "special", "in_box": true, "projectile": "spear" },
+    "rust_blowpipe":  { "display": "Blowpipe",               "rust_ref": "blowpipe",         "class": "special", "in_box": true, "projectile": "dart" },
+    "rust_milflamer": { "display": "Military Flamethrower",  "rust_ref": "military_flamethrower", "class": "special", "in_box": true },
+    "rust_homing":    { "display": "Homing Missile Launcher", "rust_ref": "homing_launcher", "class": "launcher","in_box": true }
+  },
+
+  "_extras_comment": "Ryan, 2026-11-11: every Rust weapon, not just guns. Folder/prefab names come from the Rust bundles (build/inventory_work listing); rust_ref is the reference/rust/<folder> extract_rust.py will make. 'projectile' marks guns whose Rust shots are physical projectiles (arrows etc.) for the projectile-drop work. Melee and throwables need extractor + pipeline support (BaseMelee / ThrownWeapon instead of BaseProjectile) before they can be built.",
+
+  "rust_melee": {
+    "_plan": "Rust melee weapons are held weapons (you swing what's in your hands). Plan: build them as held BO3 melee weapons (cloned from a BO3 held-melee template) that the box can give; the Combat Knife replaces the default knife and the Machete replaces the Bowie knife wall buy.",
+    "rust_knife":       { "display": "Combat Knife",        "rust_ref": "combat_knife",    "replaces": "knife" },
+    "rust_machete":     { "display": "Machete",             "rust_ref": "machete",         "replaces": "bowie_knife" },
+    "rust_boneknife":   { "display": "Bone Knife",          "rust_ref": "bone_knife",      "in_box": true },
+    "rust_boneclub":    { "display": "Bone Club",           "rust_ref": "bone_club",       "in_box": true },
+    "rust_rock":        { "display": "Rock",                "rust_ref": "rock",            "in_box": true },
+    "rust_torch":       { "display": "Torch",               "rust_ref": "torch",           "in_box": true },
+    "rust_hatchet":     { "display": "Hatchet",             "rust_ref": "hatchet",         "in_box": true },
+    "rust_stonehatchet":{ "display": "Stone Hatchet",       "rust_ref": "stone_hatchet",   "in_box": true },
+    "rust_pickaxe":     { "display": "Pick Axe",            "rust_ref": "pickaxe",         "in_box": true },
+    "rust_stonepickaxe":{ "display": "Stone Pickaxe",       "rust_ref": "stone_pickaxe",   "in_box": true },
+    "rust_salvaxe":     { "display": "Salvaged Axe",        "rust_ref": "salvaged_axe",    "in_box": true },
+    "rust_salvhammer":  { "display": "Salvaged Hammer",     "rust_ref": "salvaged_hammer", "in_box": true },
+    "rust_salvicepick": { "display": "Salvaged Icepick",    "rust_ref": "salvaged_icepick","in_box": true },
+    "rust_salvsword":   { "display": "Salvaged Sword",      "rust_ref": "salvaged_sword",  "in_box": true },
+    "rust_cleaver":     { "display": "Salvaged Cleaver",    "rust_ref": "salvaged_cleaver","in_box": true },
+    "rust_longsword":   { "display": "Longsword",           "rust_ref": "longsword",       "in_box": true },
+    "rust_mace":        { "display": "Mace",                "rust_ref": "mace",            "in_box": true },
+    "rust_woodspear":   { "display": "Wooden Spear",        "rust_ref": "wooden_spear",    "in_box": true },
+    "rust_stonespear":  { "display": "Stone Spear",         "rust_ref": "stone_spear",     "in_box": true },
+    "rust_paddle":      { "display": "Paddle",              "rust_ref": "paddle",          "in_box": true },
+    "rust_bat":         { "display": "Baseball Bat",        "rust_ref": "baseball_bat",    "in_box": true },
+    "rust_butcherknife":{ "display": "Butcher Knife",       "rust_ref": "butcher_knife",   "in_box": true },
+    "rust_pitchfork":   { "display": "Pitchfork",           "rust_ref": "pitchfork",       "in_box": true },
+    "rust_sickle":      { "display": "Sickle",              "rust_ref": "sickle",          "in_box": true },
+    "rust_chainsaw":    { "display": "Chainsaw",            "rust_ref": "chainsaw",        "in_box": true },
+    "rust_jackhammer":  { "display": "Jackhammer",          "rust_ref": "jackhammer",      "in_box": true },
+    "rust_chainsword":  { "display": "Krieg Chainsword",    "rust_ref": "krieg_chainsword","in_box": true }
+  },
+
+  "rust_throwables": {
+    "_plan": "The F1 grenade replaces the frag grenade (lethal slot). The other Rust explosives come from the box as lethal-slot swaps; flashbang and smoke as tacticals. Monkey Bombs are a map special and leave the box with the other specials.",
+    "rust_f1":       { "display": "F1 Grenade",       "rust_ref": "f1_grenade",      "slot": "lethal",   "replaces": "frag_grenade" },
+    "rust_beancan":  { "display": "Beancan Grenade",  "rust_ref": "beancan_grenade", "slot": "lethal",   "in_box": true },
+    "rust_molotov":  { "display": "Molotov Cocktail", "rust_ref": "molotov",         "slot": "lethal",   "in_box": true },
+    "rust_satchel":  { "display": "Satchel Charge",   "rust_ref": "satchel_charge",  "slot": "lethal",   "in_box": true },
+    "rust_c4":       { "display": "Timed Explosive Charge", "rust_ref": "c4",         "slot": "lethal",   "in_box": true },
+    "rust_beegrenade":{ "display": "Bee Grenade",     "rust_ref": "bee_grenade",     "slot": "lethal",   "in_box": true },
+    "rust_boomerang":{ "display": "Boomerang",        "rust_ref": "boomerang",       "slot": "lethal",   "in_box": true },
+    "rust_flashbang":{ "display": "Flashbang",        "rust_ref": "flashbang",       "slot": "tactical", "in_box": true },
+    "rust_smoke":    { "display": "Smoke Grenade",    "rust_ref": "smoke_grenade",   "slot": "tactical", "in_box": true }
+  },
+
+  "rust_skipped": {
+    "_comment": "In Rust's files but left out, with the reason. Skins (AK glass/jungle/ice, LR-300 space, M15 pistol, RPG-7 and dragon launcher, bowless crossbow, obsidian/sunken knife, jungle rock, industrial torch, skull torch) aren't separate weapons.",
+    "paintball_gun": "does no damage in Rust",
+    "toolgun": "developer tool",
+    "shields": "wooden/metal/improvised/reinforced shields: BO3's riot shield is a map buildable; later if wanted",
+    "tools": "hammer, building planner, binoculars, medical items, fishing rod, keycards etc. aren't weapons",
+    "mortar / deployable siege explosives": "deployables, not hand weapons"
   },
 
   "_bo3_comment": "Every BO3 zombies gun (stock maps and DLC) -> closest Rust gun, by role first (pistol, SMG, AR, DMR, shotgun, LMG, sniper, launcher), then fire rate and feel. 'wall' = known wall buy on at least one stock map (from memory of the maps, to be confirmed in game: the mod logs any wall buy it has no Rust gun for). Box-only guns are mapped too so 'counterpart' lookups work for anything (e.g. a map that puts one on a wall). Names marked 'unverified' are internal names we haven't seen in the Mod Tools tables yet. Wonder weapons, equipment and melee are not guns and stay BO3.",
@@ -47,11 +114,11 @@
     "pistol_c96":         { "bo3": "Mauser C96",     "wall": false,   "rust": "rust_p17",      "why": "Fast semi pistol", "unverified": true },
 
     "smg_standard":       { "bo3": "Kuda",           "wall": true,    "rust": "rust_csmg",     "why": "Starter SMG" },
-    "smg_versatile":      { "bo3": "VMP",            "wall": true,    "rust": "rust_thompson", "why": "Mid SMG, heavier hits" },
+    "smg_versatile":      { "bo3": "VMP",            "wall": true,    "rust": "rust_uzi",      "why": "Compact fast SMG" },
     "smg_fastfire":       { "bo3": "Vesper",         "wall": true,    "rust": "rust_mp5",      "why": "Highest fire rate SMG" },
     "smg_burst":          { "bo3": "Pharo",          "wall": false,   "rust": "rust_p17",      "why": "Fast handgun-class, closest burst feel" },
     "smg_capacity":       { "bo3": "Weevil",         "wall": false,   "rust": "rust_csmg",     "why": "Big-mag SMG" },
-    "smg_sten":           { "bo3": "Bootlegger",     "wall": true,    "rust": "rust_thompson", "why": "Old-style, slower SMG" },
+    "smg_sten":           { "bo3": "Bootlegger",     "wall": true,    "rust": "rust_t1smg",    "why": "Crude, slower SMG" },
     "smg_thompson":       { "bo3": "M1927",          "wall": true,    "rust": "rust_thompson", "why": "Direct match" },
     "smg_mp40":           { "bo3": "MP40",           "wall": true,    "rust": "rust_mp5",      "why": "German SMG for German SMG" },
     "smg_ppsh":           { "bo3": "PPSh-41",        "wall": false,   "rust": "rust_mp5",      "why": "Very fast SMG" },
@@ -66,7 +133,7 @@
     "ar_peacekeeper":     { "bo3": "Peacekeeper MK2","wall": false,   "rust": "rust_lr300",    "why": "AR/SMG hybrid" },
     "ar_famas":           { "bo3": "FFAR",           "wall": false,   "rust": "rust_lr300",    "why": "Fast-firing AR" },
     "ar_garand":          { "bo3": "M1 Garand",      "wall": false,   "rust": "rust_sks",      "why": "Classic semi-auto rifle" },
-    "ar_m16":             { "bo3": "M16",            "wall": true,    "rust": "rust_m39",      "why": "Burst rifle", "unverified": true },
+    "ar_m16":             { "bo3": "M16",            "wall": true,    "rust": "rust_m16a2",    "why": "M16 for M16", "unverified": true },
     "ar_m14":             { "bo3": "M14",            "wall": true,    "rust": "rust_sar",      "why": "Semi-auto rifle", "unverified": true },
     "ar_galil":           { "bo3": "Galil",          "wall": false,   "rust": "rust_ak",       "why": "AK-family AR", "unverified": true },
 
@@ -74,7 +141,7 @@
     "shotgun_precision":  { "bo3": "Argus",          "wall": false,   "rust": "rust_db",       "why": "Slow, hard-hitting shotgun" },
     "shotgun_semiauto":   { "bo3": "205 Brecci",     "wall": false,   "rust": "rust_spas12",   "why": "Semi-auto shotgun" },
     "shotgun_fullauto":   { "bo3": "Haymaker 12",    "wall": false,   "rust": "rust_m4",       "why": "Fastest shotgun" },
-    "shotgun_energy":     { "bo3": "Banshii",        "wall": false,   "rust": "rust_waterpipe","why": "Odd single-shot special" },
+    "shotgun_energy":     { "bo3": "Banshii",        "wall": false,   "rust": "rust_blunderbuss","why": "Odd single-shot special" },
     "shotgun_olympia":    { "bo3": "Olympia",        "wall": true,    "rust": "rust_db",       "why": "Double barrel for double barrel", "unverified": true },
 
     "lmg_light":          { "bo3": "Dingo",          "wall": false,   "rust": "rust_m249",     "why": "Light LMG" },
@@ -92,7 +159,7 @@
   },
 
   "not_replaced": {
-    "_comment": "Kept as BO3 in every mode. 'box_special' ones stay in the box in rust mode unless bo3_rust_box_specials is 0.",
+    "_comment": "Kept as BO3 for now. 'box_special' ones leave a Rust box unless bo3_rust_box_specials is 1. Knife, Bowie and frag get Rust replacements once rust_melee / rust_throwables are built.",
     "box_special": ["ray_gun", "raygun_mark2", "raygun_mark3", "tesla_gun", "thundergun", "cymbal_monkey", "octobomb"],
     "melee": ["knife", "bowie_knife"],
     "_melee_note": "The Bowie knife wall is a melee buy (its own script), so a Rust Combat Knife there is a separate job."

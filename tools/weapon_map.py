@@ -48,9 +48,32 @@ def write_gsh(built: list[str], out: Path, m: dict | None = None) -> dict:
     unknown = sorted(built_set - set(guns))
     if unknown:
         print(f"   weapon_map: built weapons not in mod/weapon_map.json (left out of box/walls): {unknown}")
-    wall = {k: v["rust"] for k, v in bo3.items() if v["rust"] in built_set and v.get("wall") is not False}
-    # box-only BO3 guns get a counterpart too, in case a map puts one on a wall
-    counterpart = {k: v["rust"] for k, v in bo3.items() if v["rust"] in built_set}
+    # Every wall shows a Rust gun (Ryan, 2026-11-11: "fill up the walls with all the guns from Rust"): a BO3 gun whose
+    # own Rust counterpart isn't built yet borrows a built Rust gun of the same class, the least used one first, so
+    # walls stay varied. The planned counterpart takes over as soon as it's built.
+    near = {"pistol": ["pistol", "smg"], "smg": ["smg", "rifle", "pistol"], "rifle": ["rifle", "smg", "mg"],
+            "shotgun": ["shotgun"], "mg": ["mg", "rifle"], "sniper": ["sniper", "rifle"],
+            "launcher": ["launcher", "special", "mg"], "special": ["special", "sniper", "rifle"]}
+    used = {}
+    for v in bo3.values():
+        if v["rust"] in built_set:
+            used[v["rust"]] = used.get(v["rust"], 0) + 1
+    counterpart, borrowed = {}, {}
+    for k, v in bo3.items():
+        g = v["rust"]
+        if g not in built_set:
+            cls = guns.get(g, {}).get("class", "rifle")
+            pool = near.get(cls, [cls])
+            cands = [x for c in pool for x in guns if x in built_set and guns[x].get("class") == c and x != start_name(bo3)]
+            if not cands:
+                continue
+            g = min(cands, key=lambda x: (pool.index(guns[x]["class"]), used.get(x, 0), cands.index(x)))
+            used[g] = used.get(g, 0) + 1
+            borrowed[k] = g
+        counterpart[k] = g
+    if borrowed:
+        print(f"   weapon_map: walls borrowing a built Rust gun until their own is built: {borrowed}")
+    wall = {k: g for k, g in counterpart.items() if bo3[k].get("wall") is not False}
     box = [g for g in guns if g in built_set and guns[g].get("in_box", True)]
     start = bo3.get("pistol_standard", {}).get("rust")
     start = start if start in built_set else ""
@@ -72,6 +95,10 @@ def write_gsh(built: list[str], out: Path, m: dict | None = None) -> dict:
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text("\r\n".join(L), encoding="latin-1", newline="")
     return {"walls": wall, "box": box, "start": start}
+
+
+def start_name(bo3: dict) -> str:
+    return bo3.get("pistol_standard", {}).get("rust", "")
 
 
 def status(m: dict) -> None:
@@ -108,7 +135,7 @@ def write_docs(m: dict) -> None:
           "Set with the `bo3_rust_box` dvar (`+set bo3_rust_box both` on the launch line, or in the console at any time:",
           "the box picks up a change within a second).", "",
           "| `bo3_rust_box` | Box gives |", "| --- | --- |",
-          "| `rust` (default) | Only Rust guns. The map's wonder weapons and equipment (Ray Gun, Monkey Bombs, ...) stay unless `bo3_rust_box_specials 0` |",
+          "| `rust` (default) | Only Rust weapons. `bo3_rust_box_specials 1` keeps the map's wonder weapons and equipment (Ray Gun, Monkey Bombs, ...) too |",
           "| `both` | Rust guns and the map's normal BO3 box |", "| `bo3` | The map's normal BO3 box |", "",
           "Rust guns in the box (when built): " + ", ".join(i["display"] for g, i in guns.items() if i.get("in_box", True)) + ".", "",
           "The Semi-Automatic Pistol is the starting pistol, so it isn't in the box.", "",
