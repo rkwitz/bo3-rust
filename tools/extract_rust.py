@@ -67,11 +67,87 @@ KNOWN = {
     "crossbow": {"folder": "crossbow", "prefab": "crossbow"},
     "compound_bow": {"folder": "compound bow", "prefab": "compound_bow"},
     "nailgun": {"folder": "nailgun", "prefab": "nailgun"},
-    "mgl": {"folder": "grenade launcher", "prefab": "MGL"},
+    "mgl": {"folder": "grenade launcher", "prefab": "mgl"},  # prefab names are lower case
     "rocket_launcher": {"folder": "rocketlauncher", "prefab": "rocket_launcher"},
     "flamethrower": {"folder": "flamethrower", "prefab": "flamethrower"},
     "minigun": {"folder": "minigun", "prefab": "minigun"},
-    # not yet: knife.combat (melee, no BaseProjectile)
+    # every other player-held Rust weapon (inventory: python tools/extract_rust.py --inventory)
+    "high_caliber_revolver": {"folder": "high caliber revolver", "prefab": "hc_revolver"},
+    "m16a2": {"folder": "m16a2", "prefab": "m16a2"},
+    "t1_smg": {"folder": "t1 smg", "prefab": "t1_smg"},
+    "uzi": {"folder": "uzi", "prefab": "uzi"},
+    "blunderbuss": {"folder": "blunderbuss", "prefab": "blunderbuss"},
+    "krieg_shotgun": {"folder": "warhammer/krieg shotgun", "prefab": "krieg_shotgun"},
+    "paintball_gun": {"folder": "paintball_gun", "prefab": "paintballgun"},
+    "speargun": {"folder": "speargun", "prefab": "speargun"},
+    "blowpipe": {"folder": "blowpipe", "prefab": "blowpipe"},
+    "hunting_bow": {"folder": "bow", "prefab": "bow_hunting"},
+    "legacy_bow": {"folder": "legacy bow", "prefab": "legacybow"},
+    "mini_crossbow": {"folder": "mini crossbow", "prefab": "mini_crossbow"},
+    "homing_launcher": {"folder": "homingmissilelauncher", "prefab": "homing_missile_launcher"},
+    "military_flamethrower": {"folder": "military flamethrower", "prefab": "militaryflamethrower"},
+    # melee
+    "combat_knife": {"folder": "knife", "prefab": "knife.combat"},
+    "bone_knife": {"folder": "bone knife", "prefab": "knife_bone"},
+    "butcher_knife": {"folder": "halloween/butcher knife", "prefab": "butcherknife"},
+    "salvaged_cleaver": {"folder": "cleaver big", "prefab": "salvaged_cleaver"},
+    "salvaged_sword": {"folder": "sword", "prefab": "salvaged_sword"},
+    "longsword": {"folder": "sword big", "prefab": "longsword"},
+    "mace": {"folder": "mace", "prefab": "mace"},
+    "bone_club": {"folder": "bone club", "prefab": "bone_club"},
+    "machete": {"folder": "machete", "prefab": "machete"},
+    "baseball_bat": {"folder": "halloween/baseballbat", "prefab": "mace.baseballbat"},
+    "krieg_chainsword": {"folder": "warhammer/krieg chainsword", "prefab": "krieg_chainsword"},
+    "chainsaw": {"folder": "chainsaw", "prefab": "chainsaw"},
+    "wooden_spear": {"folder": "wooden spear", "prefab": "spear_wooden"},
+    "stone_spear": {"folder": "stone spear", "prefab": "spear_stone"},
+    "cny_spear": {"folder": "cnyspear", "prefab": "cny_spear"},
+    "pitchfork": {"folder": "halloween/pitchfork", "prefab": "pitchfork"},
+    "sickle": {"folder": "halloween/sickle", "prefab": "sickle"},
+    "vampire_stake": {"folder": "halloween/vampirestake", "prefab": "vampirestake"},
+    "rock": {"folder": "rock", "prefab": "rock"},
+    "stone_hatchet": {"folder": "stone hatchet", "prefab": "stonehatchet"},
+    "stone_pickaxe": {"folder": "stone pickaxe", "prefab": "stone_pickaxe"},
+    "hatchet": {"folder": "hatchet", "prefab": "hatchet"},
+    "pickaxe": {"folder": "pickaxe", "prefab": "pickaxe"},
+    "frontier_hatchet": {"folder": "frontier hatchet", "prefab": "frontier_hatchet"},
+    "salvaged_axe": {"folder": "salvaged_axe", "prefab": "axe_salvaged"},
+    "salvaged_hammer": {"folder": "salvaged_hammer", "prefab": "hammer_salvaged"},
+    "salvaged_icepick": {"folder": "salvaged_icepick", "prefab": "icepick_salvaged"},
+    "diver_hatchet": {"folder": "diverhatchet", "prefab": "diver_hatchet"},
+    "diver_pickaxe": {"folder": "diverpickaxe", "prefab": "diver_pickaxe"},
+    "paddle": {"folder": "paddle", "prefab": "paddle"},
+    "boomerang": {"folder": "boomerang", "prefab": "boomerang"},
+    "torch": {"folder": "torch", "prefab": "torch"},
+    "diver_torch": {"folder": "divertorch", "prefab": "diver_torch"},
+    "skull_torch": {"folder": "halloween/skull torch", "prefab": "skulltorch"},
+    "jackhammer": {"folder": "jackhammer", "prefab": "jackhammer", "root": "tools"},
+    "concrete_hatchet": {"folder": "lumberjack_tools", "prefab": "concrete_hatchet", "root": "tools"},
+    "concrete_pickaxe": {"folder": "lumberjack_tools", "prefab": "concrete_pickaxe", "root": "tools"},
+    "lumberjack_axe": {"folder": "lumberjack_tools", "prefab": "lumberjack_axe", "root": "tools"},
+    "lumberjack_pick": {"folder": "lumberjack_tools", "prefab": "lumberjack_pick", "root": "tools"},
+    "shovel": {"folder": "shovel", "prefab": "shovel", "root": "tools"},
+    # thrown
+    "f1_grenade": {"folder": "f1 grenade", "prefab": "grenade.f1"},
+    "beancan_grenade": {"folder": "beancan grenade", "prefab": "grenade.beancan"},
+    "bee_grenade": {"folder": "bee grenade", "prefab": "grenade.bee"},
+    "flashbang": {"folder": "flashbang", "prefab": "grenade.flashbang"},
+    "molotov": {"folder": "molotov cocktail", "prefab": "grenade.molotov"},
+    "satchel_charge": {"folder": "satchelcharge", "prefab": "explosive.satchel"},
+    "c4": {"folder": "c4", "prefab": "explosive.timed", "root": "tools"},
+    "smoke_grenade": {"folder": "smoke grenade", "prefab": "smoke_grenade", "root": "tools"},
+}
+
+# Projectile models (arrows, nails, darts, spears ...) for tools/extract_rust.py --projectiles:
+# name -> container prefix in content.bundle. Written to reference/rust/_projectiles/<name>/.
+PROJECTILE_MODELS = {
+    "arrows": "assets/prefabs/ammo/arrow/",
+    "nails": "assets/prefabs/ammo/nails/",
+    "darts": "assets/prefabs/ammo/dart/",
+    "speargun_spears": "assets/prefabs/ammo/speargun/",
+    "crossbow_bolt": "assets/prefabs/weapons/crossbow/",
+    "rockets": "assets/prefabs/ammo/rocket/",
+    "grenade_launcher": "assets/prefabs/ammo/40mmgrenade/",
 }
 
 PATHID_RE = re.compile(r"@(-?\d+)\.json$")
@@ -217,6 +293,96 @@ def extract_fx(verbose: bool = False) -> int:
     return 0
 
 
+def classify(fields: set) -> str:
+    """Weapon kind from an entity prefab's component field names (the dumps have no script names)."""
+    if "primaryMagazine" in fields:
+        return "gun/bow/launcher"
+    if "maxThrowVelocity" in fields:
+        return "thrown"
+    if "maxDistance" in fields and "attackRadius" in fields:
+        return "melee"
+    if "flameRange" in fields:
+        return "flame"
+    return "other"
+
+
+def inventory(verbose: bool = False) -> int:
+    """Every weapon/tool entity prefab in Rust, by kind, and whether it's extracted (build/inventory.json)."""
+    rust = find_rust(doctor.load_env())
+    scenes = rust / "Bundles" / "shared" / "assetscenes.bundle"
+    work = REPO / "build" / "inventory_work"
+    (work / "cache").mkdir(parents=True, exist_ok=True)
+    studio = Studio(find_studio(), work / "cache", verbose)
+    ents, seen = [], set()
+    for text in ("assets/prefabs/weapons/", "assets/prefabs/tools/"):
+        for r in studio.asset_list(scenes, work, text):
+            n = r["Name"].lower()
+            if r["Type"] == "GameObject" and n.endswith(".entity.prefab") and n.startswith(text) and n not in seen:
+                seen.add(n)
+                ents.append(r)
+    gos = studio.json_dump(scenes, work, [int(r["PathID"]) for r in ents])
+    cids = {}
+    for r in ents:
+        go = by_id(gos, int(r["PathID"]), r["SourceName"]) or {}
+        cids[r["Name"]] = (r["SourceName"], [c["component"]["m_PathID"] for c in go.get("m_Component", [])])
+    comps = studio.json_dump(scenes, work, [p for _, ids in cids.values() for p in ids])
+    by_prefab = {v["prefab"].lower(): k for k, v in KNOWN.items()}
+    out = {}
+    for name, (src, ids) in sorted(cids.items()):
+        fields = set()
+        for pid in ids:
+            fields |= set(by_id(comps, pid, src) or {})
+        prefab = name.split("/")[-1][: -len(".entity.prefab")]
+        key = by_prefab.get(prefab)
+        done = bool(key) and (REPO / "reference" / "rust" / key / "weapon_data.json").exists()
+        out[name] = {"kind": classify(fields), "known_as": key, "extracted": done,
+                     "skin": "/skins/" in name or "skin/" in name}
+    (REPO / "build" / "inventory.json").write_text(json.dumps(out, indent=1))
+    for kind in ("gun/bow/launcher", "melee", "thrown", "flame", "other"):
+        rows = [(n, v) for n, v in out.items() if v["kind"] == kind]
+        print(f"== {kind} ({len(rows)})")
+        for n, v in rows:
+            state = "extracted" if v["extracted"] else "skin" if v["skin"] else "in KNOWN" if v["known_as"] else "-"
+            print(f"   {n.replace('assets/prefabs/', '')[: -len('.entity.prefab')]:60} {state}")
+    shutil.rmtree(work, ignore_errors=True)
+    return 0
+
+
+def extract_projectiles(verbose: bool = False) -> int:
+    """Arrow, nail, dart, spear and rocket models + textures into reference/rust/_projectiles/<name>/."""
+    rust = find_rust(doctor.load_env())
+    shared = rust / "Bundles" / "shared"
+    content = shared / "content.bundle"
+    base = REPO / "reference" / "rust" / "_projectiles"
+    work = base / "_work"
+    (work / "cache").mkdir(parents=True, exist_ok=True)
+    studio = Studio(find_studio(), work / "cache", verbose)
+    for name, prefix in PROJECTILE_MODELS.items():
+        print(f"[projectiles] {name}: {prefix}")
+        rows = [r for r in studio.asset_list(content, work, prefix) if r.get("Container", "").lower().startswith(prefix)]
+        meshes = [r for r in rows if r["Type"] == "Mesh"]
+        if name == "crossbow_bolt":  # only the bolt, not the crossbow itself
+            meshes = [r for r in meshes if "bolt" in r["Name"].lower() or "arrow" in r["Name"].lower()]
+        mats = [r for r in rows if r["Type"] == "Material"]
+        out = base / name
+        if not meshes:
+            print("   no meshes found")
+            continue
+        studio.run(content, out / "meshes", "-m", "export", "-t", "mesh", "--filter-by-pathid",
+                   ",".join(r["PathID"] for r in meshes), "-g", "none", "-f", "assetName_pathID", "-r")
+        dumped = studio.json_dump(content, work, [r["PathID"] for r in mats])
+        tex_ids = {str(t["Value"]["m_Texture"]["m_PathID"]) for m in dumped.values()
+                   for t in m.get("m_SavedProperties", {}).get("m_TexEnvs", []) if t["Value"]["m_Texture"]["m_PathID"]}
+        for tb in sorted(shared.glob("textures.*.bundle")):
+            if tex_ids:
+                studio.run(tb, out / "textures", "-m", "export", "-t", "tex2d", "--filter-by-pathid",
+                           ",".join(sorted(tex_ids)), "-g", "none", "-f", "assetName_pathID", "-r")
+        (out / "materials.json").write_text(json.dumps({m.get("m_Name", str(k)): m for k, m in dumped.items()}, indent=2, default=str))
+        print(f"   {len(meshes)} meshes, {len(tex_ids)} textures -> {out}")
+    shutil.rmtree(work, ignore_errors=True)
+    return 0
+
+
 def extract_all(verbose: bool = False, force: bool = False) -> int:
     """Extract every gun in KNOWN, one subprocess each at below-normal priority (so the game stays smooth),
     skipping guns with a completion marker. Logs to build/logs/extract_<gun>.txt; summary in build/logs/extract_all.json."""
@@ -280,6 +446,11 @@ def main() -> int:
     ap.add_argument("--force", action="store_true", help="with --all: redo guns that are already complete")
     ap.add_argument("--folder", help='Rust folder under Assets/Prefabs/Weapons/, e.g. "semi auto rifle"')
     ap.add_argument("--prefab", help="Rust prefab base name, e.g. semi_auto_rifle")
+    ap.add_argument("--root", help='Rust folder under Assets/Prefabs/ (default "weapons"; "tools" for C4, jackhammer, ...)')
+    ap.add_argument("--inventory", action="store_true",
+                    help="list every weapon/tool entity prefab in Rust by kind, and which are extracted (build/inventory.json)")
+    ap.add_argument("--projectiles", action="store_true",
+                    help="extract arrow/nail/dart/rocket models and textures to reference/rust/_projectiles/")
     ap.add_argument("--only", choices=["all", "data", "models", "textures", "audio"], default="all")
     ap.add_argument("--keep-work", action="store_true", help="keep the raw JSON dumps in <out>/_work")
     ap.add_argument("-v", "--verbose", action="store_true", help="print the CLI command lines")
@@ -288,10 +459,15 @@ def main() -> int:
         return extract_fx(a.verbose)
     if a.all:
         return extract_all(a.verbose, a.force)
+    if a.inventory:
+        return inventory(a.verbose)
+    if a.projectiles:
+        return extract_projectiles(a.verbose)
     if not a.weapon:
         ap.error("--weapon, --fx or --all is required")
 
     known = KNOWN.get(a.weapon, {})
+    root = (a.root or known.get("root") or "weapons").lower()  # Assets/Prefabs/<root>/ (tools for jackhammer, C4, ...)
     folder = (a.folder or known.get("folder") or a.weapon.replace("_", " ")).lower()
     prefab = a.prefab or known.get("prefab") or a.weapon
     env = doctor.load_env()
@@ -311,18 +487,18 @@ def main() -> int:
     want = lambda part: a.only in ("all", part)  # noqa: E731
 
     print(f"Rust {rust}  (build {rust_build_id(rust) or '?'})")
-    print(f"Weapon '{prefab}' in Assets/Prefabs/Weapons/{folder}/ -> {out}\n")
+    print(f"Weapon '{prefab}' in Assets/Prefabs/{root}/{folder}/ -> {out}\n")
 
     # 1. What content.bundle has for this weapon
     print("[1] Listing content.bundle assets")
-    content_rows = studio.asset_list(content, work, f"weapons/{folder}/")
-    content_rows = [r for r in content_rows if f"weapons/{folder}/" in r.get("Container", "").lower()]
+    content_rows = studio.asset_list(content, work, f"{root}/{folder}/")
+    content_rows = [r for r in content_rows if f"{root}/{folder}/" in r.get("Container", "").lower()]
     meshes = [r for r in content_rows if r["Type"] == "Mesh"]
     animators = [r for r in content_rows if r["Type"] == "Animator"]
     clips = [r for r in content_rows if r["Type"] == "AnimationClip"]
     materials = [r for r in content_rows if r["Type"] == "Material"]
     if not content_rows:
-        sys.exit(f"Nothing found under weapons/{folder}/. Pass --folder with the right Rust folder name.")
+        sys.exit(f"Nothing found under {root}/{folder}/. Pass --folder with the right Rust folder name.")
 
     # 2. Prefabs from assetscenes.bundle
     print("[2] Reading prefabs from assetscenes.bundle")
@@ -354,9 +530,21 @@ def main() -> int:
                 return d
         return None
 
-    bp = pick("entity", "repeatDelay")  # BaseProjectile
-    if not bp:
-        sys.exit("No BaseProjectile found on the entity prefab; is this a gun?")
+    def pick_all(kind: str, *fields: str):
+        for d in components.get(kind, []):
+            if all(f in d for f in fields):
+                return d
+        return None
+
+    # The held item's AttackEntity subclass decides the kind of weapon
+    bp = pick("entity", "primaryMagazine")                    # BaseProjectile: guns, bows, launchers
+    melee = pick_all("entity", "maxDistance", "attackRadius")  # BaseMelee: knives, spears, axes, tools
+    thrown = pick("entity", "maxThrowVelocity")               # ThrownWeapon: grenades, C4, satchel
+    flame = pick("entity", "flameRange")                      # FlameThrower
+    attack = bp or melee or thrown or flame or pick("entity", "repeatDelay")
+    if not attack:
+        sys.exit("No weapon component (BaseProjectile, BaseMelee, ThrownWeapon, FlameThrower) on the entity prefab")
+    kind = "gun" if bp else "melee" if melee else "thrown" if thrown else "flame" if flame else "other"
     ironsights = pick("viewmodel", "zoomFactor")
     punch = pick("viewmodel", "punchMagnitude")
     sway = pick("viewmodel", "rotationSwayAmount")
@@ -364,13 +552,14 @@ def main() -> int:
 
     # 3. Recoil, sounds and manifest from content.bundle
     print("[3] Recoil, sound definitions and manifest from content.bundle")
-    recoil_id = (bp.get("recoil") or {}).get("m_PathID", 0)
+    recoil_id = ((bp or {}).get("recoil") or {}).get("m_PathID", 0)
     sound_ids = {r["PathID"] for r in content_rows if r["Type"] == "MonoBehaviour" and "/sound/" in r["Container"]}
-    sound_ids |= {s["m_PathID"] for s in bp.get("reloadSounds", [])}
-    for key in ("thirdPersonDeploySound", "thirdPersonAimSound", "thirdPersonAimEndSound", "fireModeSound"):
-        if isinstance(bp.get(key), dict):
-            sound_ids.add(bp[key]["m_PathID"])
-    shot_re = re.compile(r"gunshot|fire|attack|shoot|release|launch", re.I)
+    sound_ids |= {s["m_PathID"] for s in attack.get("reloadSounds", [])}
+    for key in ("thirdPersonDeploySound", "thirdPersonAimSound", "thirdPersonAimEndSound", "fireModeSound",
+                "thirdPersonMeleeSound", "swingEffect", "flameStart3P", "flameLoop3P", "flameStop3P"):
+        if isinstance(attack.get(key), dict) and attack[key].get("m_PathID"):
+            sound_ids.add(attack[key]["m_PathID"])
+    shot_re = re.compile(r"gunshot|fire|attack|shoot|release|launch|swing|throw|strike|whoosh", re.I)
     own_sounds = [r for r in content_rows if r["Type"] == "MonoBehaviour" and "/sound/" in r["Container"]]
     if not any(shot_re.search(r["Name"]) and "select" not in r["Name"].lower() for r in own_sounds):
         # gunshot SoundDefinitions outside this gun's folder (M92, Rocket Launcher, bows, ...): look them up by name
@@ -399,7 +588,7 @@ def main() -> int:
 
     # 4. Ammo and bullet
     print("[4] Ammo (items.preload.bundle) and bullet prefab (assetscenes.bundle)")
-    ammo_def_id = ((bp.get("primaryMagazine") or {}).get("ammoType") or {}).get("m_PathID", 0)
+    ammo_def_id = (((bp or {}).get("primaryMagazine") or {}).get("ammoType") or {}).get("m_PathID", 0)
     # follow the ammo ItemDefinition to its GameObject and components (AssetStudio's container names for shared
     # item objects can be wrong, e.g. pistol ammo is listed under a fish prefab)
     ammo_def = ammo_mod = None
@@ -412,8 +601,15 @@ def main() -> int:
             cids = [c["component"]["m_PathID"] for c in go.get("m_Component", [])]
             comps_a = studio.json_dump(preload, work, cids)
             ammo_mod = next((v for (s, p), v in comps_a.items() if p in cids and "projectileVelocity" in v), None)
-    bullet_path = guid_to_path.get((ammo_mod or {}).get("projectileObject", {}).get("guid", ""))
+    if not ammo_mod and melee:
+        # throwable melee (spears, knives, rocks ...): the item prefab carries its own ItemModProjectile
+        ammo_mod = pick("item", "projectileVelocity")
+    bullet_guid = (ammo_mod or {}).get("projectileObject", {}).get("guid", "")
+    if thrown:
+        bullet_guid = (thrown.get("prefabToThrow") or {}).get("guid", "") or bullet_guid
+    bullet_path = guid_to_path.get(bullet_guid)
     projectile = None
+    proj_comps = []  # every component of the projectile prefab with flight or damage data (bullets, rockets, grenades)
     if bullet_path:
         b_rows = [r for r in studio.asset_list(scenes, work, Path(bullet_path).name)
                   if r["Type"] == "GameObject" and r["Name"].lower() == bullet_path.lower()]
@@ -423,6 +619,17 @@ def main() -> int:
             cids = [c["component"]["m_PathID"] for c in go.get("m_Component", [])]
             bc = studio.json_dump(scenes, work, cids)
             projectile = next((d for (s, p), d in bc.items() if s == src and p in cids and "damageTypes" in d), None)
+            flight = ("gravityModifier", "drag", "speed", "explosionRadius", "damageTypes", "timerAmountMin",
+                      "initialDistance", "thickness", "swimScale", "minExplosionRadius")
+            proj_comps = [d for (s, p), d in bc.items() if s == src and p in cids and any(k in d for k in flight)]
+
+    # bows shoot arrows, launchers rockets/grenades: refine the kind from the ammo
+    ammo_name = (ammo_def or {}).get("shortname") or ""
+    if bp and (ammo_name.startswith("arrow.") or "arrowRoot" in bp):
+        kind = "bow"
+    elif bp and (ammo_name.startswith(("ammo.rocket", "ammo.grenadelauncher")) or "rocket" in (bullet_path or "")):
+        kind = "launcher"
+    print(f"   kind: {kind}, ammo {ammo_name or '-'}, projectile {bullet_path or '-'}")
 
     # 4b. First-person rig: where Rust's viewmodel prefab puts the skeleton relative to the camera, and the
     # IronSights eye/target points (local to a gun bone). Walks the prefab's transforms in assetscenes.bundle.
@@ -436,28 +643,72 @@ def main() -> int:
     print("[5] Writing weapon_data.json")
     damage = sum(t["amount"] for t in (projectile or {}).get("damageTypes", []))
     vel = (ammo_mod or {}).get("projectileVelocity", 0)
+    bp_ = bp or {}
+
+    def first(key):
+        return next((d[key] for d in proj_comps if key in d), None)
+    explosive = next((d for d in proj_comps if "explosionRadius" in d), None)
+    # flight data for bullet/arrow drop later: speed, gravity, drag (Rust units: m, m/s)
+    proj_summary = {
+        "ammo": ammo_name or None,
+        "prefab": bullet_path,
+        "velocity_mps": (vel * bp_.get("projectileVelocityScale", 1)) if vel else first("speed"),
+        "velocity_spread": (ammo_mod or {}).get("projectileVelocitySpread"),
+        "projectiles_per_shot": (ammo_mod or {}).get("numProjectiles"),
+        "gravity_modifier": first("gravityModifier"),
+        "drag": first("drag"),
+        "initial_distance_m": first("initialDistance"),
+        "thickness_m": first("thickness"),
+        "explosion_radius_m": (explosive or {}).get("explosionRadius"),
+        "explosion_damage": sum(t["amount"] for t in (explosive or {}).get("damageTypes", [])) or None,
+        "fuse_s": [(explosive or {}).get("timerAmountMin"), (explosive or {}).get("timerAmountMax")] if explosive else None,
+    } if (bullet_path or vel) else None
+    if melee:
+        mdmg = sum(t["amount"] for t in melee.get("damageTypes", []))
+        summary = {"kind": kind, "damage": mdmg, "damage_types": melee.get("damageTypes"),
+                   "repeatDelay_s": melee.get("repeatDelay"), "attacks_per_minute": round(60 / melee["repeatDelay"]) if melee.get("repeatDelay") else None,
+                   "range_m": melee.get("maxDistance"), "attack_radius_m": melee.get("attackRadius"),
+                   "automatic": bool(melee.get("isAutomatic")), "deployDelay_s": melee.get("deployDelay"),
+                   "throwable": bool(melee.get("canThrowAsProjectile")), "damage_per_shot": mdmg or None}
+    elif thrown:
+        summary = {"kind": kind, "max_throw_velocity_mps": thrown.get("maxThrowVelocity"),
+                   "tumble_velocity": thrown.get("tumbleVelocity"), "repeatDelay_s": thrown.get("repeatDelay"),
+                   "deployDelay_s": thrown.get("deployDelay"), "thrown_prefab": bullet_path,
+                   "damage_per_shot": (proj_summary or {}).get("explosion_damage")}
+    elif flame:
+        summary = {"kind": kind, "damage_per_s": flame.get("damagePerSec"), "range_m": flame.get("flameRange"),
+                   "radius_m": flame.get("flameRadius"), "max_ammo": flame.get("maxAmmo"),
+                   "fuel_per_s": flame.get("fuelPerSec"), "reload_s": flame.get("reloadDuration"),
+                   "deployDelay_s": flame.get("deployDelay"), "damage_per_shot": flame.get("damagePerSec")}
+    else:
+        summary = None
     data = {
         "_source": {"rust_build_id": rust_build_id(rust), "weapon_folder": folder, "prefab": prefab,
                     "note": "Extracted by tools/extract_rust.py. Rust units: metres, seconds, degrees."},
         "item": {k: itemdef.get(k) for k in ("shortname", "itemid", "displayName")} if itemdef else None,
-        "summary": {
-            "repeatDelay_s": bp.get("repeatDelay"),
-            "rounds_per_minute": round(60 / bp["repeatDelay"]) if bp.get("repeatDelay") else None,
-            "automatic": bool(bp.get("automatic")),
-            "magazine_size": ((bp.get("primaryMagazine") or {}).get("definition") or {}).get("builtInSize"),
-            "reloadTime_s": bp.get("reloadTime"),
-            "deployDelay_s": bp.get("deployDelay"),
-            "aimCone_deg": bp.get("aimCone"),
-            "hipAimCone_deg": bp.get("hipAimCone"),
-            "aimSway": bp.get("aimSway"),
-            "aimSwaySpeed": bp.get("aimSwaySpeed"),
+        "kind": kind,
+        "summary": summary or {
+            "kind": kind,
+            "repeatDelay_s": bp_.get("repeatDelay"),
+            "rounds_per_minute": round(60 / bp_["repeatDelay"]) if bp_.get("repeatDelay") else None,
+            "automatic": bool(bp_.get("automatic")),
+            "magazine_size": ((bp_.get("primaryMagazine") or {}).get("definition") or {}).get("builtInSize"),
+            "reloadTime_s": bp_.get("reloadTime"),
+            "deployDelay_s": bp_.get("deployDelay"),
+            "aimCone_deg": bp_.get("aimCone"),
+            "hipAimCone_deg": bp_.get("hipAimCone"),
+            "aimSway": bp_.get("aimSway"),
+            "aimSwaySpeed": bp_.get("aimSwaySpeed"),
             "ammo": (ammo_def or {}).get("shortname"),
             "bullet_damage_base": damage,
-            "damageScale": bp.get("damageScale"),
-            "damage_per_shot": round(damage * bp.get("damageScale", 1), 3) if damage else None,
-            "projectile_velocity_mps": vel * bp.get("projectileVelocityScale", 1) if vel else None,
+            "damageScale": bp_.get("damageScale"),
+            "damage_per_shot": round(damage * bp_.get("damageScale", 1), 3) if damage else None,
+            "projectile_velocity_mps": vel * bp_.get("projectileVelocityScale", 1) if vel else None,
             "bullet_prefab": bullet_path,
         },
+        "projectile": proj_summary,
+        "projectile_components": proj_comps,
+        "attack_entity": None if bp else attack,
         "recoil": recoil,
         "recoil_new_override": recoil_new,
         "base_projectile": bp,
@@ -570,17 +821,17 @@ def main() -> int:
         n_clips = len([f for f in (out / "anims").glob("*@*.json") if "Avatar" not in f.name
                        and not f.name.startswith(("hand_mesh", "SkinnedMeshRenderer", "Default-Material"))]) if (out / "anims").exists() else 0
         (out / "_extract_done.json").write_text(json.dumps({
-            "rust_build_id": rust_build_id(rust), "summary": s,
+            "rust_build_id": rust_build_id(rust), "kind": kind, "summary": s, "projectile": proj_summary,
             "recoil": (recoil_new or recoil or {}).get("m_Name"),
             "counts": {"meshes": count("meshes", "*.obj"), "rig_fbx": count("fbx", "*.fbx"), "hands_fbx": count("fbx_hands", "*.fbx"),
                        "textures": count("textures", "*.png"), "audio": count("audio", "*.wav"), "clips": n_clips},
             "viewmodel_rig": bool(rig),
-            "warnings": [w for w, bad in (("no viewmodel rig", not rig), ("no damage/ammo", not s.get("damage_per_shot")),
-                                          ("no recoil", not (recoil_new or recoil)), ("no viewmodel clips", n_clips == 0),
+            "warnings": [w for w, bad in (("no viewmodel rig", bool(bp) and not rig), ("no damage/ammo", not s.get("damage_per_shot")),
+                                          ("no recoil", bool(bp) and not (recoil_new or recoil)), ("no viewmodel clips", n_clips == 0),
                                           ("no audio", count("audio", "*.wav") == 0), ("no textures", count("textures", "*.png") == 0))
                          if bad]}, indent=2))
-    print(f"\nDone. {s['rounds_per_minute']} rpm, mag {s['magazine_size']}, reload {s['reloadTime_s']} s, "
-          f"{s['damage_per_shot']} dmg, {s['projectile_velocity_mps']} m/s")
+    print(f"\nDone ({kind}): " + ", ".join(f"{k} {v}" for k, v in s.items()
+                                           if k != "damage_types" and v not in (None, False)))
     for label, r in (("Recoil", recoil), ("Recoil override (newRecoilOverride)", recoil_new)):
         if r:
             print(f"{label} '{r['m_Name']}': pitch {r['recoilPitchMin']}..{r['recoilPitchMax']}, "
