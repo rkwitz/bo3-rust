@@ -280,13 +280,20 @@ def build_weapon(w: dict, bo3: Path, mod_name: str, stage: Path, blender: Path) 
     if wout:
         fields["worldModel"] = wm["xmodel"]
     fields.update(snd_fields)
+    gdf = wgdt[base["weapon_entry"]]["type"]
+    proj = w.get("projectile")
+    if proj:  # Rust projectile flight (_bo3_rust_projectile.gsc)
+        fields.update(projectile_gdt_fields(proj))
+        gdf = "projectileweapon.gdf"
     wf = clone(wgdt, base["weapon_entry"], fields, "weapon")
-    out_entries.append((w["asset"], wgdt[base["weapon_entry"]]["type"], wf))
+    out_entries.append((w["asset"], gdf, wf))
     gdir = stage / "source_data"
     gdir.mkdir(parents=True, exist_ok=True)
     (gdir / f"{name}.gdt").write_text(gdt_text(out_entries), encoding="latin-1", newline="")
     print(f"   {len(out_entries)} entries -> source_data/{name}.gdt")
-    return {"name": name, "zm": w.get("zm", {}), "recoil": recoil_values(json.loads((ref / "weapon_data.json").read_text()))}
+    data = json.loads((ref / "weapon_data.json").read_text())
+    return {"name": name, "zm": w.get("zm", {}), "recoil": recoil_values(data),
+            "projectile": projectile_values(proj, wf, data) if proj else None}
 
 
 def build_rust_viewmodel(w: dict, ra: dict, ref: Path, bo3: Path, xdir: Path, blender: Path, stage: Path) -> dict:
@@ -392,6 +399,54 @@ def recoil_values(data: dict) -> list[float]:
     return [lo, hi, ylo, yhi, t, r["ADSScale"], r["movementPenalty"]]
 
 
+IN_PER_M = 39.37
+
+
+def projectile_gdt_fields(proj: dict) -> dict:
+    """GDT fields that turn a cloned bullet weapon into a projectile weapon whose own projectile does nothing:
+    _bo3_rust_projectile.gsc deletes it on spawn and flies the Rust projectile itself."""
+    return {"weaponType": "projectile", "projExplosionType": "none", "impactType": "none", "projImpactExplode": "0",
+            "projectileSpeed": "1", "projectileSpeedUp": "0", "projectileSpeedRelativeUp": "0",
+            "projectileLifetime": "1", "projectileActivateDist": "0", "projectileModel": proj.get("model", "tag_origin"),
+            "stickiness": "Don't stick"}
+
+
+def projectile_values(proj: dict, wf: dict, data: dict) -> list:
+    """Rust projectile physics -> the row _bo3_rust_projectile.gsc reads (BO3 inches, seconds, degrees).
+    Order must match the P_* defines in _bo3_rust_projectile.gsc."""
+    bp, ammo, pr = data["base_projectile"], data.get("ammo_projectile"), data.get("bullet_projectile")
+    if not ammo or not pr:
+        raise SystemExit(f"{data['_source']['weapon_folder']}: weapon_data.json has no ammo/bullet projectile data")
+    vscale = bp.get("projectileVelocityScale", 1.0) or 1.0
+    dscale = bp.get("distanceScale", 1.0) or 1.0
+    dmgscale = bp.get("damageScale", 1.0) or 1.0
+    dd, dm = pr["damageDistances"], pr["damageMultipliers"]
+    return [
+        ammo["projectileVelocity"] * vscale * IN_PER_M,      # P_SPEED
+        9.81 * pr["gravityModifier"] * IN_PER_M,             # P_GRAVITY (Unity default gravity)
+        pr["drag"],                                          # P_DRAG
+        bp.get("aimCone", 0.0),                              # P_CONE
+        bp.get("hipAimCone", 0.0),                           # P_HIP_CONE
+        float(wf["damage"]),                                 # P_DAMAGE
+        dd["x"] * dscale * IN_PER_M,                         # P_NEAR
+        dd["y"] * dscale * IN_PER_M,                         # P_FAR
+        dm["x"], dm["y"],                                    # P_NEAR_MULT, P_FAR_MULT
+        float(wf.get("locHead", 1.0)),                       # P_HEAD
+        bp.get("stringHoldDurationMax", 0.0) if "stringBonusVelocity" in bp else 0.0,  # P_DRAW_TIME
+        bp.get("stringBonusVelocity", 0.0) / vscale,         # P_DRAW_SPEED
+        bp.get("stringBonusDamage", 0.0) / dmgscale,         # P_DRAW_DAMAGE
+        bp.get("stringBonusDistance", 0.0) / dscale,         # P_DRAW_DIST
+        pr.get("breakProbability", 0.0),                     # P_BREAK
+        float(proj.get("stick_time", 10)),                   # P_STICK_TIME
+        proj.get("model", "tag_origin"),                     # P_MODEL
+        float(proj.get("lifetime", 8)),                      # P_LIFE
+    ]
+
+
+def gsc_value(v) -> str:
+    return f'"{v}"' if isinstance(v, str) else gsc_float(v)
+
+
 def gsc_float(v) -> str:
     s = f"{float(v):g}"
     return s if any(c in s for c in ".e") else s + ".0"
@@ -414,6 +469,10 @@ def write_data_gsh(weapons: list[dict], out: Path) -> None:
     L += ["\treturn map;", "}", "", "function get_rust_recoil_table()", "{", "\tt = [];"]
     for w in weapons:
         L.append(f'\tt["{w["name"]}"] = array( ' + ", ".join(gsc_float(v) for v in w["recoil"]) + " );")
+    L += ["\treturn t;", "}", "", "function get_rust_projectile_table()", "{", "\tt = [];"]
+    for w in weapons:
+        if w.get("projectile"):
+            L.append(f'\tt["{w["name"]}"] = array( ' + ", ".join(gsc_value(v) for v in w["projectile"]) + " );")
     L += ["\treturn t;", "}", ""]
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text("\r\n".join(L), encoding="latin-1", newline="")

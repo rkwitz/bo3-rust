@@ -124,6 +124,7 @@ Set them on the launch line (`+set <dvar> <value>`) or in the console (`~`) whil
 | `bo3_rust_box` | `rust` / `both` / `bo3` | Mystery Box gives only Rust guns, Rust + BO3 guns, or the stock box | live (re-read every second) |
 | `bo3_rust_box_specials` | `0` / `1` | default `0`: a Rust box gives only Rust weapons; `1` keeps the map's wonder weapons and equipment (Ray Gun, Monkey Bombs) in it | live |
 | `bo3_rust_recoil` | `1` / `0` | Rust recoil patterns on Rust guns | live |
+| `bo3_rust_drop` | `1` / `0` | Bows, crossbow and nailgun fly like Rust (velocity, gravity, drag); `0` = no drop, travel time only | live (every shot) |
 | `bo3_rust_hitsounds` | `1` / `0` | Rust hit marker and headshot sounds | live |
 
 **Optional extras**

@@ -15,6 +15,7 @@ scriptparsetree,scripts/zm/_zm_weapons.csc
 scriptparsetree,scripts/zm/_bo3_rust_wallbuys.gsc
 scriptparsetree,scripts/zm/_bo3_rust_wallbuys.csc
 scriptparsetree,scripts/zm/_bo3_rust_recoil.gsc
+scriptparsetree,scripts/zm/_bo3_rust_projectile.gsc
 scriptparsetree,scripts/zm/_bo3_rust_hitsounds.gsc
 scriptparsetree,scripts/zm/_bo3_rust_crosshair.gsc
 scriptparsetree,scripts/zm/_bo3_rust_log.gsc

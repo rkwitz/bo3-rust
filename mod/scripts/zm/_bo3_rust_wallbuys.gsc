@@ -22,6 +22,7 @@
 #using scripts\zm\_bo3_rust_crosshair;
 #using scripts\zm\_bo3_rust_log;
 #using scripts\zm\_bo3_rust_box;
+#using scripts\zm\_bo3_rust_projectile;
 #using scripts\zm\_bo3_rust_bo2;
 #using scripts\shared\flag_shared;
 
@@ -85,6 +86,7 @@ function init_all_modules()
 	bo3_rust_log::init();
 	__init__();
 	bo3_rust_recoil::__init__();
+	bo3_rust_projectile::start();
 	bo3_rust_hitsounds::__main__();
 	bo3_rust_crosshair::__init__();
 	bo3_rust_box::start();
