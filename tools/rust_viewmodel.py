@@ -190,6 +190,37 @@ def build(cfg: dict) -> dict:
                 out[n] = [rest[n][i][3] - f[i] for i in range(3)]
         return out
     bind_deltas = [bind_delta(arm_bones, hands_rest), bind_delta(gun_bones, gun_rest)]
+    # ...but only where the mesh actually sits at the FBX bind. Some FBXs have stale binds for a few bones while the
+    # mesh is already at the Avatar rest (Double Barrel: _ROOT_shotgun and trigger are 52 cm off, yet the main body
+    # weighted to them sits at the rest; only the stock, grip and shell meshes really sit 52 cm off). Moving those
+    # parts tore the gun apart (stray "wires", stock far below). Per mesh and dominant bone: shift the part only when
+    # its vertices are nearer the FBX bind than the Avatar rest.
+    def shifted_parts(fi, src_bones, rest, deltas):
+        acc = {}
+        for me in dump["files"][fi]["meshes"]:
+            for v in me["verts"]:
+                if not v["w"]:
+                    continue
+                bn = max(v["w"], key=lambda x: x[1])[0]
+                a = acc.setdefault((me["name"], bn), [0.0, 0.0, 0.0, 0])
+                u = blender_to_unity(v["p"])
+                for i in range(3):
+                    a[i] += u[i]
+                a[3] += 1
+        out = set()
+        for (mname, bn), a in acc.items():
+            d = deltas.get(bn)
+            if not d or not any(abs(c) > 1e-4 for c in d):
+                continue
+            b = src_bones[bn]
+            f = blender_to_unity([b["matrix"][0][3], b["matrix"][1][3], b["matrix"][2][3]])
+            c = [a[i] / a[3] for i in range(3)]
+            if math.dist(c, f) < math.dist(c, [rest[bn][i][3] for i in range(3)]):
+                out.add((mname, bn))
+        return out
+    shift_ok = [shifted_parts(0, arm_bones, hands_rest, bind_deltas[0]),
+                shifted_parts(1, gun_bones, gun_rest, bind_deltas[1])]
+    print("   bind shift applied to: " + (", ".join(f"{m}/{b}" for m, b in sorted(shift_ok[1])) or "none"))
 
     # model bones: tag_weapon root, then Rust bones (parents first), prefixed rs_
     bones = [{"name": "tag_weapon", "parent": -1, "offset": (0.0, 0.0, 0.0), "x": (1.0, 0.0, 0.0), "y": (0.0, 1.0, 0.0), "z": (0.0, 0.0, 1.0)}]
@@ -241,7 +272,7 @@ def build(cfg: dict) -> dict:
                 u = blender_to_unity(v["p"])
                 dl = bind_deltas[min(fi, 1)]
                 for bn, bw in v["w"]:
-                    d = dl.get(bn)
+                    d = dl.get(bn) if (me["name"], bn) in shift_ok[min(fi, 1)] else None
                     if d:
                         u = [u[i] + bw * d[i] for i in range(3)]
                 p = sp.point(u)
