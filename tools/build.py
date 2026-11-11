@@ -292,7 +292,9 @@ def build_weapon(w: dict, bo3: Path, mod_name: str, stage: Path, blender: Path) 
     (gdir / f"{name}.gdt").write_text(gdt_text(out_entries), encoding="latin-1", newline="")
     print(f"   {len(out_entries)} entries -> source_data/{name}.gdt")
     data = json.loads((ref / "weapon_data.json").read_text())
-    return {"name": name, "zm": w.get("zm", {}), "recoil": recoil_values(data),
+    return {"name": name, "zm": w.get("zm", {}), "recoil": recoil_values(data["recoil"]),
+            "recoil_new": recoil_values(data.get("recoil_new_override") or data["recoil"]),
+            "recoil_pattern": recoil_pattern(data["recoil"]),
             "projectile": projectile_values(proj, wf, data) if proj else None}
 
 
@@ -329,6 +331,8 @@ def build_rust_viewmodel(w: dict, ra: dict, ref: Path, bo3: Path, xdir: Path, bl
            # the Rust clip behind the "idle" anim (Crossbow: idle_loaded)
            "idle_clip": next((a["clip"] for a in ra["anims"] if a.get("name") == "idle" and a.get("clip")), "idle"), "hip_offset": ra.get("hip_offset", [0, 0, 0]),
            "ads_offset": ra.get("ads_offset", [0, 0, 0]),
+           "drop_bones": ra.get("drop_bones", []),
+           "park_clip": next((a["clip"] for a in ra["anims"] if a.get("name") == "reload" and a.get("clip")), None),
            "ap9_skeleton": str(bo3 / "model_export/weapons_t7/ap9_gremlin/wpn_t7_smg_ap9_skeleton.XMODEL_BIN"),
            "ap9_idle": str(bo3 / "xanim_export/t7_viewmodels/ap9/vm_ap9_idle.XANIM_BIN"),
            "name": name, "gun_body_bone": ra.get("gun_body_bone", "joint14"), "barrel_mesh": ra.get("barrel_mesh", "barrel"),
@@ -389,14 +393,45 @@ def blender_convert(blender: Path, cfg: dict, tag: str) -> None:
         raise SystemExit(f"{out.name} failed checks: " + "; ".join(errs))
 
 
-def recoil_values(data: dict) -> list[float]:
-    """Rust RecoilProperties -> [pitch_min, pitch_max, yaw_min, yaw_max, time_to_take, ads_scale, movement_penalty].
-    Uses the newRecoilOverride profile when Rust has one (that's what current Rust plays)."""
-    r = data.get("recoil_new_override") or data["recoil"]
+def recoil_values(r: dict) -> list[float]:
+    """One Rust RecoilProperties -> [pitch_min, pitch_max, yaw_min, yaw_max, time_to_take, ads_scale, movement_penalty].
+    Rust degrees: negative pitch is up, positive yaw is right."""
     lo, hi = sorted((r["recoilPitchMin"], r["recoilPitchMax"]))
     ylo, yhi = sorted((r["recoilYawMin"], r["recoilYawMax"]))
     t = (r["timeToTakeMin"] + r["timeToTakeMax"]) / 2
     return [lo, hi, ylo, yhi, t, r["ADSScale"], r["movementPenalty"]]
+
+
+def eval_curve(c: dict, t: float) -> float:
+    """Unity AnimationCurve.Evaluate (Hermite, clamped at both ends)."""
+    k = c["m_Curve"]
+    if t <= k[0]["time"]:
+        return k[0]["value"]
+    if t >= k[-1]["time"]:
+        return k[-1]["value"]
+    for a, b in zip(k, k[1:]):
+        if a["time"] <= t <= b["time"]:
+            dt = b["time"] - a["time"]
+            s = (t - a["time"]) / dt if dt else 0.0
+            return ((2 * s**3 - 3 * s**2 + 1) * a["value"] + (s**3 - 2 * s**2 + s) * dt * a["outSlope"]
+                    + (-2 * s**3 + 3 * s**2) * b["value"] + (s**3 - s**2) * dt * b["inSlope"])
+    return k[-1]["value"]
+
+
+def recoil_pattern(r: dict) -> list[float]:
+    """Rust's fixed spray pattern (AK, LR-300, MP5, Thompson, Custom SMG): useCurves with curvesAsScalar 0.
+    yawCurve/pitchCurve give the pattern's position after shot n at t = n / shotsUntilMax, scaled by
+    recoilYawMax/recoilPitchMax (checked against the known AK spray: same shape and width/height ratio).
+    Returns the per-shot kicks [yaw1, pitch1, yaw2, pitch2, ...] in Rust degrees, or [] for random recoil."""
+    if not r.get("useCurves") or r.get("curvesAsScalar"):
+        return []
+    n = max(int(r.get("shotsUntilMax") or 0), 1)
+    pos = [(eval_curve(r["yawCurve"], i / n) * r["recoilYawMax"], eval_curve(r["pitchCurve"], i / n) * r["recoilPitchMax"])
+           for i in range(n + 1)]
+    out = []
+    for (y0, p0), (y1, p1) in zip(pos, pos[1:]):
+        out += [round(y1 - y0, 4), round(p1 - p0, 4)]
+    return out
 
 
 IN_PER_M = 39.37
@@ -466,9 +501,16 @@ def write_data_gsh(weapons: list[dict], out: Path) -> None:
     for w in weapons:
         for wall in w["zm"].get("walls", []):
             L.append(f'\tmap["{wall}"] = "{w["name"]}";')
-    L += ["\treturn map;", "}", "", "function get_rust_recoil_table()", "{", "\tt = [];"]
+    # Recoil: Rust's classic profile (with its spray pattern where Rust has one) and the newer "nopattern" profile
+    # (Rust's newRecoilOverride), picked in game by the dvar bo3_rust_recoil_style (_bo3_rust_recoil.gsc).
+    for fn, key in (("get_rust_recoil_table", "recoil"), ("get_rust_recoil_table_new", "recoil_new")):
+        L += ["\treturn map;" if fn == "get_rust_recoil_table" else "\treturn t;", "}", "", f"function {fn}()", "{", "\tt = [];"]
+        for w in weapons:
+            L.append(f'\tt["{w["name"]}"] = array( ' + ", ".join(gsc_float(v) for v in w[key]) + " );")
+    L += ["\treturn t;", "}", "", "function get_rust_recoil_patterns()", "{", "\tt = [];"]
     for w in weapons:
-        L.append(f'\tt["{w["name"]}"] = array( ' + ", ".join(gsc_float(v) for v in w["recoil"]) + " );")
+        if w.get("recoil_pattern"):
+            L.append(f'\tt["{w["name"]}"] = array( ' + ", ".join(gsc_float(v) for v in w["recoil_pattern"]) + " );")
     L += ["\treturn t;", "}", "", "function get_rust_projectile_table()", "{", "\tt = [];"]
     for w in weapons:
         if w.get("projectile"):
@@ -637,6 +679,19 @@ def patch_zm_weapons(bo3: Path, stage: Path) -> None:
             print(f"   {src.name}: dropped unused #using {inc}")
         text = text.replace(u_anchor, u_anchor + nl + "#using scripts\\zm\\_bo3_rust_wallbuys; // bo3-rust", 1)
         text = text.replace(r_anchor, "\tspawnable_weapon_spawns = bo3_rust_wallbuys::remap( spawnable_weapon_spawns ); // bo3-rust: Rust wall buys" + nl + nl + r_anchor, 1)
+        if ext == "csc":
+            # Wall guns visible from the start (Ryan: "the guns aren't visible on the wall until you buy them"). Stock
+            # BO3 hides the model until the first buy and only shows the map's chalk, which is drawn for the BO3 gun.
+            # bo3_rust_wall_models 0 brings the stock behaviour back.
+            show = 'GetDvarString( "bo3_rust_wall_models" ) == "0"'
+            for old, new in (
+                ("\t\ttarget_model Hide();", f"\t\tif ( {show} ) target_model Hide(); // bo3-rust: wall guns visible"),
+                ("\t\t\tstruct.models[localClientNum] hide();",
+                 f"\t\t\tif ( {show} ) struct.models[localClientNum] hide(); // bo3-rust: wall guns visible"),
+            ):
+                if text.count(old) != 1:
+                    raise SystemExit(f"{src.name}: wall model anchor not found exactly once: {old.strip()}")
+                text = text.replace(old, new, 1)
         out = stage / "scripts" / "zm" / f"_zm_weapons.{ext}"
         out.parent.mkdir(parents=True, exist_ok=True)
         out.write_text(text, encoding="latin-1", newline="")
@@ -715,7 +770,8 @@ def main() -> int:
     pools = weapon_map.write_gsh([w["name"] for w in recoil_rows], stage / "scripts" / "zm" / "_bo3_rust_pools.gsh")
     print(f"   weapon map: {len(pools['walls'])} BO3 guns -> Rust, box {pools['box']}, start pistol '{pools['start']}'")
     for w in recoil_rows:
-        print(f"   {w['name']}: cost {w['zm'].get('cost')}, walls {w['zm'].get('walls')}, recoil {w['recoil']}")
+        print(f"   {w['name']}: cost {w['zm'].get('cost')}, walls {w['zm'].get('walls')}, recoil {w['recoil']}"
+              + (f", spray pattern {len(w['recoil_pattern']) // 2} shots" if w.get("recoil_pattern") else ""))
 
     print("\n[scripts] patching stock _zm_weapons for the wall buy swap")
     patch_zm_weapons(bo3, stage)
