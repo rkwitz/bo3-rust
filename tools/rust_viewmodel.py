@@ -481,7 +481,20 @@ def build(cfg: dict) -> dict:
             if leaf in ref_w and leaf in src_w:
                 shift = compose(ref_w[leaf], invert(src_w[leaf]))
                 rws = [{k: compose(shift, v) for k, v in rw.items()} for rw in rws]
-        poses = [frame_parts(rw, delta) for rw in rws]
+        if spec.get("blend_ads"):
+            # Rust clip on every bone while the gun moves hip -> ADS ("in") or ADS -> hip ("out") over the clip,
+            # e.g. the Compound Bow's drawarrow as its ADS-up anim
+            ident = ([[1, 0, 0], [0, 1, 0], [0, 0, 1]], [0.0, 0.0, 0.0])
+            d0, d1 = hip_delta or ident, ads_delta or ident
+            poses = []
+            for i, rw in enumerate(rws):
+                k = i / max(1, len(rws) - 1)
+                if spec["blend_ads"] == "out":
+                    k = 1 - k
+                k = k * k * (3 - 2 * k)  # smoothstep
+                poses.append(frame_parts(rw, blend(d0, d1, k)))
+        else:
+            poses = [frame_parts(rw, delta) for rw in rws]
         notes = [] if spec.get("reverse") else [(int(round(t * fps / step)), n) for t, n in evs]
         write_anim(aname, poses, fps / step, notes)
         report["events"][aname] = [(t / step, n) for t, n in evs] if not spec.get("reverse") else []

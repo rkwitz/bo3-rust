@@ -39,7 +39,9 @@
     },
     "trigger_group": "trigger",
     "barrel_mesh": "auto",
-    "materials": {"CompoundBow": "body"}
+    "materials": {
+      "CompoundBow": "body"
+    }
   },
   "textures": {
     "body": "compoundbow"
@@ -59,8 +61,8 @@
     "ammoCountClipRelative": "1",
     "maxAmmo": "10",
     "startAmmo": "10",
-    "reloadTime": "1",
-    "reloadEmptyTime": "1",
+    "reloadTime": "0.5",
+    "reloadEmptyTime": "0.5",
     "damage": "188",
     "damage2": "175",
     "damage3": "163",
@@ -99,8 +101,8 @@
     "raiseTime": "1",
     "firstRaiseTime": "1",
     "emptyRaiseTime": "1",
-    "reloadAddTime": "0.32",
-    "reloadEmptyAddTime": "0.32",
+    "reloadAddTime": "0.25",
+    "reloadEmptyAddTime": "0.25",
     "reloadQuickTime": "0.50",
     "reloadQuickEmptyTime": "0.50",
     "reloadQuickAddTime": "0.16",
@@ -108,7 +110,10 @@
     "reticleCenter": "",
     "reticleSideSize": "0",
     "reticleCenterSize": "0",
-    "moveSpeedScale": "1.0"
+    "moveSpeedScale": "1.0",
+    "adsFire": "1",
+    "adsTransInTime": "1.667",
+    "adsTransOutTime": "0.733"
   },
   "worldmodel": {
     "fbx": "fbx/FBX_Animator/w_compoundbow_rigged/w_compoundbow_rigged.fbx",
@@ -121,7 +126,9 @@
       "model": "model_export/weapons_t7/ap9_gremlin/wpn_t7_smg_ap9_lod0.XMODEL_BIN",
       "barrel_material": "mtl_wpn_t7_smg_ap9_barrel"
     },
-    "materials": {"w_compoundbow": "body"}
+    "materials": {
+      "w_compoundbow": "body"
+    }
   },
   "projectile": {
     "_comment": "Flown by _bo3_rust_projectile.gsc with Rust physics from weapon_data.json (Rust arrow_wooden: 50 m/s, up to 100 m/s and x2 damage at full draw (hold aim 3 s), gravity 0.75). model = flying projectile xmodel, tag_origin (invisible) until the Rust model is converted.",
@@ -168,7 +175,8 @@
       {
         "name": "fire_ads",
         "clip": "fire",
-        "ads": true
+        "ads": true,
+        "rebase_to_idle": false
       },
       {
         "name": "raise",
@@ -182,14 +190,13 @@
       },
       {
         "name": "ads_up",
-        "type": "ads_blend",
-        "frames": 10
+        "clip": "drawarrow",
+        "blend_ads": "in"
       },
       {
         "name": "ads_down",
-        "type": "ads_blend",
-        "frames": 10,
-        "reverse": true
+        "clip": "cancelarrow",
+        "blend_ads": "out"
       },
       {
         "name": "inspect",
@@ -197,7 +204,8 @@
       },
       {
         "name": "reload",
-        "clip": "drawarrow"
+        "clip": "idle",
+        "max_frames": 15
       }
     ],
     "gdt_anims": {
@@ -230,12 +238,12 @@
       0.0,
       0.0
     ],
-    "_ads_offset": "ADS pose nudge along the view axis (BO3 inches, negative = closer/bigger). Rust narrows its viewmodel FOV by 30 deg in ADS, which BO3 can't do, so the gun is pulled 2 in closer instead."
+    "_ads_offset": "ADS pose nudge along the view axis (BO3 inches, negative = closer/bigger). Rust narrows its viewmodel FOV by 30 deg in ADS, which BO3 can't do, so the gun is pulled 2 in closer instead.",
+    "_draw": "Rust draw: aim plays drawarrow (nock + pull) into the ADS pose, letting go plays cancelarrow, fire_ads is Rust's release from the drawn pose; reload is a short idle because drawarrow already takes the next arrow. Applied by _claude_scratch/drop/apply_cbow_draw.py."
   },
   "_draft": [
     "PIPELINE one-piece gun: barrel_mesh 'auto' (front slice of the gun; needs the batch 2 patch)",
-    "PIPELINE no 'trigger' bone: alignment needs another anchor",
-    "CHECK compound bow: hitscan, no hold-to-draw yet; reload = drawarrow (one arrow per shot)"
+    "PIPELINE no 'trigger' bone: alignment needs another anchor"
   ],
   "sounds": {
     "fire": {
