@@ -18,6 +18,7 @@
 #using scripts\codescripts\struct;
 #using scripts\shared\callbacks_shared;
 #using scripts\shared\system_shared;
+#using scripts\zm\_bo3_rust_attach;
 
 #insert scripts\shared\shared.gsh;
 
@@ -97,18 +98,18 @@ function on_player_spawned()
 
 		if ( GetDvarString( "bo3_rust_recoil_style" ) == "new" )
 		{
-			self thread kick( level.bo3_rust_recoil_new[ name ], undefined, 0 );
+			self thread kick( level.bo3_rust_recoil_new[ name ], undefined, 0, weapon );
 		}
 		else
 		{
-			self thread kick( level.bo3_rust_recoil[ name ], level.bo3_rust_recoil_patterns[ name ], self.bo3_rust_shots );
+			self thread kick( level.bo3_rust_recoil[ name ], level.bo3_rust_recoil_patterns[ name ], self.bo3_rust_shots, weapon );
 		}
 	}
 }
 
 // r: recoil row. pattern: undefined, or Rust's spray pattern as [yaw1, pitch1, yaw2, pitch2, ...] per-shot kicks.
 // shot: 1 for the first shot of a spray. Past the end of the pattern the last shot's kick repeats.
-function kick( r, pattern, shot )
+function kick( r, pattern, shot, weapon )
 {
 	self endon( "disconnect" );
 	self endon( "death" );
@@ -129,7 +130,7 @@ function kick( r, pattern, shot )
 		yaw = RandomFloatRange( r[ R_YAW_MIN ], r[ R_YAW_MAX ] );
 	}
 
-	scale = 1.0;
+	scale = bo3_rust_attach::recoil_scale( weapon );	// Rust attachments (muzzle brake, ...)
 	if ( self PlayerADS() > 0.5 )
 	{
 		scale *= r[ R_ADS_SCALE ];

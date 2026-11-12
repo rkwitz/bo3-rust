@@ -18,11 +18,12 @@
 #using scripts\zm\_zm_utility;
 #using scripts\zm\_zm_weapons;
 #using scripts\zm\_bo3_rust_recoil;
+#using scripts\zm\_bo3_rust_projectile;
 #using scripts\zm\_bo3_rust_hitsounds;
 #using scripts\zm\_bo3_rust_crosshair;
 #using scripts\zm\_bo3_rust_log;
 #using scripts\zm\_bo3_rust_box;
-#using scripts\zm\_bo3_rust_projectile;
+#using scripts\zm\_bo3_rust_attach;
 #using scripts\zm\_bo3_rust_bo2;
 #using scripts\shared\flag_shared;
 
@@ -90,6 +91,7 @@ function init_all_modules()
 	bo3_rust_hitsounds::__main__();
 	bo3_rust_crosshair::__init__();
 	bo3_rust_box::start();
+	bo3_rust_attach::start();
 	bo3_rust_bo2::start();
 	bo3_rust_log::log( "modules started (walls " + GetDvarString( "bo3_rust_walls" ) + ")" );
 }

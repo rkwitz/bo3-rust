@@ -34,6 +34,9 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import doctor  # noqa: E402
 import xbin  # noqa: E402
+import attachments  # noqa: E402  (Rust weapon attachments)
+
+ATT_CFG = attachments.load()
 
 REPO = doctor.REPO
 MOD_SRC = REPO / "mod"
@@ -303,7 +306,8 @@ def build_weapon(w: dict, bo3: Path, mod_name: str, stage: Path, blender: Path) 
             mat_over[map_field[letter]] = img_name
         out_entries.append((f"mtl_{name}_{key}", "material.gdf", clone(mgdt, base["material_entry"], mat_over, "material")))
     # attachment + weapon
-    out_entries.append((f"au_{name}_none", "attachmentunique.gdf", clone(wgdt, base["attachment_entry"], {}, "attachment")))
+    au_none = clone(wgdt, base["attachment_entry"], {}, "attachment")
+    out_entries.append((f"au_{name}_none", "attachmentunique.gdf", au_none))
     fields = dict(w["fields"])
     fields.update(anim_fields)
     if wout:
@@ -316,6 +320,10 @@ def build_weapon(w: dict, bo3: Path, mod_name: str, stage: Path, blender: Path) 
         gdf = "projectileweapon.gdf"
     wf = clone(wgdt, base["weapon_entry"], fields, "weapon")
     out_entries.append((w["asset"], gdf, wf))
+    for ename, egdf, ef in attachments.au_entries(ATT_CFG, w, au_none, wf):  # Rust weapon attachments
+        out_entries.append((ename, gdf if egdf == "_weapon_" else egdf, ef))
+        if egdf == "_weapon_":
+            ATT_ZONE.append(f"weapon,{ename}")
     gdir = stage / "source_data"
     gdir.mkdir(parents=True, exist_ok=True)
     (gdir / f"{name}.gdt").write_text(gdt_text(out_entries), encoding="latin-1", newline="")
@@ -771,6 +779,42 @@ def check_dev_only_calls(scripts: Path) -> None:
         raise SystemExit("dev-only calls outside /# #/ (the retail game refuses these scripts):\n  " + "\n  ".join(bad))
 
 
+
+# ------------------------------------------------------------------ attachments (tools/attachments.py)
+def write_attachment_tables(bo3: Path, stage: Path, weapons: list[dict], extra_zone: list[str]) -> None:
+    """_bo3_rust_attach.gsh, our rows in attachmentmappingsTable.csv, and the zone lines both need."""
+    attachments.write_gsh(ATT_CFG, weapons, stage / "scripts" / "zm" / "_bo3_rust_attach.gsh")
+    raw = bo3 / "share" / "raw"
+    found = sorted(raw.rglob("attachmentmappingsTable.csv"), key=lambda p: len(p.parts))
+    if not found:
+        raise SystemExit("attachmentmappingsTable.csv not found under share/raw; attachments need it")
+    src = found[0]
+    rel = src.relative_to(raw)
+    text = src.read_text(encoding="latin-1")
+    nl = "\r\n" if "\r\n" in text else "\n"
+    ours = {w["name"] for w in weapons}
+    lines = [ln for ln in text.splitlines() if ln.split(",", 1)[0] not in ours]
+    rows = attachments.mapping_rows(ATT_CFG, weapons)
+    out = stage / rel
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(nl.join(lines + rows) + nl, encoding="latin-1", newline="")
+    print(f"   {rel}: {len(rows)} Rust gun rows ({ATT_CFG['_source']} values)")
+    zone_lines = ["stringtable," + str(rel).replace("\\", "/")] + extra_zone
+    for z in sorted((stage / "zone_source").glob("*.zone")):
+        zt = z.read_text(encoding="latin-1")
+        if "weapon," not in zt:
+            continue
+        add = [ln for ln in zone_lines if ln not in zt]
+        if add:
+            znl = "\r\n" if "\r\n" in zt else "\n"
+            z.write_text(zt.rstrip("\r\n") + znl + "// bo3-rust attachments" + znl + znl.join(add) + znl,
+                         encoding="latin-1", newline="")
+            print(f"   {z.name}: + {', '.join(add)}")
+
+
+ATT_ZONE: list[str] = []  # alt weapons (dualoptic_*) the attachments add
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description="Build and link the bo3-rust mod")
     ap.add_argument("--no-link", action="store_true", help="stop after copying into mods\\<MOD_NAME>")
@@ -793,11 +837,13 @@ def main() -> int:
     print(f"BO3 {bo3}\nmod {mod_name}\nstage {stage}\n")
 
     recoil_rows = []
+    built_jsons = []
     for wj in sorted((MOD_SRC / "weapons").glob("*.json")):
         w = json.loads(wj.read_text())
         if a.only_weapon and w["name"] != a.only_weapon:
             continue
         recoil_rows.append(build_weapon(w, bo3, mod_name, stage, blender))
+        built_jsons.append(w)
 
     print("\n[sounds] Rust hit marker / headshot")
     build_fx_sounds(bo3, stage, mod_name)
@@ -810,6 +856,7 @@ def main() -> int:
 
     print("\n[scripts] generated weapon data")
     write_data_gsh(recoil_rows, stage / "scripts" / "zm" / "_bo3_rust_data.gsh")
+    write_attachment_tables(bo3, stage, built_jsons, ATT_ZONE)
     import weapon_map
     pools = weapon_map.write_gsh([w["name"] for w in recoil_rows], stage / "scripts" / "zm" / "_bo3_rust_pools.gsh")
     print(f"   weapon map: {len(pools['walls'])} BO3 guns -> Rust, box {pools['box']}, start pistol '{pools['start']}'")
