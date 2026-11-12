@@ -320,9 +320,9 @@
     "_hip_offset_db": "Ryan (2026-11-11): held way too high. Hands sat ~7.5 in above the other shotguns (pump/spas/waterpipe), so 7.5 in lower.",
     "_hip_offset": "Hip pose nudge in BO3 inches (+X forward/away, +Y left, +Z up) for non-ADS anims. Ryan saw too much of the gun at hip: pushed 4 in forward, 0.5 in down.",
     "ads_offset": [
-      -2,
-      0,
-      7.95
+      -2.0,
+      0.0,
+      0.0
     ],
     "_ads_offset": "ADS pose nudge along the view axis (BO3 inches, negative = closer/bigger). Rust narrows its viewmodel FOV by 30 deg in ADS, which BO3 can't do, so the gun is pulled 2 in closer instead.",
     "event_sounds": {
@@ -330,7 +330,7 @@
       "dump_shells": "double-shotgun-dump-shells",
       "open_barrel": "double-shotgun-open-barrel"
     },
-    "_ads_2026_11_12_eve": "Ryan's Rust ADS screenshots (19:32): offline ADS render at the calibrated in-game size (fov 40) vs his shot. ads_offset [-2.0, 0.0, 0.0] -> [-2, 0, 7.95]: front sight top just under the centre dot like Rust; DB sat 8 in below the eye line."
+    "_ads_2026_11_12_revert": "Back to [-2, 0, 0] (was [-2, 0, 7.95]). That value came from my offline ADS checker, which wrongly posed the gun with its hip_offset (DB hip z -8) still applied; in game the ADS pose doesn't include the hip offset, so it raised the gun instead."
   },
   "_draft": [
     "CHECK mesh shotgun_shell: guessed material sights (weak name match 0.44)",
