@@ -348,6 +348,89 @@ def inventory(verbose: bool = False) -> int:
     return 0
 
 
+def materials_pass(weapons: list[str], verbose: bool = False) -> int:
+    """Fill weapon_data.json "materials_by_mesh" ({"view"|"world": {mesh: [material, ...]}}, slot order) for the
+    given extracted weapons. FBX exports name every material slot "Default-Material.NNN", so multi-material meshes
+    need this to texture each slot. Renderers sit deep in the prefab hierarchy and aren't listed by name, so this
+    walks Transform children from each prefab root, level by level, for all weapons at once (two dumps per level)."""
+    rust = find_rust(doctor.load_env())
+    shared = rust / "Bundles" / "shared"
+    scenes, content = shared / "assetscenes.bundle", shared / "content.bundle"
+    work = REPO / "build" / "materials_work"
+    (work / "cache").mkdir(parents=True, exist_ok=True)
+    studio = Studio(find_studio(), work / "cache", verbose)
+    want = {}
+    for w in weapons:
+        prefab = KNOWN.get(w, {}).get("prefab") or w
+        for k in ("viewmodel", "worldmodel"):
+            want[f"{prefab}.{k}.prefab".lower()] = (w, k)
+    rows = studio.asset_list(scenes, work, ",".join(want))
+    # (source file, GameObject pathid) -> (weapon, kind)
+    frontier = {}
+    for r in rows:
+        key = r["Name"].lower().split("/")[-1]
+        if r["Type"] == "GameObject" and key in want:
+            frontier[(r["SourceName"], int(r["PathID"]))] = want[key]
+    renderers = {}  # (src, pid) -> (weapon, kind, renderer json)
+    filters = {}    # (src, GameObject pid) -> mesh ref
+    depth = 0
+    while frontier and depth < 24:
+        depth += 1
+        gos = studio.json_dump(scenes, work, [p for _, p in frontier])
+        comp_owner = {}
+        for (src, pid), owner in frontier.items():
+            go = by_id(gos, pid, src) or {}
+            for c in go.get("m_Component", []):
+                comp_owner[(src, c["component"]["m_PathID"])] = owner
+        comps = studio.json_dump(scenes, work, [p for _, p in comp_owner])
+        child_ids = {}
+        for (src, pid), owner in comp_owner.items():
+            d = by_id(comps, pid, src)
+            if d is None:
+                continue
+            if "m_Materials" in d:
+                renderers[(src, pid)] = (*owner, d)
+            elif isinstance(d.get("m_Mesh"), dict):
+                filters[(src, d["m_GameObject"]["m_PathID"])] = d["m_Mesh"]
+            for ch in d.get("m_Children", []):
+                child_ids[(src, ch["m_PathID"])] = owner
+        if not child_ids:
+            break
+        trs = studio.json_dump(scenes, work, [p for _, p in child_ids])
+        frontier = {}
+        for (src, pid), owner in child_ids.items():
+            t = by_id(trs, pid, src)
+            if t and isinstance(t.get("m_GameObject"), dict):
+                frontier[(src, t["m_GameObject"]["m_PathID"])] = owner
+        print(f"   level {depth}: {len(renderers)} renderers so far, {len(frontier)} GameObjects next", flush=True)
+    # names of the meshes and materials (they live in content.bundle)
+    ids = set()
+    for (src, pid), (_, _, d) in renderers.items():
+        ids |= {m["m_PathID"] for m in d["m_Materials"]}
+        mref = d.get("m_Mesh") or filters.get((src, d["m_GameObject"]["m_PathID"])) or {}
+        ids.add(mref.get("m_PathID", 0))
+    ids.discard(0)
+    names = {p: d.get("m_Name", str(p)) for (s, p), d in studio.json_dump(content, work, sorted(ids)).items()}
+    result = {}
+    for (src, pid), (w, k, d) in renderers.items():
+        mref = d.get("m_Mesh") or filters.get((src, d["m_GameObject"]["m_PathID"])) or {}
+        mesh = names.get(mref.get("m_PathID"), f"renderer_{pid}")
+        result.setdefault(w, {}).setdefault(k.replace("model", ""), {})[mesh] = [
+            names.get(m["m_PathID"], str(m["m_PathID"])) for m in d["m_Materials"]]
+    for w in weapons:
+        wd = REPO / "reference" / "rust" / w / "weapon_data.json"
+        if not wd.exists():
+            continue
+        data = json.loads(wd.read_text(encoding="utf-8"))
+        data["materials_by_mesh"] = result.get(w, {})
+        wd.write_text(json.dumps(data, indent=2), encoding="utf-8")
+        multi = {k: {m: v for m, v in ms.items() if len(v) > 1} for k, ms in result.get(w, {}).items()}
+        print(f"{w}: " + "; ".join(f"{k} {len(ms)} meshes" + (f", multi-slot {multi[k]}" if multi[k] else "")
+                                   for k, ms in result.get(w, {}).items()) or f"{w}: no renderers found")
+    shutil.rmtree(work, ignore_errors=True)
+    return 0
+
+
 def extract_projectiles(verbose: bool = False) -> int:
     """Arrow, nail, dart, spear and rocket models + textures into reference/rust/_projectiles/<name>/."""
     rust = find_rust(doctor.load_env())
@@ -449,6 +532,8 @@ def main() -> int:
     ap.add_argument("--root", help='Rust folder under Assets/Prefabs/ (default "weapons"; "tools" for C4, jackhammer, ...)')
     ap.add_argument("--inventory", action="store_true",
                     help="list every weapon/tool entity prefab in Rust by kind, and which are extracted (build/inventory.json)")
+    ap.add_argument("--materials", nargs="*", metavar="WEAPON",
+                    help="fill materials_by_mesh in weapon_data.json for these extracted weapons (all if none given)")
     ap.add_argument("--projectiles", action="store_true",
                     help="extract arrow/nail/dart/rocket models and textures to reference/rust/_projectiles/")
     ap.add_argument("--only", choices=["all", "data", "models", "textures", "audio"], default="all")
@@ -463,6 +548,10 @@ def main() -> int:
         return inventory(a.verbose)
     if a.projectiles:
         return extract_projectiles(a.verbose)
+    if a.materials is not None:
+        names = a.materials or sorted(d.name for d in (REPO / "reference" / "rust").iterdir()
+                                      if (d / "weapon_data.json").exists())
+        return materials_pass(names, a.verbose)
     if not a.weapon:
         ap.error("--weapon, --fx or --all is required")
 
@@ -561,7 +650,8 @@ def main() -> int:
             sound_ids.add(attack[key]["m_PathID"])
     shot_re = re.compile(r"gunshot|fire|attack|shoot|release|launch|swing|throw|strike|whoosh", re.I)
     own_sounds = [r for r in content_rows if r["Type"] == "MonoBehaviour" and "/sound/" in r["Container"]]
-    if not any(shot_re.search(r["Name"]) and "select" not in r["Name"].lower() for r in own_sounds):
+    if not any(shot_re.search(r["Name"]) and not any(x in r["Name"].lower() for x in ("select", "dryfire"))
+               for r in own_sounds):
         # gunshot SoundDefinitions outside this gun's folder (M92, Rocket Launcher, bows, ...): look them up by name
         prefixes = {prefab.lower(), prefab.lower().replace("_", "-"), folder.lower().replace(" ", "-"),
                     prefab.lower().split("_")[0]}
@@ -570,7 +660,7 @@ def main() -> int:
         found = [r for r in studio.asset_list(content, work, ",".join(sorted(p + "-" for p in prefixes)))
                  if r["Type"] == "MonoBehaviour" and shot_re.search(r["Name"])
                  and any(r["Name"].lower().startswith(p + "-") for p in prefixes)
-                 and "select" not in r["Name"].lower() and "3p" not in r["Name"].lower()]
+                 and not any(x in r["Name"].lower() for x in ("select", "3p", "dryfire"))]
         print(f"   gunshot sounds from outside the gun folder ({', '.join(sorted(prefixes))}): "
               + (", ".join(sorted({r['Name'] for r in found})) or "none found"))
         sound_ids |= {r["PathID"] for r in found}
@@ -638,6 +728,10 @@ def main() -> int:
     if ironsights and vm_src and isinstance(ironsights.get("aimPoint"), dict):
         print("[4b] First-person rig (camera offset, iron sight points) from the viewmodel prefab")
         rig = viewmodel_rig(studio, scenes, work, vm_src, roots["viewmodel"][1], ironsights["aimPoint"]["m_PathID"])
+
+    # materials_by_mesh comes from a separate batched pass (--materials); keep what an earlier run found
+    old_wd = out / "weapon_data.json"
+    materials_by_mesh = (json.loads(old_wd.read_text(encoding="utf-8")).get("materials_by_mesh") if old_wd.exists() else None) or {}
 
     # 5. weapon_data.json
     print("[5] Writing weapon_data.json")
@@ -709,6 +803,7 @@ def main() -> int:
         "projectile": proj_summary,
         "projectile_components": proj_comps,
         "attack_entity": None if bp else attack,
+        "materials_by_mesh": materials_by_mesh,
         "recoil": recoil,
         "recoil_new_override": recoil_new,
         "base_projectile": bp,
