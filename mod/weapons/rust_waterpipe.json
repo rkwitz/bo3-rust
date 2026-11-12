@@ -296,14 +296,15 @@
     "ads_offset": [
       -2.0,
       0.0,
-      0.0
+      0.3
     ],
     "_ads_offset": "ADS pose nudge along the view axis (BO3 inches, negative = closer/bigger). Rust narrows its viewmodel FOV by 30 deg in ADS, which BO3 can't do, so the gun is pulled 2 in closer instead.",
     "event_sounds": {
       "close_pipe": "waterpipe-shotgun-close-pipe",
       "insert_shell": "waterpipe-shotgun-insert-shell",
       "reload_start": "waterpipe-shotgun-reload-start"
-    }
+    },
+    "_ads_2026_11_12_eve": "Offline ADS render at in-game size (fov 40): ads_offset [-2.0, 0.0, 0.0] -> [-2.0, 0.0, 0.3], front sight top just under the centre dot."
   },
   "_draft": [
     "PIPELINE one-piece gun: barrel_mesh 'auto' (front slice of the gun; needs the batch 2 patch)",
