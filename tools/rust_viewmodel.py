@@ -120,11 +120,12 @@ def blend(a, b, t):
 
 # ---------------------------------------------------------------- space conversion
 class Space:
-    def __init__(self, camera_offset):
+    def __init__(self, camera_offset, depth=1.0):
         self.c = camera_offset
+        self.depth = float(depth)  # rust_anims.depth_squash: forward (view-depth) scale about the camera
 
     def point(self, u):
-        p = [u[0] + self.c[0], u[1] + self.c[1], u[2] + self.c[2]]
+        p = [u[0] + self.c[0], u[1] + self.c[1], (u[2] + self.c[2]) * self.depth]
         return [p[2] * INCH, -p[0] * INCH, p[1] * INCH]
 
     def dir(self, u):
@@ -166,7 +167,10 @@ def build(cfg: dict) -> dict:
     """cfg keys: dump, hands_avatar, gun_avatar, clips {name: json}, camera_offset, ap9_skeleton, ap9_idle,
     name, gun_body_bone, materials {mesh prefix: material}, hands_material, out_dir. Returns a report dict."""
     out = Path(cfg["out_dir"]); out.mkdir(parents=True, exist_ok=True)
-    sp = Space(cfg["camera_offset"])
+    # Rust squashes each viewmodel in view depth (prefab root and skeleton root z scales: 0.56 on the SAR/AK,
+    # 0.35 on the Bolt, 0.8 on the SKS), which magnifies it on screen. Our offsets were tuned on the SAR, so a gun
+    # whose squash differs can set depth_squash = its squash / the SAR's (Bolt: 0.35 / 0.56).
+    sp = Space(cfg["camera_offset"], cfg.get("depth_squash", 1.0))
     dump = json.loads(Path(cfg["dump"]).read_text())
     hav, gav = U.load_avatar(cfg["hands_avatar"]), U.load_avatar(cfg["gun_avatar"])
     name = cfg["name"]
@@ -296,8 +300,13 @@ def build(cfg: dict) -> dict:
                 u = blender_to_unity(v["p"])
                 xl = bind_xforms[min(fi, 1)]
                 u0, moved = u, [0.0, 0.0, 0.0]
+                # a vertex of a stale part that is partly weighted to a bone whose bind is fine (Double Barrel grip:
+                # _ROOT_shotgun + bolt_handle) still sits in the stale space: move that share with the part's bone,
+                # or it stays behind (the "little bolt" floating 52 cm above the grip)
+                sh = [(bw, bn) for bn, bw in v["w"] if (me["name"], bn) in shift_ok[min(fi, 1)] and bn in xl]
+                lead = xl[max(sh)[1]] if sh else None
                 for bn, bw in v["w"]:
-                    x = xl.get(bn) if (me["name"], bn) in shift_ok[min(fi, 1)] else None
+                    x = xl.get(bn) if (me["name"], bn) in shift_ok[min(fi, 1)] else lead
                     if x:
                         ru = mv3(x[0], u0)
                         moved = [moved[i] + bw * (ru[i] + x[1][i] - u0[i]) for i in range(3)]
@@ -319,7 +328,12 @@ def build(cfg: dict) -> dict:
             # per-face materials: FBX slot (Rust material) name -> "@<name>" entry in the JSON's materials map
             slot_mi = {}
             if fi != 0:
-                for si, sname in enumerate(me.get("materials", [])):
+                fslots = me.get("materials", [])
+                # FBX exports every slot as "Default-Material"; materials_by_mesh (extractor) has Rust's real names
+                real = (cfg.get("slot_names") or {}).get(me["name"].split(".")[0])
+                if real:
+                    fslots = [real[i] if i < len(real) else s for i, s in enumerate(fslots)] or list(real)
+                for si, sname in enumerate(fslots):
                     hit = cfg["materials"].get("@" + sname.split(".")[0])
                     if hit:
                         slot_mi[si] = mat(hit)
@@ -490,6 +504,11 @@ def build(cfg: dict) -> dict:
         d = [tgt[i] - aim[i] for i in range(3)]
         n = math.sqrt(sum(c * c for c in d)) or 1.0
         d = [c / n for c in d]
+        if math.degrees(math.acos(max(-1.0, min(1.0, d[0])))) > 30:
+            # the target transform hangs off another parent than the aim point (M92: 47 deg sideways, the pistol
+            # swung off screen in ADS); every other gun's line is within 6 deg of straight ahead
+            print(f"   aim->target line is {math.degrees(math.acos(d[0])):.0f} deg off the view axis; aiming straight ahead")
+            d = [1.0, 0.0, 0.0]
         # minimal rotation taking d onto +X
         ax = [0.0, d[2], -d[1]]  # d x (1,0,0)
         s_ = math.sqrt(sum(c * c for c in ax)); c_ = d[0]

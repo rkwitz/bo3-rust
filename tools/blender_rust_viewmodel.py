@@ -93,6 +93,10 @@ def main():
             tris.append(list(reversed(cs)))
             tri_m.append(poly.material_index)
         slots = [m.name.split(".")[0] if m else "" for m in o.data.materials]
+        # FBX exports every slot as "Default-Material"; the extractor's materials_by_mesh has Rust's real names
+        real = cfg.get("slot_names", {}).get(o.name.split(".")[0]) or cfg.get("slot_names", {}).get(base)
+        if real:
+            slots = [real[i] if i < len(real) else s for i, s in enumerate(slots)] or list(real)
         parts.append({"name": o.name, "base": base, "verts": verts, "tris": tris, "tri_m": tri_m, "slots": slots})
 
     # Auto-orient: Rust's FBX files don't all use the same forward axis (the SAR world model's barrel lies along

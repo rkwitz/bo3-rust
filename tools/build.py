@@ -199,7 +199,8 @@ def build_weapon(w: dict, bo3: Path, mod_name: str, stage: Path, blender: Path) 
            "units_per_blender_unit": vm.get("units_per_blender_unit", 3937.0), "align": align,
            "bone_groups": vm["bone_groups"], "fixed_bones": fixed,
            "trigger_group": vm.get("trigger_group", "trigger"), "barrel_mesh": vm.get("barrel_mesh", "barrel"),
-           "materials": {k: f"mtl_{name}_{v}" for k, v in vm["materials"].items()}}
+           "materials": {k: f"mtl_{name}_{v}" for k, v in vm["materials"].items()},
+           "slot_names": mesh_slots(ref, "view")}
     blender_convert(blender, cfg, f"{name}_viewmodel")
     view_report = json.loads((xdir / f"{vm['xmodel']}.json").read_text())
 
@@ -220,7 +221,8 @@ def build_weapon(w: dict, bo3: Path, mod_name: str, stage: Path, blender: Path) 
                 "align": {"muzzle_x": view_report["bones"]["tag_flash"][0] * scale, "bore_z": (wbmn[2] + wbmx[2]) / 2},
                 "mesh_include": wm.get("mesh_include", ".*"), "bone_groups": {}, "fixed_bones": {},
                 "barrel_mesh": wm.get("barrel_mesh", "barrel"), "forward": wm.get("forward"),
-                "materials": {k: f"mtl_{name}_{v}" for k, v in wm["materials"].items()}}
+                "materials": {k: f"mtl_{name}_{v}" for k, v in wm["materials"].items()},
+                "slot_names": mesh_slots(ref, "world")}
         blender_convert(blender, wcfg, f"{name}_worldmodel")
 
     snd_fields = {}
@@ -333,11 +335,13 @@ def build_rust_viewmodel(w: dict, ra: dict, ref: Path, bo3: Path, xdir: Path, bl
            "ads_offset": ra.get("ads_offset", [0, 0, 0]),
            "drop_bones": ra.get("drop_bones", []),
            "park_bones": ra.get("park_bones", []),
+           "depth_squash": ra.get("depth_squash", 1.0),
            "park_clip": next((a["clip"] for a in ra["anims"] if a.get("name") == "reload" and a.get("clip")), None),
            "ap9_skeleton": str(bo3 / "model_export/weapons_t7/ap9_gremlin/wpn_t7_smg_ap9_skeleton.XMODEL_BIN"),
            "ap9_idle": str(bo3 / "xanim_export/t7_viewmodels/ap9/vm_ap9_idle.XANIM_BIN"),
            "name": name, "gun_body_bone": ra.get("gun_body_bone", "joint14"), "barrel_mesh": ra.get("barrel_mesh", "barrel"),
            "materials": {k: f"mtl_{name}_{v}" for k, v in w["viewmodel"]["materials"].items()},
+           "slot_names": mesh_slots(ref, "view"),
            "hands_material": f"mtl_{name}_hands", "out_dir": str(xdir),
            "anims": [dict(a, name=f"vm_{name}_{a['name']}") for a in ra["anims"]]}
     report = rust_viewmodel.build(cfg)
@@ -392,6 +396,13 @@ def blender_convert(blender: Path, cfg: dict, tag: str) -> None:
     errs = xbin.check_xmodel(xbin.read_xmodel(out))
     if errs:
         raise SystemExit(f"{out.name} failed checks: " + "; ".join(errs))
+
+
+def mesh_slots(ref: Path, kind: str) -> dict:
+    """{mesh: [Rust material per FBX slot]} from weapon_data.json "materials_by_mesh" (extract_rust.py --materials).
+    The FBX names every slot "Default-Material", so without this a multi-material mesh gets one texture."""
+    data = json.loads((ref / "weapon_data.json").read_text())
+    return (data.get("materials_by_mesh") or {}).get(kind) or {}
 
 
 def recoil_values(r: dict) -> list[float]:
@@ -549,7 +560,9 @@ def build_sounds(w: dict, ref: Path, bo3: Path, stage: Path, mod_name: str, rust
     # reloads: Rust parts placed at the borrowed anim's notetracks, scaled to the GDT reload time
     ra = w.get("rust_anims") or {}
     for event, rc in cfg.get("reloads", {}).items():
-        rust_anim = f"vm_{name}_{ra.get('gdt_anims', {}).get('reloadAnim', 'reload')}"
+        # segmented (shell-by-shell) reloads: reload_start / reload_end entries name their own GDT anim field
+        gdt_anim = rc.get("gdt_anim", "reloadAnim")
+        rust_anim = f"vm_{name}_{ra.get('gdt_anims', {}).get(gdt_anim, 'reload')}"
         if rust_report and ra.get("reload_sound_from_rust_events") and rust_anim in rust_report.get("events", {}):
             # Rust's own clip events (clip_out, clip_in, ...) at Rust's timing, scaled to the GDT reload time
             info = rust_report["anims"][rust_anim]
@@ -590,7 +603,8 @@ def build_sounds(w: dict, ref: Path, bo3: Path, stage: Path, mod_name: str, rust
     fields = {"fireSound": a("fire", "npc"), "fireSoundPlayer": a("fire", "plr"),
               "lastShotSound": a("fire", "npc"), "lastShotSoundPlayer": a("fire", "plr")}
     for gdt_field, ev in (("reloadSound", "reload"), ("reloadEmptySound", "reload_empty"),
-                          ("raiseSound", "raise"), ("firstRaiseSound", "first_raise")):
+                          ("raiseSound", "raise"), ("firstRaiseSound", "first_raise"),
+                          ("reloadStartSound", "reload_start"), ("reloadEndSound", "reload_end")):
         if any(r[0] == a(ev, "plr") for r in rows):
             fields[gdt_field] = a(ev, "npc"); fields[gdt_field + "Player"] = a(ev, "plr")
     return fields

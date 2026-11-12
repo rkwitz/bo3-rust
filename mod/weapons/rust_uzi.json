@@ -124,6 +124,7 @@
     "moveSpeedScale": "1.0"
   },
   "worldmodel": {
+    "forward": "+x",
     "fbx": "fbx/FBX_Animator/w_uzi_rig/w_uzi_rig.fbx",
     "xmodel": "rust_uzi_world",
     "scale": 0.9,

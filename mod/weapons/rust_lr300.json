@@ -268,11 +268,11 @@
       },
       {
         "name": "raise",
-        "clip": "deploy"
+        "clip": "deploy-2"
       },
       {
         "name": "drop",
-        "clip": "deploy",
+        "clip": "deploy-2",
         "reverse": true,
         "step": 2
       },
@@ -329,7 +329,8 @@
     "_ads_offset": "ADS pose nudge along the view axis (BO3 inches, negative = closer/bigger). Rust narrows its viewmodel FOV by 30 deg in ADS, which BO3 can't do, so the gun is pulled 2 in closer instead.",
     "event_sounds": {
       "bolt_catch": "lr300-bolt-catch"
-    }
+    },
+    "_raise_clip": "Ryan (2026-11-11/12, twice): hands glitch on switching to the LR-300 'like reloading'. Rust's 'deploy' clip takes the right hand off the grip for ~1 s (frames 22-55) to unfold a folding stock; deploy-2 is the charging-handle draw the other rifles use."
   },
   "_draft": [
     "PIPELINE 8 Rust materials on 2 mesh(es): per-face '@' material entries added (needs the batch 3 patch)",
