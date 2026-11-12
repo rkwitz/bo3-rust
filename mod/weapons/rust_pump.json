@@ -45,7 +45,8 @@
     "trigger_group": "trigger",
     "barrel_mesh": "auto",
     "materials": {
-      "sawnoffshotgun_mesh": "sawnoff_shotgun"
+      "sawnoffshotgun_mesh": "sawnoff_shotgun",
+      "@Sawnoff_shotgun": "sawnoff_shotgun"
     }
   },
   "textures": {

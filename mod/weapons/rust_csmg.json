@@ -144,7 +144,10 @@
       "grip": "grip_mag",
       "magazine": "grip_mag",
       "smg": "smg_basic",
-      "stock": "stock_barrel"
+      "stock": "stock_barrel",
+      "@Stock_Barrel": "stock_barrel",
+      "@grip_mag": "grip_mag",
+      "@smg_basic": "smg_basic"
     }
   },
   "sounds": {

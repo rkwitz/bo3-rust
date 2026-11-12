@@ -50,7 +50,8 @@
       "main": "main",
       "barrel": "barrel",
       "stock": "stock",
-      "grip_mag": "gripmag"
+      "grip_mag": "gripmag",
+      "@SAR_gripmag": "gripmag"
     }
   },
   "textures": {
@@ -144,7 +145,11 @@
       "barrel": "barrel",
       "stock": "stock",
       "handle": "gripmag",
-      "magazine": "gripmag"
+      "magazine": "gripmag",
+      "@SAR_Stock": "stock",
+      "@SAR_barrel": "barrel",
+      "@SAR_gripmag": "gripmag",
+      "@SAR_main": "main"
     }
   },
   "sounds": {

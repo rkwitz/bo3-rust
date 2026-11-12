@@ -559,6 +559,25 @@ def build(cfg: dict) -> dict:
             xbin.write_xanim_bin(a, out / f"{aname}.xanim_bin", comment=f"bo3-rust {aname}")
             report["anims"][aname] = {"frames": n, "fps": 30, "length": n / 30}
             continue
+        if spec.get("type") == "pose_raise":
+            # stock-style raise/drop from a held pose (the clip's first frame): arms and gun swing up from below
+            # together. For guns whose Rust deploy takes a hand off the gun (LR-300 unfolds its stock).
+            frames, fps, _ = clips[src or cfg.get("idle_clip", "idle")]
+            rw = rust_world(frames[0])
+            n = max(2, int(spec.get("frames", 12)))
+            off = spec.get("offset", [-2.0, 0.0, -9.0]); a = math.radians(float(spec.get("pitch", 35.0)))
+            ident = ([[1, 0, 0], [0, 1, 0], [0, 0, 1]], [0.0, 0.0, 0.0])
+            low = ([[math.cos(a), 0, math.sin(a)], [0, 1, 0], [-math.sin(a), 0, math.cos(a)]], list(off))
+            poses = []
+            for i in range(n):
+                k = i / (n - 1)
+                if spec.get("reverse"):
+                    k = 1 - k
+                k = k * k * (3 - 2 * k)  # smoothstep
+                poses.append(frame_parts(rw, compose(blend(low, ident, k), hip_delta or ident)))
+            write_anim(aname, poses, 30)
+            report["events"][aname] = []
+            continue
         frames, fps, evs = clips[src]
         idx = list(range(len(frames)))
         if spec.get("reverse"):

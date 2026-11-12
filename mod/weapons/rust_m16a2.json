@@ -317,9 +317,10 @@
     "ads_offset": [
       -2.0,
       0.0,
-      0.0
+      1.15
     ],
-    "_ads_offset": "ADS pose nudge along the view axis (BO3 inches, negative = closer/bigger). Rust narrows its viewmodel FOV by 30 deg in ADS, which BO3 can't do, so the gun is pulled 2 in closer instead."
+    "_ads_offset": "ADS pose nudge along the view axis (BO3 inches, negative = closer/bigger). Rust narrows its viewmodel FOV by 30 deg in ADS, which BO3 can't do, so the gun is pulled 2 in closer instead.",
+    "_ads_offset_2026_11_12": "Rust's aim point sits at the carry-handle top; the aperture and front post were ~1.2 in below the sight line (Ryan: dips under the sight). Raised 1.15 in."
   },
   "_draft": [
     "CHECK mesh magazine_01: guessed material M16A2_01 (weak name match 0.47)",

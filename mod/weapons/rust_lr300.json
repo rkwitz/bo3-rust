@@ -268,13 +268,14 @@
       },
       {
         "name": "raise",
-        "clip": "deploy-2"
+        "type": "pose_raise",
+        "frames": 45
       },
       {
         "name": "drop",
-        "clip": "deploy-2",
-        "reverse": true,
-        "step": 2
+        "type": "pose_raise",
+        "frames": 10,
+        "reverse": true
       },
       {
         "name": "ads_up",

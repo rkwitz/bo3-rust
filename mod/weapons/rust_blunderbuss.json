@@ -42,12 +42,15 @@
     "materials": {
       "v_blunderbuss": "bb2",
       "@BB2": "bb2",
-      "@BB1": "bb1"
+      "@BB1": "bb1",
+      "v_handmade_shell": "shell",
+      "@Shotgun_Shell_Viewmodel": "shell"
     }
   },
   "textures": {
     "bb2": "BlunderBuss2",
-    "bb1": "BlunderBuss1"
+    "bb1": "BlunderBuss1",
+    "shell": "Shotgunshell"
   },
   "fields": {
     "displayName": "BO3_RUST_RUST_BLUNDERBUSS",
@@ -313,5 +316,9 @@
     "CHECK reload event 'UpdateAmmo' has no matching WAV (silent)",
     "CHECK reload event 'pfx_open_barrel_smoke' has no matching WAV (silent)",
     "CHECK shotgun: 20 pellets x 34 dmg; Rust's 12.0 deg pellet spread isn't mapped to a BO3 field yet (uses the cloned SMG spread)"
-  ]
+  ],
+  "texture_from": [
+    "waterpipe"
+  ],
+  "_texture_from": "Rust shares the viewmodel shotgun shell material between guns; the Blunderbuss bundle has no copy, the Waterpipe has it."
 }

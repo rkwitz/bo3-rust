@@ -48,7 +48,8 @@
     "trigger_group": "trigger",
     "barrel_mesh": "auto",
     "materials": {
-      "thompson_Mesh1": "v_thompson"
+      "thompson_Mesh1": "v_thompson",
+      "@v_thompson": "v_thompson"
     }
   },
   "textures": {

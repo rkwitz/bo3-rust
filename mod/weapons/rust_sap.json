@@ -48,7 +48,8 @@
     "trigger_group": "trigger",
     "barrel_mesh": "auto",
     "materials": {
-      "semi_pistol_mesh": "semi_auto_pistol"
+      "semi_pistol_mesh": "semi_auto_pistol",
+      "@semi auto pistol": "semi_auto_pistol"
     }
   },
   "textures": {
