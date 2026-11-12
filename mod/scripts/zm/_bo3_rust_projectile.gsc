@@ -116,11 +116,21 @@ function on_player_spawned()
 		muzzle = self GetEye();
 		if ( isdefined( missile ) )
 		{
+			// Not deleted here: the stock gametypes/_weapons.gsc handles the same missile_fire notify and sets
+			// fields on the missile, which is a script error if it's already gone (crashed the game).
 			muzzle = missile.origin;
-			missile Delete();
+			missile Hide();
+			missile thread delete_next_frame();
 		}
 		self thread fly( level.bo3_rust_projectile[ name ], weapon, muzzle );
 	}
+}
+
+function delete_next_frame()
+{
+	self endon( "death" );
+	wait BO3R_FRAME;
+	self Delete();
 }
 
 // Draw start time: set while the player aims, cleared when they stop aiming or fire.
