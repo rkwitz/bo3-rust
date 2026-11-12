@@ -255,7 +255,7 @@
       ],
       "layers": [
         [
-          "nailgun-dryfire-{n}",
+          "nailgun-attack-{n}",
           0,
           1.0
         ]
@@ -298,5 +298,6 @@
     },
     "xmodel": "rust_nailgun_world",
     "_objs": "Rust ships this world model only as plain meshes (no world FBX): OBJs from reference/rust/<gun>/meshes, turned by obj_rotate (rows = BO3 X/Y/Z in OBJ axes; worked out from the mesh's side/front profiles 2026-11-12)."
-  }
+  },
+  "_fire_sound": "Ryan (2026-11-12): wrong shot sound. It played nailgun-dryfire (the click); Rust's real one is SoundDefinition nailgun-attack (3 clips), extracted 11-12."
 }
