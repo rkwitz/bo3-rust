@@ -261,5 +261,42 @@
         ]
       ]
     }
+  },
+  "worldmodel": {
+    "scale": 0.9,
+    "barrel_mesh": "auto",
+    "model_entry": "wpn_t7_smg_ap9_world",
+    "align_to": {
+      "model": "model_export/weapons_t7/ap9_gremlin/wpn_t7_smg_ap9_lod0.XMODEL_BIN",
+      "barrel_material": "mtl_wpn_t7_smg_ap9_barrel"
+    },
+    "mesh_include": "_LOD0",
+    "objs": [
+      "nailgun_LOD0",
+      "nailgun_magazine_LOD0"
+    ],
+    "obj_rotate": [
+      [
+        0,
+        0,
+        1
+      ],
+      [
+        1,
+        0,
+        0
+      ],
+      [
+        0,
+        1,
+        0
+      ]
+    ],
+    "materials": {
+      "nailgun_magazine_LOD0_1": "ammong",
+      "nailgun": "nailgun_remake"
+    },
+    "xmodel": "rust_nailgun_world",
+    "_objs": "Rust ships this world model only as plain meshes (no world FBX): OBJs from reference/rust/<gun>/meshes, turned by obj_rotate (rows = BO3 X/Y/Z in OBJ axes; worked out from the mesh's side/front profiles 2026-11-12)."
   }
 }

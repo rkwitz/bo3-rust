@@ -302,5 +302,40 @@
     "CHECK reload event 'clip_in' has no matching WAV (silent)",
     "CHECK reload event 'clip_out' has no matching WAV (silent)",
     "PIPELINE rust_anims.event_sounds maps clip events to WAVs; build_sounds must apply it"
-  ]
+  ],
+  "worldmodel": {
+    "scale": 0.9,
+    "barrel_mesh": "auto",
+    "model_entry": "wpn_t7_smg_ap9_world",
+    "align_to": {
+      "model": "model_export/weapons_t7/ap9_gremlin/wpn_t7_smg_ap9_lod0.XMODEL_BIN",
+      "barrel_material": "mtl_wpn_t7_smg_ap9_barrel"
+    },
+    "mesh_include": "_LOD0",
+    "objs": [
+      "M39EMR_LOD0"
+    ],
+    "obj_rotate": [
+      [
+        -1,
+        0,
+        0
+      ],
+      [
+        0,
+        -1,
+        0
+      ],
+      [
+        0,
+        0,
+        1
+      ]
+    ],
+    "materials": {
+      "M39EMR": "m39_emr"
+    },
+    "xmodel": "rust_m39_world",
+    "_objs": "Rust ships this world model only as plain meshes (no world FBX): OBJs from reference/rust/<gun>/meshes, turned by obj_rotate (rows = BO3 X/Y/Z in OBJ axes; worked out from the mesh's side/front profiles 2026-11-12)."
+  }
 }

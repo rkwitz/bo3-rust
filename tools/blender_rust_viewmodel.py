@@ -56,7 +56,22 @@ def main():
     cfg = json.loads(Path(sys.argv[sys.argv.index("--") + 1]).read_text())
     k = float(cfg.get("units_per_blender_unit", 3937.0))
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    bpy.ops.import_scene.fbx(filepath=cfg["fbx"])
+    if cfg.get("objs"):
+        # world models Rust only ships as plain meshes (L96, M39, Nailgun: no world FBX). AssetStudio OBJs are in
+        # metres; "obj_rotate" (3x3, rows = BO3 X/Y/Z in OBJ axes) turns them muzzle +X, up +Z.
+        from mathutils import Matrix
+        R = cfg.get("obj_rotate", [[1, 0, 0], [0, 1, 0], [0, 0, 1]])
+        # to_bo3() reads Blender (x, y, z) as BO3 (y, -x, z): put BO3 Y in Blender X and -BO3 X in Blender Y
+        q = [R[1], [-c for c in R[0]], R[2]]
+        mw = Matrix([q[0] + [0.0], q[1] + [0.0], q[2] + [0.0], [0.0, 0.0, 0.0, 1.0]])
+        for f in cfg["objs"]:
+            before = set(bpy.data.objects)
+            bpy.ops.wm.obj_import(filepath=f, forward_axis="Y", up_axis="Z", use_split_groups=True)
+            for o in set(bpy.data.objects) - before:
+                o.matrix_world = mw
+        bpy.context.view_layer.update()
+    else:
+        bpy.ops.import_scene.fbx(filepath=cfg["fbx"])
     skip = set(cfg.get("skip_meshes", []))
     include = re.compile(cfg.get("mesh_include", ".*"))
     groups_to_bone = {g: b for b, gs in cfg["bone_groups"].items() for g in gs}

@@ -229,8 +229,14 @@ def build_weapon(w: dict, bo3: Path, mod_name: str, stage: Path, blender: Path) 
         _, wbmn, wbmx = material_stats(wref, wm["align_to"]["barrel_material"])
         scale = float(wm.get("scale", 0.9))
         wout = xdir / f"{wm['xmodel']}.xmodel_bin"
-        wcfg = {"fbx": str(ref / wm["fbx"]), "out": str(wout), "report": str(xdir / f"{wm['xmodel']}.json"),
-                "units_per_blender_unit": vm.get("units_per_blender_unit", 3937.0) * scale,
+        wobjs = [str(o) for pat in wm.get("objs", []) for o in sorted(ref.glob(f"meshes/**/{pat} @*.obj"))]
+        if wm.get("objs") and len(wobjs) != len(wm["objs"]):
+            raise SystemExit(f"{name}: world OBJs {wm['objs']} matched {wobjs}")
+        wcfg = {"fbx": str(ref / wm["fbx"]) if wm.get("fbx") else "", "objs": wobjs, "obj_rotate": wm.get("obj_rotate"),
+                "auto_orient": not wobjs,
+                "out": str(wout), "report": str(xdir / f"{wm['xmodel']}.json"),
+                # OBJ meshes are in metres (39.37 in), the Rust FBXs in Blender units of 1/100 of that
+                "units_per_blender_unit": (39.3701 if wobjs else vm.get("units_per_blender_unit", 3937.0)) * scale,
                 "align": {"muzzle_x": view_report["bones"]["tag_flash"][0] * scale, "bore_z": (wbmn[2] + wbmx[2]) / 2},
                 "mesh_include": wm.get("mesh_include", ".*"), "bone_groups": {}, "fixed_bones": {},
                 "barrel_mesh": wm.get("barrel_mesh", "barrel"), "forward": wm.get("forward"),
