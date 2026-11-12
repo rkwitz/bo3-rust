@@ -315,9 +315,9 @@
     ],
     "_hip_offset": "Hip pose nudge in BO3 inches (+X forward/away, +Y left, +Z up) for non-ADS anims. Ryan saw too much of the gun at hip: pushed 4 in forward, 0.5 in down.",
     "ads_offset": [
-      -2.0,
-      0.0,
-      0.0
+      -2,
+      0,
+      0.42
     ],
     "_ads_offset": "ADS pose nudge along the view axis (BO3 inches, negative = closer/bigger). Rust narrows its viewmodel FOV by 30 deg in ADS, which BO3 can't do, so the gun is pulled 2 in closer instead.",
     "event_sounds": {
@@ -325,7 +325,8 @@
       "eject_shells": "python-eject-shells-001",
       "insert_shells": "python-insert-shells",
       "open_cylinder": "python-open-cylinder"
-    }
+    },
+    "_ads_2026_11_12_eve": "Ryan's Rust ADS screenshots (19:32): offline ADS render at the calibrated in-game size (fov 40) vs his shot. ads_offset [-2.0, 0.0, 0.0] -> [-2, 0, 0.42]: front sight top just under the centre dot like Rust."
   },
   "_draft": [
     "PIPELINE one-piece gun: barrel_mesh 'auto' (front slice of the gun; needs the batch 2 patch)",

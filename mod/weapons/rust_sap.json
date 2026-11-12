@@ -306,15 +306,16 @@
     ],
     "_hip_offset": "Hip pose nudge in BO3 inches (+X forward/away, +Y left, +Z up) for non-ADS anims. Ryan saw too much of the gun at hip: pushed 4 in forward, 0.5 in down.",
     "ads_offset": [
-      -2.0,
-      0.0,
-      0.0
+      -2,
+      0,
+      0.44
     ],
     "_ads_offset": "ADS pose nudge along the view axis (BO3 inches, negative = closer/bigger). Rust narrows its viewmodel FOV by 30 deg in ADS, which BO3 can't do, so the gun is pulled 2 in closer instead.",
     "event_sounds": {
       "deploy": "m15-pistol-deploy-01"
     },
-    "_raise": "Ryan (2026-11-12 19:23): switching to the SAP, it just appears. Rust's deploy clip starts with the pistol already in view, and switches used the idle clip (quick raise). Raise/drop are now a 0.5 s swing up from below like the LR-300, and build.py points quick raise/drop at them."
+    "_raise": "Ryan (2026-11-12 19:23): switching to the SAP, it just appears. Rust's deploy clip starts with the pistol already in view, and switches used the idle clip (quick raise). Raise/drop are now a 0.5 s swing up from below like the LR-300, and build.py points quick raise/drop at them.",
+    "_ads_2026_11_12_eve": "Ryan's Rust ADS screenshots (19:32): offline ADS render at the calibrated in-game size (fov 40) vs his shot. ads_offset [-2.0, 0.0, 0.0] -> [-2, 0, 0.44]: front sight top just under the centre dot like Rust."
   },
   "_draft": [
     "PIPELINE one-piece gun: barrel_mesh 'auto' (front slice of the gun; needs the batch 2 patch)",
