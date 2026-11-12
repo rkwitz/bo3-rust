@@ -303,10 +303,10 @@
     "ads_offset": [
       -2.0,
       0.0,
-      0.29
+      0.0
     ],
     "_ads_offset": "ADS pose nudge along the view axis (BO3 inches, negative = closer/bigger). Rust narrows its viewmodel FOV by 30 deg in ADS, which BO3 can't do, so the gun is pulled 2 in closer instead.",
-    "_ads_2026_11_12_eve": "Offline ADS render at in-game size (fov 40): ads_offset [-2.0, 0.0, 0.0] -> [-2.0, 0.0, 0.29], front sight top just under the centre dot."
+    "_ads_2026_11_12_revert": "Ryan 21:08: sights worse after the evening ADS pass ([-2.0, 0.0, 0.29] -> back to [-2.0, 0.0, 0.0]). That pass raised the gun so the front sight sat under the centre dot, which lifted the eye off Rust's own sight line (aim point -> target), so rear and front no longer lined up."
   },
   "_draft": [
     "CHECK mesh v_blunderbuss: guessed material BB2 (weak name match 0.27)",
