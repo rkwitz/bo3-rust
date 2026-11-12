@@ -66,8 +66,8 @@
     "ammoCountClipRelative": "1",
     "maxAmmo": "10",
     "startAmmo": "10",
-    "reloadTime": "5.5",
-    "reloadEmptyTime": "5.5",
+    "reloadTime": "0.578",
+    "reloadEmptyTime": "0.578",
     "damage": "56",
     "damage2": "42",
     "damage3": "28",
@@ -106,17 +106,22 @@
     "raiseTime": "1",
     "firstRaiseTime": "1",
     "emptyRaiseTime": "1",
-    "reloadAddTime": "1.76",
-    "reloadEmptyAddTime": "1.76",
-    "reloadQuickTime": "2.75",
-    "reloadQuickEmptyTime": "2.75",
-    "reloadQuickAddTime": "0.88",
+    "reloadAddTime": "0.148",
+    "reloadEmptyAddTime": "0.148",
+    "reloadQuickTime": "0.289",
+    "reloadQuickEmptyTime": "0.289",
+    "reloadQuickAddTime": "0.074",
     "reticleSide": "",
     "reticleCenter": "",
     "reticleSideSize": "0",
     "reticleCenterSize": "0",
     "moveSpeedScale": "1.0",
-    "shotCount": "14"
+    "shotCount": "14",
+    "segmentedReload": "1",
+    "reloadAmmoAdd": "1",
+    "reloadStartAdd": "0",
+    "reloadStartTime": "0.9",
+    "reloadEndTime": "0.8"
   },
   "worldmodel": {
     "fbx": "fbx/FBX_Animator/w_sawnoffshotgun/w_sawnoffshotgun.fbx",
@@ -190,6 +195,34 @@
             "bolt_forward"
           ]
         }
+      },
+      "reload_start": {
+        "anim": "xanim_export/t7_viewmodels/ap9/vm_ap9_reload.XANIM_BIN",
+        "time_field": "reloadStartTime",
+        "events": {
+          "clip_out": [
+            "clip_out"
+          ],
+          "clip_in": [
+            "clip_in",
+            "clip_slap@0.3"
+          ]
+        },
+        "gdt_anim": "reloadStartAnim"
+      },
+      "reload_end": {
+        "anim": "xanim_export/t7_viewmodels/ap9/vm_ap9_reload.XANIM_BIN",
+        "time_field": "reloadEndTime",
+        "events": {
+          "clip_out": [
+            "clip_out"
+          ],
+          "clip_in": [
+            "clip_in",
+            "clip_slap@0.3"
+          ]
+        },
+        "gdt_anim": "reloadEndAnim"
       }
     }
   },
@@ -237,10 +270,6 @@
         "ads": true
       },
       {
-        "name": "reload",
-        "clip": "reload"
-      },
-      {
         "name": "raise",
         "clip": "deploy"
       },
@@ -268,6 +297,18 @@
       {
         "name": "inspect",
         "clip": "admire"
+      },
+      {
+        "name": "reload_start",
+        "clip": "reload_begin"
+      },
+      {
+        "name": "reload",
+        "clip": "reload_single"
+      },
+      {
+        "name": "reload_end",
+        "clip": "reload_finish"
       }
     ],
     "gdt_anims": {
@@ -285,7 +326,9 @@
       "dropAnim": "drop",
       "emptyDropAnim": "drop",
       "adsUpAnim": "ads_up",
-      "adsDownAnim": "ads_down"
+      "adsDownAnim": "ads_down",
+      "reloadStartAnim": "reload_start",
+      "reloadEndAnim": "reload_end"
     },
     "default_anim": "idle",
     "reload_sound_from_rust_events": true,
@@ -304,7 +347,8 @@
     "event_sounds": {
       "insert_shell": "sawnoff-shotgun-insert_shell-1",
       "reload_start": "sawnoff-shotgun-reload-start"
-    }
+    },
+    "_segmented_reload": "Ryan (2026-11-12): the pump's ammo jumped to full at once. Rust reloads shell by shell (fractionalReload): start 0.9 s, 0.578 s per shell (ammo added at the insert_ammo event, 0.148 s in), end 0.8 s."
   },
   "_draft": [
     "PIPELINE one-piece gun: barrel_mesh 'auto' (front slice of the gun; needs the batch 2 patch)",

@@ -70,8 +70,8 @@
     "ammoCountClipRelative": "1",
     "maxAmmo": "10",
     "startAmmo": "10",
-    "reloadTime": "5.8",
-    "reloadEmptyTime": "5.8",
+    "reloadTime": "0.488",
+    "reloadEmptyTime": "0.488",
     "damage": "42",
     "damage2": "31",
     "damage3": "21",
@@ -110,17 +110,22 @@
     "raiseTime": "1.6",
     "firstRaiseTime": "1.6",
     "emptyRaiseTime": "1.6",
-    "reloadAddTime": "1.86",
-    "reloadEmptyAddTime": "1.86",
-    "reloadQuickTime": "2.90",
-    "reloadQuickEmptyTime": "2.90",
-    "reloadQuickAddTime": "0.93",
+    "reloadAddTime": "0.192",
+    "reloadEmptyAddTime": "0.192",
+    "reloadQuickTime": "0.244",
+    "reloadQuickEmptyTime": "0.244",
+    "reloadQuickAddTime": "0.096",
     "reticleSide": "",
     "reticleCenter": "",
     "reticleSideSize": "0",
     "reticleCenterSize": "0",
     "moveSpeedScale": "1.0",
-    "shotCount": "14"
+    "shotCount": "14",
+    "segmentedReload": "1",
+    "reloadAmmoAdd": "1",
+    "reloadStartAdd": "0",
+    "reloadStartTime": "1.03",
+    "reloadEndTime": "1.09"
   },
   "worldmodel": {
     "fbx": "fbx/FBX_Animator/w_spas12/w_spas12.fbx",
@@ -206,6 +211,34 @@
             "bolt_forward"
           ]
         }
+      },
+      "reload_start": {
+        "anim": "xanim_export/t7_viewmodels/ap9/vm_ap9_reload.XANIM_BIN",
+        "time_field": "reloadStartTime",
+        "events": {
+          "clip_out": [
+            "clip_out"
+          ],
+          "clip_in": [
+            "clip_in",
+            "clip_slap@0.3"
+          ]
+        },
+        "gdt_anim": "reloadStartAnim"
+      },
+      "reload_end": {
+        "anim": "xanim_export/t7_viewmodels/ap9/vm_ap9_reload.XANIM_BIN",
+        "time_field": "reloadEndTime",
+        "events": {
+          "clip_out": [
+            "clip_out"
+          ],
+          "clip_in": [
+            "clip_in",
+            "clip_slap@0.3"
+          ]
+        },
+        "gdt_anim": "reloadEndAnim"
       }
     }
   },
@@ -251,10 +284,6 @@
         "ads": true
       },
       {
-        "name": "reload",
-        "clip": "reload"
-      },
-      {
         "name": "raise",
         "clip": "deploy"
       },
@@ -282,6 +311,18 @@
       {
         "name": "inspect",
         "clip": "admire"
+      },
+      {
+        "name": "reload_start",
+        "clip": "reload_begin"
+      },
+      {
+        "name": "reload",
+        "clip": "reload_single"
+      },
+      {
+        "name": "reload_end",
+        "clip": "reload_finish"
       }
     ],
     "gdt_anims": {
@@ -299,7 +340,9 @@
       "dropAnim": "drop",
       "emptyDropAnim": "drop",
       "adsUpAnim": "ads_up",
-      "adsDownAnim": "ads_down"
+      "adsDownAnim": "ads_down",
+      "reloadStartAnim": "reload_start",
+      "reloadEndAnim": "reload_end"
     },
     "default_anim": "idle",
     "reload_sound_from_rust_events": true,
@@ -319,7 +362,8 @@
       "insert_shell": "sawnoff-shotgun-insert_shell-1",
       "pump_back": "spas12-pump_back",
       "pump_forward": "spas12-pump_forward"
-    }
+    },
+    "_segmented_reload": "Ryan (2026-11-12): the pump's ammo jumped to full at once. Rust reloads shell by shell (fractionalReload): start 1.03 s, 0.488 s per shell (ammo added at the insert_ammo event, 0.192 s in), end 1.09 s."
   },
   "_draft": [
     "CHECK mesh spas12_mesh: guessed material spring (weak name match 0.33)",

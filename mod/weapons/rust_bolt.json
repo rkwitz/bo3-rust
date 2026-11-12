@@ -68,8 +68,8 @@
     "ammoCountClipRelative": "1",
     "maxAmmo": "10",
     "startAmmo": "10",
-    "reloadTime": "5",
-    "reloadEmptyTime": "5",
+    "reloadTime": "0.8664",
+    "reloadEmptyTime": "0.8664",
     "damage": "300",
     "damage2": "280",
     "damage3": "260",
@@ -108,11 +108,11 @@
     "raiseTime": "1",
     "firstRaiseTime": "1",
     "emptyRaiseTime": "1",
-    "reloadAddTime": "1.60",
-    "reloadEmptyAddTime": "1.60",
-    "reloadQuickTime": "2.50",
-    "reloadQuickEmptyTime": "2.50",
-    "reloadQuickAddTime": "0.80",
+    "reloadAddTime": "0.423",
+    "reloadEmptyAddTime": "0.423",
+    "reloadQuickTime": "0.433",
+    "reloadQuickEmptyTime": "0.433",
+    "reloadQuickAddTime": "0.211",
     "reticleSide": "",
     "reticleCenter": "",
     "reticleSideSize": "0",
@@ -121,7 +121,12 @@
     "boltAction": "1",
     "rechamberTime": "1.35",
     "rechamberBoltTime": "0.6",
-    "rechamberWhileAds": "1"
+    "rechamberWhileAds": "1",
+    "segmentedReload": "1",
+    "reloadAmmoAdd": "1",
+    "reloadStartAdd": "0",
+    "reloadStartTime": "1.236",
+    "reloadEndTime": "1.4"
   },
   "worldmodel": {
     "fbx": "fbx/FBX_Animator/w_bolt_rifle_rigged/w_bolt_rifle_rigged.fbx",
@@ -195,6 +200,34 @@
             "bolt_forward"
           ]
         }
+      },
+      "reload_start": {
+        "anim": "xanim_export/t7_viewmodels/ap9/vm_ap9_reload.XANIM_BIN",
+        "time_field": "reloadStartTime",
+        "events": {
+          "clip_out": [
+            "clip_out"
+          ],
+          "clip_in": [
+            "clip_in",
+            "clip_slap@0.3"
+          ]
+        },
+        "gdt_anim": "reloadStartAnim"
+      },
+      "reload_end": {
+        "anim": "xanim_export/t7_viewmodels/ap9/vm_ap9_reload.XANIM_BIN",
+        "time_field": "reloadEndTime",
+        "events": {
+          "clip_out": [
+            "clip_out"
+          ],
+          "clip_in": [
+            "clip_in",
+            "clip_slap@0.3"
+          ]
+        },
+        "gdt_anim": "reloadEndAnim"
       }
     }
   },
@@ -229,10 +262,6 @@
       {
         "name": "idle",
         "clip": "idle"
-      },
-      {
-        "name": "reload",
-        "clip": "reload"
       },
       {
         "name": "raise",
@@ -275,6 +304,18 @@
       {
         "name": "rechamber",
         "clip": "bolt_cycle"
+      },
+      {
+        "name": "reload_start",
+        "clip": "reload_begin"
+      },
+      {
+        "name": "reload",
+        "clip": "reload_single"
+      },
+      {
+        "name": "reload_end",
+        "clip": "reload_finish"
       }
     ],
     "gdt_anims": {
@@ -294,28 +335,41 @@
       "adsUpAnim": "ads_up",
       "adsDownAnim": "ads_down",
       "rechamberAnim": "rechamber",
-      "adsRechamberAnim": "rechamber"
+      "adsRechamberAnim": "rechamber",
+      "reloadStartAnim": "reload_start",
+      "reloadEndAnim": "reload_end"
     },
     "default_anim": "idle",
     "reload_sound_from_rust_events": true,
     "hip_offset": [
-      1.5,
+      4.0,
       0.0,
       -0.5
     ],
     "_hip_offset_bolt": "Ryan (2026-11-11): held too far from the player. Forward push 4 -> 1.5 in (the left hand reached 26 in out, other rifles ~22).",
-    "drop_bones": ["bullet_case"],
-    "park_bones": ["bullet"],
+    "drop_bones": [
+      "bullet_case"
+    ],
+    "park_bones": [
+      "bullet"
+    ],
     "_drop_bones": "The spare case sits 17 cm beside the gun in every Rust clip (Rust keeps it out of view); our camera showed it floating left in ADS. park_bones: the loose bullet sits inside the gun (reload end pose) outside the reload.",
+    "depth_squash": 0.625,
+    "_depth_squash": "Ryan (2026-11-12, twice): too far from the player. Rust squashes the Bolt to 0.35 view depth vs the SAR's 0.56 (prefab z scales), so it shows 1.6x bigger; the 2.5 in hip pull-in and -2.67 ADS pull are reverted in favour of this.",
     "_hip_offset": "Hip pose nudge in BO3 inches (+X forward/away, +Y left, +Z up) for non-ADS anims. Ryan saw too much of the gun at hip: pushed 4 in forward, 0.5 in down.",
-    "ads_offset": [-2.67, 0.0, 0.0],
+    "ads_offset": [
+      -2.0,
+      0.0,
+      0.0
+    ],
     "_ads_offset_rust": "Ryan (2026-11-12): too far / not wide enough in ADS. Rust's Bolt has the strongest ADS zoom (fieldOfViewOffset -40, zoomFactor 2.14 vs 1.67 on the AK/SAR): ads_offset scaled 40/30 (-2.67 in) and ADS focal length 17.9 * 2.14/1.67 = 23 mm.",
     "_ads_offset": "ADS pose nudge along the view axis (BO3 inches, negative = closer/bigger). Rust narrows its viewmodel FOV by 30 deg in ADS, which BO3 can't do, so the gun is pulled 2 in closer instead.",
     "event_sounds": {
       "boltback": "bolt-rifle-bolt-back",
       "boltforward": "bolt-rifle-bolt-forward",
       "insertbullet": "bolt-rifle-insert-bullet"
-    }
+    },
+    "_segmented_reload": "Ryan (2026-11-12): the pump's ammo jumped to full at once. Rust reloads shell by shell (fractionalReload): start 1.236 s, 0.8664 s per shell (ammo added at the insert_ammo event, 0.423 s in), end 1.4 s."
   },
   "_draft": [
     "PIPELINE one-piece gun: barrel_mesh 'auto' (front slice of the gun; needs the batch 2 patch)",
