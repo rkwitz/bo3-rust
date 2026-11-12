@@ -1,8 +1,13 @@
 // bo3-rust: Rust-style recoil, driven by script.
 //
 // Each shot from a weapon in get_rust_recoil_table() (generated into _bo3_rust_data.gsh by tools/build.py from
-// reference/rust/<weapon>/weapon_data.json) kicks the view by a random pitch/yaw in Rust's ranges, spread over
-// Rust's timeToTake with an ease-out, scaled by ADS and movement like Rust's RecoilProperties.
+// reference/rust/<weapon>/weapon_data.json) kicks the view like Rust's RecoilProperties, spread over Rust's
+// timeToTake with an ease-out, scaled by ADS and movement. Guns with a Rust spray pattern (AK, LR-300, MP5,
+// Thompson, Custom SMG) follow it shot by shot (get_rust_recoil_patterns()); it restarts after a pause in firing.
+// Other guns kick by a random pitch/yaw in Rust's ranges.
+//
+// Dvar bo3_rust_recoil_style: empty or "classic" = Rust's classic recoil with spray patterns (default),
+// "new" = Rust's newer random "nopattern" recoil (newRecoilOverride). Checked on every shot.
 // The weapon's own GDT view kick is set to zero, so this is the only camera recoil.
 //
 // Server frames are 0.05 s, so a 0.1 s timeToTake is applied in 2 steps. If that looks steppy, compare with GDT
@@ -29,12 +34,15 @@
 #define R_MOVE_PENALTY	6
 #define BO3R_FRAME	0.05
 #define BO3R_RUN_SPEED		190.0
+#define BO3R_PATTERN_RESET_MS	300	// a pause this long between shots restarts the spray pattern
 
 REGISTER_SYSTEM( "bo3_rust_recoil", &__init__, undefined )
 
 function __init__()
 {
 	level.bo3_rust_recoil = get_rust_recoil_table();
+	level.bo3_rust_recoil_new = get_rust_recoil_table_new();
+	level.bo3_rust_recoil_patterns = get_rust_recoil_patterns();
 	callback::on_spawned( &on_player_spawned );
 }
 
@@ -76,17 +84,50 @@ function on_player_spawned()
 		{
 			continue;
 		}
-		self thread kick( level.bo3_rust_recoil[ name ] );
+		// shot count for the spray pattern: restarts on a new weapon or after a pause
+		now = GetTime();
+		if ( !isdefined( self.bo3_rust_shot_time ) || now - self.bo3_rust_shot_time > BO3R_PATTERN_RESET_MS
+			|| self.bo3_rust_shot_weapon !== name )
+		{
+			self.bo3_rust_shots = 0;
+		}
+		self.bo3_rust_shot_time = now;
+		self.bo3_rust_shot_weapon = name;
+		self.bo3_rust_shots++;
+
+		if ( GetDvarString( "bo3_rust_recoil_style" ) == "new" )
+		{
+			self thread kick( level.bo3_rust_recoil_new[ name ], undefined, 0 );
+		}
+		else
+		{
+			self thread kick( level.bo3_rust_recoil[ name ], level.bo3_rust_recoil_patterns[ name ], self.bo3_rust_shots );
+		}
 	}
 }
 
-function kick( r )
+// r: recoil row. pattern: undefined, or Rust's spray pattern as [yaw1, pitch1, yaw2, pitch2, ...] per-shot kicks.
+// shot: 1 for the first shot of a spray. Past the end of the pattern the last shot's kick repeats.
+function kick( r, pattern, shot )
 {
 	self endon( "disconnect" );
 	self endon( "death" );
 
-	pitch = RandomFloatRange( r[ R_PITCH_MIN ], r[ R_PITCH_MAX ] );
-	yaw = RandomFloatRange( r[ R_YAW_MIN ], r[ R_YAW_MAX ] );
+	if ( isdefined( pattern ) && pattern.size >= 2 )
+	{
+		i = shot - 1;
+		if ( i > pattern.size / 2 - 1 )
+		{
+			i = Int( pattern.size / 2 ) - 1;
+		}
+		yaw = pattern[ i * 2 ];
+		pitch = pattern[ i * 2 + 1 ];
+	}
+	else
+	{
+		pitch = RandomFloatRange( r[ R_PITCH_MIN ], r[ R_PITCH_MAX ] );
+		yaw = RandomFloatRange( r[ R_YAW_MIN ], r[ R_YAW_MAX ] );
+	}
 
 	scale = 1.0;
 	if ( self PlayerADS() > 0.5 )
@@ -115,8 +156,8 @@ function kick( r )
 		part = eased - done;
 		done = eased;
 		angles = self GetPlayerAngles();
-		// Rust's negative pitch is "up"; so is BO3's.
-		self SetPlayerAngles( ( angles[0] + pitch * part, angles[1] + yaw * part, angles[2] ) );
+		// Rust's negative pitch is "up"; so is BO3's. Rust's positive yaw is right, BO3's is left.
+		self SetPlayerAngles( ( angles[0] + pitch * part, angles[1] - yaw * part, angles[2] ) );
 		if ( i < steps )
 		{
 			wait BO3R_FRAME;
