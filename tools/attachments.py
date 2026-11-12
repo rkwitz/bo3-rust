@@ -269,6 +269,29 @@ def silenced_sounds(cfg: dict, w: dict, stage: Path, mod_name: str, write_aliase
                          "lastShotSound": a("npc"), "lastShotSoundPlayer": a("plr")}}
 
 
+def weaponfull_zone(stage: Path, weapons: list[dict], extra: list[str]) -> None:
+    """Zone lines for guns that take attachments must be `weaponfull,<asset>`, not `weapon,<asset>`: a plain
+    `weapon` line links the gun without its attachment variants, so in game weapon.supportedattachments is empty and
+    GetWeapon( gun, attachments ) gives the bare gun (ModmeWiki "Setting Up Weapon Attachments"; Ryan's 2026-11-12
+    logs: "supports 0" for every Rust gun). Rewrites the staged zones in place."""
+    cfg = load()
+    assets = {w["asset"] for w in weapons if allowed(cfg, w["rust_weapon"])}
+    assets |= {ln.split(",", 1)[1] for ln in extra if ln.startswith("weapon,")}  # dualoptic_* alt weapons
+    for z in sorted((stage / "zone_source").glob("*.zone")):
+        raw = z.read_bytes().decode("latin-1")  # keep the zone's own line endings
+        nl = "\r\n" if "\r\n" in raw else "\n"
+        lines = raw.split(nl)
+        n = 0
+        for i, ln in enumerate(lines):
+            s = ln.strip()
+            if s.startswith("weapon,") and s.split(",", 1)[1].strip() in assets:
+                lines[i] = ln.replace("weapon,", "weaponfull,", 1)
+                n += 1
+        if n:
+            z.write_text(nl.join(lines), encoding="latin-1", newline="")
+            print(f"   {z.name}: {n} gun lines -> weaponfull (attachment variants)")
+
+
 def main() -> int:
     cfg = load()
     print(f"effects from: {cfg['_source']}")
