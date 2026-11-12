@@ -685,9 +685,11 @@ def patch_zm_weapons(bo3: Path, stage: Path) -> None:
             # bo3_rust_wall_models 0 brings the stock behaviour back.
             show = 'GetDvarString( "bo3_rust_wall_models" ) == "0"'
             for old, new in (
-                ("\t\ttarget_model Hide();", f"\t\tif ( {show} ) target_model Hide(); // bo3-rust: wall guns visible"),
-                ("\t\t\tstruct.models[localClientNum] hide();",
-                 f"\t\t\tif ( {show} ) struct.models[localClientNum] hide(); // bo3-rust: wall guns visible"),
+                # stock _zm_weapons.csc has "target_model Hide();" twice: anchor on the line after it
+                (nl + "\t\ttarget_model Hide();" + nl + "\t\ttarget_model.parent_struct",
+                 nl + f"\t\tif ( {show} ) target_model Hide(); // bo3-rust: wall guns visible" + nl + "\t\ttarget_model.parent_struct"),
+                ("parent_struct.angles;" + nl + "\t\t\tstruct.models[localClientNum] hide();",
+                 "parent_struct.angles;" + nl + f"\t\t\tif ( {show} ) struct.models[localClientNum] hide(); // bo3-rust: wall guns visible"),
             ):
                 if text.count(old) != 1:
                     raise SystemExit(f"{src.name}: wall model anchor not found exactly once: {old.strip()}")
