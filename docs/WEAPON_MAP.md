@@ -18,11 +18,11 @@ launcher), then fire rate and feel. A Rust gun only shows up in game once it's b
 | M1911 | `pistol_m1911` (unverified) | start weapon | Semi-Automatic Pistol (`rust_sap`) | yes | Chronicles start pistol |
 | Mauser C96 | `pistol_c96` (unverified) | box only | Prototype 17 (`rust_p17`) | not yet | Fast semi pistol |
 | Kuda | `smg_standard` | yes | Custom SMG (`rust_csmg`) | yes | Starter SMG |
-| VMP | `smg_versatile` | yes | Uzi (`rust_uzi`) | not yet | Compact fast SMG |
+| VMP | `smg_versatile` | yes | Thompson (`rust_thompson`) | yes | Compact fast SMG (Uzi dropped: hidden Rust item) |
 | Vesper | `smg_fastfire` | yes | MP5A4 (`rust_mp5`) | yes | Highest fire rate SMG |
 | Pharo | `smg_burst` | box only | Prototype 17 (`rust_p17`) | not yet | Fast handgun-class, closest burst feel |
 | Weevil | `smg_capacity` | box only | Custom SMG (`rust_csmg`) | yes | Big-mag SMG |
-| Bootlegger | `smg_sten` | yes | T1 SMG (`rust_t1smg`) | not yet | Crude, slower SMG |
+| Bootlegger | `smg_sten` | yes | T1 SMG (`rust_t1smg`) | yes | Crude, slower SMG |
 | M1927 | `smg_thompson` | yes | Thompson (`rust_thompson`) | yes | Direct match |
 | MP40 | `smg_mp40` | yes | MP5A4 (`rust_mp5`) | yes | German SMG for German SMG |
 | PPSh-41 | `smg_ppsh` | box only | MP5A4 (`rust_mp5`) | yes | Very fast SMG |
@@ -36,14 +36,14 @@ launcher), then fire rate and feel. A Rust gun only shows up in game once it's b
 | Peacekeeper MK2 | `ar_peacekeeper` | box only | LR-300 Assault Rifle (`rust_lr300`) | yes | AR/SMG hybrid |
 | FFAR | `ar_famas` | box only | LR-300 Assault Rifle (`rust_lr300`) | yes | Fast-firing AR |
 | M1 Garand | `ar_garand` | box only | SKS (`rust_sks`) | yes | Classic semi-auto rifle |
-| M16 | `ar_m16` (unverified) | yes | M16A2 (`rust_m16a2`) | not yet | M16 for M16 |
+| M16 | `ar_m16` (unverified) | yes | M39 Rifle (`rust_m39`) | yes | M16 burst -> M39 (M16A2 dropped: hidden Rust item) |
 | M14 | `ar_m14` (unverified) | yes | Semi-Automatic Rifle (`rust_sar`) | yes | Semi-auto rifle |
 | Galil | `ar_galil` (unverified) | box only | Assault Rifle (`rust_ak`) | yes | AK-family AR |
 | KRM-262 | `shotgun_pump` | yes | Pump Shotgun (`rust_pump`) | yes | Direct match |
 | Argus | `shotgun_precision` | box only | Double Barrel Shotgun (`rust_db`) | yes | Slow, hard-hitting shotgun |
 | 205 Brecci | `shotgun_semiauto` | box only | Spas-12 Shotgun (`rust_spas12`) | yes | Semi-auto shotgun |
 | Haymaker 12 | `shotgun_fullauto` | box only | M4 Shotgun (`rust_m4`) | not yet | Fastest shotgun |
-| Banshii | `shotgun_energy` | box only | Blunderbuss (`rust_blunderbuss`) | not yet | Odd single-shot special |
+| Banshii | `shotgun_energy` | box only | Double Barrel Shotgun (`rust_db`) | yes | Odd single-shot special |
 | Olympia | `shotgun_olympia` (unverified) | yes | Double Barrel Shotgun (`rust_db`) | yes | Double barrel for double barrel |
 | Dingo | `lmg_light` | box only | M249 (`rust_m249`) | yes | Light LMG |
 | Dredge | `lmg_cqb` | box only | HMLMG (`rust_hmlmg`) | not yet | Mobile LMG |
@@ -67,7 +67,7 @@ the box picks up a change within a second).
 | `both` | Rust guns and the map's normal BO3 box |
 | `bo3` | The map's normal BO3 box |
 
-Rust guns in the box (when built): Revolver, Python Revolver, M92 Pistol, Prototype 17, High Caliber Revolver, Eoka Pistol, Custom SMG, Thompson, MP5A4, Pump Shotgun, Double Barrel Shotgun, Waterpipe Shotgun, Spas-12 Shotgun, M4 Shotgun, Semi-Automatic Rifle, SKS, M39 Rifle, Assault Rifle, LR-300 Assault Rifle, HMLMG, M249, Bolt Action Rifle, L96 Rifle, Crossbow, Compound Bow, Nailgun, Multiple Grenade Launcher, Rocket Launcher, Flame Thrower, Minigun, M16A2, T1 SMG, Uzi, Blunderbuss, Krieg Shotgun, Hunting Bow, Legacy Bow, Mini Crossbow, Speargun, Blowpipe, Military Flamethrower, Homing Missile Launcher.
+Rust guns in the box (when built): Revolver, Python Revolver, M92 Pistol, Prototype 17, High Caliber Revolver, Custom SMG, Thompson, MP5A4, Pump Shotgun, Double Barrel Shotgun, Waterpipe Shotgun, Spas-12 Shotgun, M4 Shotgun, Semi-Automatic Rifle, SKS, M39 Rifle, Assault Rifle, LR-300 Assault Rifle, HMLMG, M249, Bolt Action Rifle, L96 Rifle, Crossbow, Nailgun, Multiple Grenade Launcher, Rocket Launcher, Minigun, T1 SMG, Krieg Shotgun, Mini Crossbow, Speargun, Blowpipe, Homing Missile Launcher.
 
 The Semi-Automatic Pistol is the starting pistol, so it isn't in the box.
 
