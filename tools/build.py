@@ -330,6 +330,8 @@ def build_weapon(w: dict, bo3: Path, mod_name: str, stage: Path, blender: Path) 
         out_entries.append((ename, gdf if egdf == "_weapon_" else egdf, ef))
         if egdf == "_weapon_":
             ATT_ZONE.append(f"weapon,{ename}")
+        else:
+            ATT_ZONE.append(f"attachmentunique,{ename}")
     gdir = stage / "source_data"
     gdir.mkdir(parents=True, exist_ok=True)
     (gdir / f"{name}.gdt").write_text(gdt_text(out_entries), encoding="latin-1", newline="")
