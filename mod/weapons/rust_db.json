@@ -306,8 +306,9 @@
     "hip_offset": [
       4.0,
       0.0,
-      -0.5
+      -8.0
     ],
+    "_hip_offset_db": "Ryan (2026-11-11): held way too high. Hands sat ~7.5 in above the other shotguns (pump/spas/waterpipe), so 7.5 in lower.",
     "_hip_offset": "Hip pose nudge in BO3 inches (+X forward/away, +Y left, +Z up) for non-ADS anims. Ryan saw too much of the gun at hip: pushed 4 in forward, 0.5 in down.",
     "ads_offset": [
       -2.0,

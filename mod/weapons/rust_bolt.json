@@ -296,10 +296,13 @@
     "default_anim": "idle",
     "reload_sound_from_rust_events": true,
     "hip_offset": [
-      4.0,
+      1.5,
       0.0,
       -0.5
     ],
+    "_hip_offset_bolt": "Ryan (2026-11-11): held too far from the player. Forward push 4 -> 1.5 in (the left hand reached 26 in out, other rifles ~22).",
+    "drop_bones": ["bullet_case"],
+    "_drop_bones": "The spare case sits 17 cm beside the gun in every Rust clip (Rust keeps it out of view); our camera showed it floating left in ADS. The loose bullet is parked inside the gun outside the reload (park_clip, automatic).",
     "_hip_offset": "Hip pose nudge in BO3 inches (+X forward/away, +Y left, +Z up) for non-ADS anims. Ryan saw too much of the gun at hip: pushed 4 in forward, 0.5 in down.",
     "ads_offset": [
       -2.0,

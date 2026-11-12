@@ -296,9 +296,13 @@ def build(cfg: dict) -> dict:
                     hit = cfg["materials"].get("@" + sname.split(".")[0])
                     if hit:
                         slot_mi[si] = mat(hit)
+            drop = set(cfg.get("drop_bones") or []) if fi != 0 else set()
             for tri in me["tris"]:
                 if sliver(tri, me["verts"]):
                     continue  # zero-UV-area slivers make the linker warn "Texture stretching"
+                if drop and all(me["verts"][vi]["w"] and max(me["verts"][vi]["w"], key=lambda x: x[1])[0] in drop
+                                for vi, _, _ in tri["c"]):
+                    continue  # rust_anims.drop_bones: parts Rust keeps out of view (Bolt Action's spare case)
                 cs = []
                 for vi, n, uv in reversed(tri["c"]):  # CoD winds clockwise
                     cs.append({"vert": v0 + vi, "normal": tuple(sp.dir(blender_dir_to_unity(n))), "color": (255, 255, 255, 255),
@@ -413,12 +417,31 @@ def build(cfg: dict) -> dict:
 
     part_names = keep_ap9 + [b["name"] for b in bones[1:]]
     clips, report = {}, {"anims": {}, "events": {}}
+    animated = {}  # clip -> gun bone paths it animates
     for cname, path in cfg["clips"].items():
         clip = U.load_clip(path)
         frames, fps = U.sample(clip, gav)
         frames_h, _ = U.sample(clip, hav)
         frames = [(f, frames_h[i] if i < len(frames_h) else None) for i, f in enumerate(frames)]
         clips[cname] = (frames, fps, U.events(clip))
+        gnames = U.tos(gav)
+        animated[cname] = {gnames[h] for h, _, _ in U.bindings_layout(clip) if h in gnames}
+
+    # Bones only the reload moves (Bolt Action's loose bullet and case) sit at the Avatar rest in every other clip,
+    # which can be outside the gun (floating bullets beside the ADS view). Unity hides them some other way; here they
+    # take the reload's last-frame pose (loaded, inside the gun) in every clip that doesn't animate them.
+    park = cfg.get("park_clip")
+    if park in clips:
+        idle_set = animated.get(cfg.get("idle_clip", "idle"), set())
+        parked = sorted(animated[park] - idle_set)
+        last = clips[park][0][-1][0]
+        for cname, (frames, fps, evs) in clips.items():
+            for b in parked:
+                if b not in animated[cname] and b in last:
+                    for f in frames:
+                        f[0][b] = last[b]
+        if parked:
+            print("   parked at the reload's end pose outside the reload: " + ", ".join(b.split("/")[-1] for b in parked))
 
     def ads_delta_from_aim():
         """Rust's IronSights moves the viewmodel so its aim point sits on the camera axis, looking along the
