@@ -274,6 +274,12 @@ def build_weapon(w: dict, bo3: Path, mod_name: str, stage: Path, blender: Path) 
         default = f"vm_{name}_{ra.get('default_anim', 'idle')}"
         anim_fields = {k: default for k, v in stock.items() if v.lower().startswith("vm_") and v not in additive}
         anim_fields.update({k: f"vm_{name}_{v}" for k, v in ra["gdt_anims"].items()})
+        # Sprint slots filled with the idle clip play it in the stock sprint times (loop 0.575 s), i.e. the Rust
+        # idle sped up 3-10x: the Semi-Auto Pistol visibly twitched in the hand while running (Ryan, 2026-11-12).
+        # Play it at its own speed instead.
+        idle_len = ((rust_report or {}).get("anims", {}).get(ra.get("default_anim", "idle")) or {}).get("length")
+        if idle_len and "sprintLoopAnim" not in ra["gdt_anims"] and anim_fields.get("sprintLoopAnim") == default:
+            anim_fields["sprintLoopTime"] = f"{idle_len:.3f}"
         kept = sorted(k for k, v in stock.items() if v in additive)
         print(f"   kept stock additive anims for: {', '.join(kept)}")
     if wout:
