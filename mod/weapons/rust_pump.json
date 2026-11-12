@@ -61,8 +61,8 @@
     "clipName": "rust_pump",
     "weaponClass": "spread",
     "fireType": "Single Shot",
-    "fireTime": "1.1",
-    "lastFireTime": "1.1",
+    "fireTime": "0.25",
+    "lastFireTime": "0.25",
     "clipSize": "8",
     "ammoCountClipRelative": "1",
     "maxAmmo": "10",
@@ -122,7 +122,11 @@
     "reloadAmmoAdd": "1",
     "reloadStartAdd": "0",
     "reloadStartTime": "0.9",
-    "reloadEndTime": "0.8"
+    "reloadEndTime": "0.8",
+    "boltAction": "1",
+    "rechamberTime": "0.9",
+    "rechamberBoltTime": "0.43",
+    "rechamberWhileAds": "1"
   },
   "worldmodel": {
     "fbx": "fbx/FBX_Animator/w_sawnoffshotgun/w_sawnoffshotgun.fbx",
@@ -263,12 +267,14 @@
       },
       {
         "name": "fire",
-        "clip": "fire-1"
+        "clip": "fire-1",
+        "end": 0.25
       },
       {
         "name": "fire_ads",
         "clip": "fire_ADS",
-        "ads": true
+        "ads": true,
+        "end": 0.25
       },
       {
         "name": "raise",
@@ -310,6 +316,19 @@
       {
         "name": "reload_end",
         "clip": "reload_finish"
+      },
+      {
+        "name": "rechamber",
+        "clip": "fire-1",
+        "start": 0.25,
+        "end": 1.15
+      },
+      {
+        "name": "rechamber_ads",
+        "clip": "fire_ADS",
+        "start": 0.25,
+        "end": 1.15,
+        "ads": true
       }
     ],
     "gdt_anims": {
@@ -329,7 +348,9 @@
       "adsUpAnim": "ads_up",
       "adsDownAnim": "ads_down",
       "reloadStartAnim": "reload_start",
-      "reloadEndAnim": "reload_end"
+      "reloadEndAnim": "reload_end",
+      "rechamberAnim": "rechamber",
+      "adsRechamberAnim": "rechamber_ads"
     },
     "default_anim": "idle",
     "reload_sound_from_rust_events": true,
@@ -349,7 +370,8 @@
       "insert_shell": "sawnoff-shotgun-insert_shell-1",
       "reload_start": "sawnoff-shotgun-reload-start"
     },
-    "_segmented_reload": "Ryan (2026-11-12): the pump's ammo jumped to full at once. Rust reloads shell by shell (fractionalReload): start 0.9 s, 0.578 s per shell (ammo added at the insert_ammo event, 0.148 s in), end 0.8 s."
+    "_segmented_reload": "Ryan (2026-11-12): the pump's ammo jumped to full at once. Rust reloads shell by shell (fractionalReload): start 0.9 s, 0.578 s per shell (ammo added at the insert_ammo event, 0.148 s in), end 0.8 s.",
+    "_pump_split": "Ryan (2026-11-12): a shot pressed while pumping was saved and fired after. fire-1/fire_ADS are cut into the shot (0-0.25 s) and the pump (0.25-1.15 s, pump action at 0.56 s) and the gun is a BO3 bolt action like the Bolt: fireTime 0.25 + rechamberTime 0.9 = 1.15 s, about Rust's 55 rpm."
   },
   "_draft": [
     "PIPELINE one-piece gun: barrel_mesh 'auto' (front slice of the gun; needs the batch 2 patch)",

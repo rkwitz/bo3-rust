@@ -121,7 +121,12 @@
     "reticleCenter": "",
     "reticleSideSize": "0",
     "reticleCenterSize": "0",
-    "moveSpeedScale": "1.0"
+    "moveSpeedScale": "1.0",
+    "adsSwayMaxAngle": "0",
+    "adsSwayPitchScale": "0",
+    "adsSwayYawScale": "0",
+    "adsSwayHorizScale": "0",
+    "adsSwayVertScale": "0"
   },
   "worldmodel": {
     "fbx": "fbx/FBX_Animator/w_mp5_rigged/w_mp5_rigged.fbx",
@@ -318,5 +323,6 @@
   "_draft": [
     "PIPELINE one-piece gun: barrel_mesh 'auto' (front slice of the gun; needs the batch 2 patch)",
     "PIPELINE rust_anims.event_sounds maps clip events to WAVs; build_sounds must apply it"
-  ]
+  ],
+  "_ads_sway": "Ryan (2026-11-12): in ADS the back of the MP5 lagged behind the front when moving the mouse. That is BO3's ADS sway (gun turns up to 0.7 deg against the view, about the viewmodel origin); with the MP5's big rear sight close to the eye it shows as the rear lagging. ADS sway off for this gun."
 }
