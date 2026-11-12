@@ -141,13 +141,17 @@ KNOWN = {
 # Projectile models (arrows, nails, darts, spears ...) for tools/extract_rust.py --projectiles:
 # name -> container prefix in content.bundle. Written to reference/rust/_projectiles/<name>/.
 PROJECTILE_MODELS = {
-    "arrows": "assets/prefabs/ammo/arrow/",
-    "nails": "assets/prefabs/ammo/nails/",
-    "darts": "assets/prefabs/ammo/dart/",
-    "speargun_spears": "assets/prefabs/ammo/speargun/",
-    "crossbow_bolt": "assets/prefabs/weapons/crossbow/",
-    "rockets": "assets/prefabs/ammo/rocket/",
-    "grenade_launcher": "assets/prefabs/ammo/40mmgrenade/",
+    "arrows": ["assets/prefabs/weapons/bow/arrow new/model/", "assets/prefabs/weapons/bow/arrow heads/",
+               "assets/prefabs/weapons/bow/model/w_wood_arrow.fbx", "assets/prefabs/weapons/bow/model/w_stone_arrow.fbx",
+               "assets/prefabs/weapons/bow/model/w_metal_arrow.fbx"],
+    "nails": ["assets/prefabs/weapons/nailgun/model/nail_projectile.fbx"],
+    "darts": ["assets/prefabs/weapons/blowpipe/blow darts/"],
+    "speargun_spears": ["assets/prefabs/weapons/speargun/models/w_speargunammo.fbx",
+                        "assets/prefabs/weapons/speargun/models/v_speargunammo.fbx"],
+    "crossbow_bolt": ["assets/prefabs/weapons/crossbow/"],
+    "mini_crossbow_bolt": ["assets/prefabs/weapons/mini crossbow/model/w_minicrossbow_bolt.fbx",
+                           "assets/prefabs/weapons/mini crossbow/model/v_minicrossbow_bolt.fbx"],
+    "rockets": ["assets/prefabs/ammo/rocket/"],
 }
 
 PATHID_RE = re.compile(r"@(-?\d+)\.json$")
@@ -440,10 +444,14 @@ def extract_projectiles(verbose: bool = False) -> int:
     work = base / "_work"
     (work / "cache").mkdir(parents=True, exist_ok=True)
     studio = Studio(find_studio(), work / "cache", verbose)
-    for name, prefix in PROJECTILE_MODELS.items():
-        print(f"[projectiles] {name}: {prefix}")
-        rows = [r for r in studio.asset_list(content, work, prefix) if r.get("Container", "").lower().startswith(prefix)]
-        meshes = [r for r in rows if r["Type"] == "Mesh"]
+    for name, prefixes in PROJECTILE_MODELS.items():
+        print(f"[projectiles] {name}: {', '.join(prefixes)}")
+        rows = [r for r in studio.asset_list(content, work, ",".join(prefixes))
+                if r.get("Container", "").lower().startswith(tuple(prefixes))]
+        # the flying models only: no collision meshes or break-apart gibs
+        meshes = [r for r in rows if r["Type"] == "Mesh"
+                  and not any(k in r["Name"].lower() for k in ("_col", "part0", "gib"))
+                  and "_gibs" not in r.get("Container", "").lower()]
         if name == "crossbow_bolt":  # only the bolt, not the crossbow itself
             meshes = [r for r in meshes if "bolt" in r["Name"].lower() or "arrow" in r["Name"].lower()]
         mats = [r for r in rows if r["Type"] == "Material"]
