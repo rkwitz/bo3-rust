@@ -77,4 +77,10 @@ LANG_ENGLISH        "T1 SMG"
 REFERENCE           RUST_BLUNDERBUSS
 LANG_ENGLISH        "Blunderbuss"
 
+REFERENCE           RUST_EOKA
+LANG_ENGLISH        "Eoka Pistol"
+
+REFERENCE           RUST_HBOW
+LANG_ENGLISH        "Hunting Bow"
+
 ENDMARKER

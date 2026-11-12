@@ -472,7 +472,9 @@ def mesh_slots(ref: Path, kind: str) -> dict:
 
 def recoil_values(r: dict) -> list[float]:
     """One Rust RecoilProperties -> [pitch_min, pitch_max, yaw_min, yaw_max, time_to_take, ads_scale, movement_penalty].
-    Rust degrees: negative pitch is up, positive yaw is right."""
+    Rust degrees: negative pitch is up, positive yaw is right. A gun with no RecoilProperties (Eoka) kicks 0."""
+    if not r:
+        return [0.0, 0.0, 0.0, 0.0, 0.1, 1.0, 0.0]
     lo, hi = sorted((r["recoilPitchMin"], r["recoilPitchMax"]))
     ylo, yhi = sorted((r["recoilYawMin"], r["recoilYawMax"]))
     t = (r["timeToTakeMin"] + r["timeToTakeMax"]) / 2
@@ -500,7 +502,7 @@ def recoil_pattern(r: dict) -> list[float]:
     yawCurve/pitchCurve give the pattern's position after shot n at t = n / shotsUntilMax, scaled by
     recoilYawMax/recoilPitchMax (checked against the known AK spray: same shape and width/height ratio).
     Returns the per-shot kicks [yaw1, pitch1, yaw2, pitch2, ...] in Rust degrees, or [] for random recoil."""
-    if not r.get("useCurves") or r.get("curvesAsScalar"):
+    if not r or not r.get("useCurves") or r.get("curvesAsScalar"):
         return []
     n = max(int(r.get("shotsUntilMax") or 0), 1)
     pos = [(eval_curve(r["yawCurve"], i / n) * r["recoilYawMax"], eval_curve(r["pitchCurve"], i / n) * r["recoilPitchMax"])
