@@ -741,8 +741,37 @@ def controllers_pass(weapons: list[str], verbose: bool = False) -> int:
               + (f" (override of {info['base_controller']})" if info["base_controller"] else "")
               + f", Avatar {info['avatar']['name']} ({info['avatar']['container']}), {len(info['clips'])} clips, "
               f"{len(need)} newly dumped: " + ", ".join(sorted({c['name'] for c in info['clips']})))
+    # Guns whose viewmodel Animator borrows another gun's Avatar (Prototype 17 -> v_semi_pistol, M4 -> v_spas12): the
+    # Avatar's own model is the other gun's mesh, so FBX-export the prefab's Animator instead (its own meshes on the
+    # borrowed skeleton). Its refs cross into content.bundle, so the CLI needs both bundles in one folder: copied into
+    # build/ for the export and deleted after (the Rust install is only read).
+    borrowed = {w: i for w, i in found.items() if w in weapons
+                and Path((i["avatar"]["container"] or "").replace("\\", "/")).stem.lower() != i["animator"].split("/")[-1].lower()
+                and not (REPO / "reference" / "rust" / w / "fbx" / "FBX_Animator" / i["animator"].split("/")[-1]).exists()}
+    if borrowed:
+        both = work / "bundles"
+        both.mkdir(parents=True, exist_ok=True)
+        for b in ("assetscenes.bundle", "content.bundle"):
+            shutil.copyfile(shared / b, both / b)
+        tmp = work / "prefab_fbx"
+        studio.run(both, tmp, "-m", "animator", "--filter-by-pathid",
+                   ",".join(i["animator_pathid"] for i in borrowed.values()), "--fbx-animation", "skip", "-r")
+        for w, i in borrowed.items():
+            name = i["animator"].split("/")[-1]
+            src = tmp / "FBX_Animator" / name
+            if src.exists():
+                dst = REPO / "reference" / "rust" / w / "fbx" / "FBX_Animator" / name
+                shutil.rmtree(dst, ignore_errors=True)
+                shutil.copytree(src, dst)
+                print(f"{w}: prefab Animator {name} (own meshes on the {info_name(i)} skeleton) -> {dst.relative_to(REPO)}")
+            else:
+                print(f"{w}: prefab Animator {name} not exported")
     shutil.rmtree(work, ignore_errors=True)
     return 0
+
+
+def info_name(i: dict) -> str:
+    return Path((i["avatar"]["container"] or "").replace("\\", "/")).stem
 
 
 def extract_all(verbose: bool = False, force: bool = False) -> int:
