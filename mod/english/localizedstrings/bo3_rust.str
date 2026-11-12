@@ -71,14 +71,8 @@ LANG_ENGLISH        "Nailgun"
 REFERENCE           RUST_HCREVOLVER
 LANG_ENGLISH        "High Caliber Revolver"
 
-REFERENCE           RUST_M16A2
-LANG_ENGLISH        "M16A2"
-
 REFERENCE           RUST_T1SMG
 LANG_ENGLISH        "T1 SMG"
-
-REFERENCE           RUST_UZI
-LANG_ENGLISH        "Uzi"
 
 REFERENCE           RUST_BLUNDERBUSS
 LANG_ENGLISH        "Blunderbuss"

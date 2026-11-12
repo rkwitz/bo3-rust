@@ -33,9 +33,7 @@
     "rust_rocket":    { "display": "Rocket Launcher",        "rust_ref": "rocket_launcher",  "class": "launcher","in_box": true },
     "rust_flamer":    { "display": "Flame Thrower",          "rust_ref": "flamethrower",     "class": "special", "in_box": true },
     "rust_minigun":   { "display": "Minigun",                "rust_ref": "minigun",          "class": "mg",      "in_box": true },
-    "rust_m16a2":     { "display": "M16A2",                  "rust_ref": "m16a2",            "class": "rifle",   "in_box": true },
     "rust_t1smg":     { "display": "T1 SMG",                 "rust_ref": "t1_smg",           "class": "smg",     "in_box": true },
-    "rust_uzi":       { "display": "Uzi",                    "rust_ref": "uzi",              "class": "smg",     "in_box": true },
     "rust_blunderbuss":{ "display": "Blunderbuss",           "rust_ref": "blunderbuss",      "class": "shotgun", "in_box": true },
     "rust_kriegshotgun":{ "display": "Krieg Shotgun",        "rust_ref": "krieg_shotgun",    "class": "shotgun", "in_box": true },
     "rust_hbow":      { "display": "Hunting Bow",            "rust_ref": "hunting_bow",      "class": "special", "in_box": true, "projectile": "arrow" },
@@ -99,7 +97,9 @@
     "toolgun": "developer tool",
     "shields": "wooden/metal/improvised/reinforced shields: BO3's riot shield is a map buildable; later if wanted",
     "tools": "hammer, building planner, binoculars, medical items, fishing rod, keycards etc. aren't weapons",
-    "mortar / deployable siege explosives": "deployables, not hand weapons"
+    "mortar / deployable siege explosives": "deployables, not hand weapons",
+    "m16a2": "hidden Rust item (token rifle.m16, named LR-300); Ryan dropped it 2026-11-12",
+    "uzi": "hidden Rust item (smg.uzi); Ryan dropped it 2026-11-12"
   },
 
   "_bo3_comment": "Every BO3 zombies gun (stock maps and DLC) -> closest Rust gun, by role first (pistol, SMG, AR, DMR, shotgun, LMG, sniper, launcher), then fire rate and feel. 'wall' = known wall buy on at least one stock map (from memory of the maps, to be confirmed in game: the mod logs any wall buy it has no Rust gun for). Box-only guns are mapped too so 'counterpart' lookups work for anything (e.g. a map that puts one on a wall). Names marked 'unverified' are internal names we haven't seen in the Mod Tools tables yet. Wonder weapons, equipment and melee are not guns and stay BO3.",
@@ -114,7 +114,7 @@
     "pistol_c96":         { "bo3": "Mauser C96",     "wall": false,   "rust": "rust_p17",      "why": "Fast semi pistol", "unverified": true },
 
     "smg_standard":       { "bo3": "Kuda",           "wall": true,    "rust": "rust_csmg",     "why": "Starter SMG" },
-    "smg_versatile":      { "bo3": "VMP",            "wall": true,    "rust": "rust_uzi",      "why": "Compact fast SMG" },
+    "smg_versatile":      { "bo3": "VMP",            "wall": true,    "rust": "rust_thompson", "why": "Compact fast SMG (Uzi dropped: hidden Rust item)" },
     "smg_fastfire":       { "bo3": "Vesper",         "wall": true,    "rust": "rust_mp5",      "why": "Highest fire rate SMG" },
     "smg_burst":          { "bo3": "Pharo",          "wall": false,   "rust": "rust_p17",      "why": "Fast handgun-class, closest burst feel" },
     "smg_capacity":       { "bo3": "Weevil",         "wall": false,   "rust": "rust_csmg",     "why": "Big-mag SMG" },
@@ -133,7 +133,7 @@
     "ar_peacekeeper":     { "bo3": "Peacekeeper MK2","wall": false,   "rust": "rust_lr300",    "why": "AR/SMG hybrid" },
     "ar_famas":           { "bo3": "FFAR",           "wall": false,   "rust": "rust_lr300",    "why": "Fast-firing AR" },
     "ar_garand":          { "bo3": "M1 Garand",      "wall": false,   "rust": "rust_sks",      "why": "Classic semi-auto rifle" },
-    "ar_m16":             { "bo3": "M16",            "wall": true,    "rust": "rust_m16a2",    "why": "M16 for M16", "unverified": true },
+    "ar_m16":             { "bo3": "M16",            "wall": true,    "rust": "rust_m39",      "why": "M16 burst -> M39 (M16A2 dropped: hidden Rust item)", "unverified": true },
     "ar_m14":             { "bo3": "M14",            "wall": true,    "rust": "rust_sar",      "why": "Semi-auto rifle", "unverified": true },
     "ar_galil":           { "bo3": "Galil",          "wall": false,   "rust": "rust_ak",       "why": "AK-family AR", "unverified": true },
 
