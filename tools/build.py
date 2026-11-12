@@ -322,7 +322,10 @@ def build_weapon(w: dict, bo3: Path, mod_name: str, stage: Path, blender: Path) 
         for letter, path in maps.items():
             img_name = f"i_{name}_{key}_{letter}"
             rel = Path(path).relative_to(stage)
-            img = clone(mgdt, base["image_entries"][letter], {"baseImage": gdt_path(f"{mod_rel}\\{str(rel).replace('/', chr(92))}")}, "image")
+            # full-size mips: the cloned AP9 entries carry mipBase 1/4 (fine for 4K stock maps, but it cut Rust's
+            # 1-2K maps to 256-512 px in game, Ryan's "low res" textures)
+            img = clone(mgdt, base["image_entries"][letter], {"baseImage": gdt_path(f"{mod_rel}\\{str(rel).replace('/', chr(92))}"),
+                                                              "mipBase": "1"}, "image")
             out_entries.append((img_name, "image.gdf", img))
             mat_over[map_field[letter]] = img_name
         out_entries.append((f"mtl_{name}_{key}", "material.gdf", clone(mgdt, base["material_entry"], mat_over, "material")))

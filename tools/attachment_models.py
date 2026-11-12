@@ -216,7 +216,7 @@ def _material_entries(mid, spec, stage, mod_name, mgdt, base, clone, gdt_path, t
         img = f"i_rustatt_{mid}_{letter}"
         rel = str(Path(path).relative_to(stage)).replace("/", "\\")
         ENTRIES[img] = (img, "image.gdf", clone(mgdt, base["image_entries"][letter],
-                                                 {"baseImage": gdt_path(f"mods\\{mod_name}\\{rel}")}, "image"))
+                                                 {"baseImage": gdt_path(f"mods\\{mod_name}\\{rel}"), "mipBase": "1"}, "image"))
         over[map_field[letter]] = img
     ENTRIES[name] = (name, "material.gdf", clone(mgdt, base["material_entry"], over, "material"))
     return name
