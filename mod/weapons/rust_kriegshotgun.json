@@ -1,0 +1,338 @@
+{
+  "_comment": "Rust Krieg Shotgun (Warhammer skin gun) as a BO3 zombies weapon (reference/rust/krieg_shotgun; Rust: 1.1 s per shot incl. the rack, 8 shells, 14 pellets x 15 dmg, shell-by-shell reload 0.9 + 0.578/shell + 0.8 s).",
+  "name": "rust_kriegshotgun",
+  "asset": "rust_kriegshotgun_zm",
+  "rust_weapon": "krieg_shotgun",
+  "base": {
+    "weapon_gdt": "source_data/smg_standard.gdt",
+    "weapon_entry": "smg_standard_mp",
+    "attachment_entry": "au_smg_standard_none",
+    "model_gdt": "model_export/wpn_t7_smg_ap9.gdt",
+    "material_entry": "mtl_wpn_t7_smg_ap9_bolt",
+    "image_entries": {
+      "c": "i_wpn_t7_smg_ap9_bolt_c",
+      "n": "i_wpn_t7_smg_ap9_bolt_n",
+      "g": "i_wpn_t7_smg_ap9_bolt_g",
+      "s": "i_wpn_t7_smg_ap9_bolt_s",
+      "o": "i_wpn_t7_smg_ap9_bolt_o"
+    },
+    "model_entry": "wpn_t7_smg_ap9_view"
+  },
+  "viewmodel": {
+    "fbx": "fbx/FBX_Animator/v_krieg_shotgun_rig/v_krieg_shotgun_rig.fbx",
+    "xmodel": "rust_kriegshotgun_view",
+    "units_per_blender_unit": 3937.0,
+    "align_to": {
+      "_comment": "Line the Krieg up with the AP9 (Kuda): trigger centre and bore height measured from wpn_t7_smg_ap9_view by build.py.",
+      "model": "model_export/weapons_t7/ap9_gremlin/wpn_t7_smg_ap9_view.XMODEL_BIN",
+      "trigger_material": "mtl_wpn_t7_smg_ap9_trigger",
+      "barrel_material": "mtl_wpn_t7_smg_ap9_barrel"
+    },
+    "anim_bones_from": {
+      "_comment": "Bones the AP9 anims drive get the AP9 bind pose, so the mag and bolt stay put at idle.",
+      "tag_clip": "model_export/weapons_t7/ap9_gremlin/wpn_t7_smg_ap9_mag_view.XMODEL_BIN",
+      "tag_bolt_animate": "model_export/weapons_t7/ap9_gremlin/wpn_t7_smg_ap9_view.XMODEL_BIN"
+    },
+    "bone_groups": {
+      "tag_clip": [
+        "shell_main",
+        "magazine"
+      ],
+      "tag_bolt_animate": [
+        "chamberRack"
+      ]
+    },
+    "trigger_group": "trigger",
+    "barrel_mesh": "auto",
+    "materials": {
+      "v_KriegShotgun": "receiver",
+      "@m_KriegSHBarrel": "barrel",
+      "@m_KriegSHReceiver": "receiver",
+      "@m_KriegSHStock": "stock"
+    }
+  },
+  "textures": {
+    "barrel": "KriegSHBarrel",
+    "receiver": "KriegSHReceiver",
+    "stock": "KriegSHStock"
+  },
+  "fields": {
+    "displayName": "BO3_RUST_RUST_KRIEGSHOTGUN",
+    "gunModel": "rust_kriegshotgun_view",
+    "attachViewModel5": "",
+    "attachWorldModel5": "",
+    "ammoName": "rust_kriegshotgun",
+    "clipName": "rust_kriegshotgun",
+    "weaponClass": "spread",
+    "fireType": "Single Shot",
+    "fireTime": "0.25",
+    "lastFireTime": "0.25",
+    "clipSize": "8",
+    "ammoCountClipRelative": "1",
+    "maxAmmo": "10",
+    "startAmmo": "10",
+    "reloadTime": "0.578",
+    "reloadEmptyTime": "0.578",
+    "damage": "56",
+    "damage2": "42",
+    "damage3": "28",
+    "damage4": "14",
+    "damage5": "14",
+    "minDamage": "14",
+    "maxDamageRange": "394",
+    "damageRange2": "689",
+    "damageRange3": "984",
+    "damageRange4": "1280",
+    "damageRange5": "1575",
+    "minDamageRange": "1575",
+    "hipViewKickPitchMin": "0",
+    "hipViewKickPitchMax": "0",
+    "hipViewKickYawMin": "0",
+    "hipViewKickYawMax": "0",
+    "hipViewKickCenterSpeed": "0",
+    "hipViewKickMinMagnitude": "0",
+    "adsViewKickPitchMin": "0",
+    "adsViewKickPitchMax": "0",
+    "adsViewKickYawMin": "0",
+    "adsViewKickYawMax": "0",
+    "adsViewKickCenterSpeed": "0",
+    "adsViewKickMinMagnitude": "0",
+    "camo": "",
+    "acv_extbarrel": "",
+    "acv_extclip": "",
+    "acv_fastreload": "",
+    "acv_fmj": "",
+    "acv_grip": "",
+    "acv_quickdraw": "",
+    "acv_rf": "",
+    "acv_stalker": "",
+    "acv_steadyaim": "",
+    "acv_suppressed": "",
+    "raiseTime": "1.0",
+    "firstRaiseTime": "1.0",
+    "emptyRaiseTime": "1.0",
+    "reloadAddTime": "0.148",
+    "reloadEmptyAddTime": "0.148",
+    "reloadQuickTime": "0.289",
+    "reloadQuickEmptyTime": "0.289",
+    "reloadQuickAddTime": "0.074",
+    "reticleSide": "",
+    "reticleCenter": "",
+    "reticleSideSize": "0",
+    "reticleCenterSize": "0",
+    "moveSpeedScale": "1.0",
+    "shotCount": "14",
+    "segmentedReload": "1",
+    "reloadAmmoAdd": "1",
+    "reloadStartAdd": "0",
+    "reloadStartTime": "0.9",
+    "reloadEndTime": "0.8",
+    "boltAction": "1",
+    "rechamberTime": "0.85",
+    "rechamberBoltTime": "0.43",
+    "rechamberWhileAds": "1"
+  },
+  "worldmodel": {
+    "fbx": "fbx/FBX_Animator/w_KriegShotgun_Rig/w_KriegShotgun_Rig.fbx",
+    "xmodel": "rust_kriegshotgun_world",
+    "scale": 0.9,
+    "mesh_include": "_LOD0$",
+    "barrel_mesh": "auto",
+    "model_entry": "wpn_t7_smg_ap9_world",
+    "align_to": {
+      "model": "model_export/weapons_t7/ap9_gremlin/wpn_t7_smg_ap9_lod0.XMODEL_BIN",
+      "barrel_material": "mtl_wpn_t7_smg_ap9_barrel"
+    },
+    "materials": {
+      "KriegShotgun": "receiver",
+      "@m_KriegSHBarrel": "barrel",
+      "@m_KriegSHReceiver": "receiver",
+      "@m_KriegSHStock": "stock"
+    }
+  },
+  "sounds": {
+    "fire": {
+      "variants": [
+        "01",
+        "02",
+        "03"
+      ],
+      "layers": [
+        [
+          "spas12-gunshot-body-{n}",
+          0,
+          1.0
+        ],
+        [
+          "krieg-shotgun-gunshot-mech-{n}",
+          0,
+          0.8
+        ],
+        [
+          "spas12-gunshot-tail-outdoor-{n}",
+          0,
+          0.6
+        ]
+      ]
+    },
+    "_fire": "Rust ships no krieg body/tail gunshot layers in this gun's bundle; it borrows the SPAS-12 ones (both are in reference/rust/krieg_shotgun/audio) with the Krieg's own mech layer.",
+    "simple": {
+      "raise": [
+        "krieg-shotgun-deploy-01"
+      ],
+      "first_raise": [
+        "krieg-shotgun-deploy-01"
+      ],
+      "reload_start": [
+        "krieg-shotgun-reload-start-01"
+      ],
+      "reload": [
+        "krieg-shotgun-reload-insert-shell-01@0.16"
+      ],
+      "reload_end": [
+        "krieg-shotgun-reload-finish-01@0.12"
+      ]
+    },
+    "_simple": "Rust plays these via PlaySoundFirstPerson events (no names): Rust event times scaled to the GDT times (single 0.15 of 0.53 s -> 0.16 of 0.578; finish 0.18 of 1.2 -> 0.12 of 0.8). Needs the BATCH8 'stem@delay' patch."
+  },
+  "zm": {
+    "cost": 1000,
+    "walls": [],
+    "in_box": true,
+    "vo": "shotgun"
+  },
+  "texture_tuning": {
+    "_comment": "Brightness fix: albedo multiplied in linear space (1.8 ~= +30% in sRGB, SAR main 72 -> ~95), gloss = smoothness^0.5 (0.3 -> 0.55). Set both to 1.0 for Rust's raw values.",
+    "albedo_gain_linear": 1.8,
+    "gloss_gamma": 0.5
+  },
+  "rust_anims": {
+    "_comment": "Krieg's own clips on its own Avatar; fire split into the shot and the rack like the Pump.",
+    "hands_fbx": "fbx_hands/FBX_Animator/new_hands/new_hands.fbx",
+    "gun_fbx": "fbx/FBX_Animator/v_krieg_shotgun_rig/v_krieg_shotgun_rig.fbx",
+    "hands_avatar": "anims/new_handsAvatar",
+    "gun_avatar": "anims/v_krieg_shotgun_rigAvatar",
+    "clips_dir": "anims",
+    "camera_offset": "auto",
+    "gun_body_bone": "weaponRoot",
+    "barrel_mesh": "auto",
+    "aim_point": "auto",
+    "skin_color": [
+      196,
+      150,
+      122
+    ],
+    "anims": [
+      {
+        "name": "idle",
+        "clip": "v_krieg_shotgun_idle"
+      },
+      {
+        "name": "fire",
+        "clip": "v_krieg_shotgun_attack",
+        "end": 0.25
+      },
+      {
+        "name": "fire_ads",
+        "clip": "v_krieg_shotgun_attack_aim",
+        "ads": true,
+        "end": 0.25
+      },
+      {
+        "name": "raise",
+        "clip": "v_krieg_shotgun_deploy_01"
+      },
+      {
+        "name": "drop",
+        "clip": "v_krieg_shotgun_deploy_01",
+        "reverse": true,
+        "step": 2
+      },
+      {
+        "name": "ads_up",
+        "type": "ads_blend",
+        "frames": 10
+      },
+      {
+        "name": "ads_down",
+        "type": "ads_blend",
+        "frames": 10,
+        "reverse": true
+      },
+      {
+        "name": "dryfire",
+        "clip": "v_krieg_shotgun_attack_dryfire"
+      },
+      {
+        "name": "inspect",
+        "clip": "v_krieg_shotgun_admire"
+      },
+      {
+        "name": "reload_start",
+        "clip": "v_krieg_shotgun_reload_begin"
+      },
+      {
+        "name": "reload",
+        "clip": "v_krieg_shotgun_reload_single"
+      },
+      {
+        "name": "reload_end",
+        "clip": "v_krieg_shotgun_reload_finish"
+      },
+      {
+        "name": "rechamber",
+        "clip": "v_krieg_shotgun_attack",
+        "start": 0.25,
+        "end": 1.03
+      },
+      {
+        "name": "rechamber_ads",
+        "clip": "v_krieg_shotgun_attack_aim",
+        "start": 0.25,
+        "end": 1.03,
+        "ads": true
+      }
+    ],
+    "gdt_anims": {
+      "idleAnim": "idle",
+      "emptyIdleAnim": "idle",
+      "fireAnim": "fire",
+      "lastShotAnim": "fire",
+      "adsFireAnim": "fire_ads",
+      "adsLastShotAnim": "fire_ads",
+      "reloadAnim": "reload",
+      "reloadEmptyAnim": "reload",
+      "raiseAnim": "raise",
+      "firstRaiseAnim": "raise",
+      "emptyRaiseAnim": "raise",
+      "dropAnim": "drop",
+      "emptyDropAnim": "drop",
+      "adsUpAnim": "ads_up",
+      "adsDownAnim": "ads_down",
+      "reloadStartAnim": "reload_start",
+      "reloadEndAnim": "reload_end",
+      "rechamberAnim": "rechamber",
+      "adsRechamberAnim": "rechamber_ads"
+    },
+    "default_anim": "idle",
+    "reload_sound_from_rust_events": false,
+    "hip_offset": [
+      4.0,
+      0.0,
+      -0.5
+    ],
+    "_hip_offset": "Hip pose nudge in BO3 inches (+X forward/away, +Y left, +Z up) for non-ADS anims. Ryan saw too much of the gun at hip: pushed 4 in forward, 0.5 in down.",
+    "ads_offset": [
+      -2.0,
+      0.0,
+      0.0
+    ],
+    "_ads_offset": "ADS pose nudge along the view axis (BO3 inches, negative = closer/bigger). Rust narrows its viewmodel FOV by 30 deg in ADS, which BO3 can't do, so the gun is pulled 2 in closer instead.",
+    "event_sounds": {},
+    "_pump_split": "Rust's attack clip (1.03 s) is the shot plus the rack; split at 0.25 s so BO3's rechamber (0.85 s) plays the rack. fireTime + rechamberTime = 1.1 s = Rust's repeatDelay."
+  },
+  "_draft": [
+    "CHECK rack split point 0.25 s (GunFired event is at 0.13 s)",
+    "PIPELINE _mg textures + 'stem@delay' sounds: need the BATCH8 pipeline patch"
+  ]
+}

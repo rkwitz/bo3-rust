@@ -83,4 +83,19 @@ LANG_ENGLISH        "Eoka Pistol"
 REFERENCE           RUST_HBOW
 LANG_ENGLISH        "Hunting Bow"
 
+REFERENCE           RUST_P17
+LANG_ENGLISH        "Prototype 17"
+
+REFERENCE           RUST_M4
+LANG_ENGLISH        "M4 Shotgun"
+
+REFERENCE           RUST_HMLMG
+LANG_ENGLISH        "HMLMG"
+
+REFERENCE           RUST_MINIGUN
+LANG_ENGLISH        "Minigun"
+
+REFERENCE           RUST_KRIEGSHOTGUN
+LANG_ENGLISH        "Krieg Shotgun"
+
 ENDMARKER

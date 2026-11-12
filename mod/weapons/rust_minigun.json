@@ -1,0 +1,301 @@
+{
+  "_comment": "Rust Minigun as a BO3 zombies weapon (reference/rust/minigun; Rust: 600 rpm, auto, 300 rounds, 3.5 s reload, 37.5 dmg/shot).",
+  "name": "rust_minigun",
+  "asset": "rust_minigun_zm",
+  "rust_weapon": "minigun",
+  "base": {
+    "weapon_gdt": "source_data/smg_standard.gdt",
+    "weapon_entry": "smg_standard_mp",
+    "attachment_entry": "au_smg_standard_none",
+    "model_gdt": "model_export/wpn_t7_smg_ap9.gdt",
+    "material_entry": "mtl_wpn_t7_smg_ap9_bolt",
+    "image_entries": {
+      "c": "i_wpn_t7_smg_ap9_bolt_c",
+      "n": "i_wpn_t7_smg_ap9_bolt_n",
+      "g": "i_wpn_t7_smg_ap9_bolt_g",
+      "s": "i_wpn_t7_smg_ap9_bolt_s",
+      "o": "i_wpn_t7_smg_ap9_bolt_o"
+    },
+    "model_entry": "wpn_t7_smg_ap9_view"
+  },
+  "viewmodel": {
+    "fbx": "fbx/FBX_Animator/v_minigun_rig/v_minigun_rig.fbx",
+    "xmodel": "rust_minigun_view",
+    "units_per_blender_unit": 3937.0,
+    "align_to": {
+      "_comment": "Line the Minigun up with the AP9 (Kuda): trigger centre and bore height measured from wpn_t7_smg_ap9_view by build.py.",
+      "model": "model_export/weapons_t7/ap9_gremlin/wpn_t7_smg_ap9_view.XMODEL_BIN",
+      "trigger_material": "mtl_wpn_t7_smg_ap9_trigger",
+      "barrel_material": "mtl_wpn_t7_smg_ap9_barrel"
+    },
+    "anim_bones_from": {
+      "_comment": "Bones the AP9 anims drive get the AP9 bind pose, so the mag and bolt stay put at idle.",
+      "tag_clip": "model_export/weapons_t7/ap9_gremlin/wpn_t7_smg_ap9_mag_view.XMODEL_BIN",
+      "tag_bolt_animate": "model_export/weapons_t7/ap9_gremlin/wpn_t7_smg_ap9_view.XMODEL_BIN"
+    },
+    "bone_groups": {
+      "tag_clip": [
+        "belt_joint1",
+        "belt_joint2",
+        "belt_joint3",
+        "minigun_ammo_barrel"
+      ],
+      "tag_bolt_animate": [
+        "minigun_barrel"
+      ]
+    },
+    "trigger_group": "minigun_trigger",
+    "barrel_mesh": "auto",
+    "materials": {
+      "vm_MinigunAmmoBelt": "ammo",
+      "vm_minigun": "body",
+      "@Minigun_Body": "body",
+      "@Minigun_Barrel": "barrel",
+      "@Minigun_Grip_Frame": "grip",
+      "@MinigunAmmoBelt": "ammo"
+    }
+  },
+  "textures": {
+    "body": "Mingun_Body",
+    "barrel": "Minigun_Barrel",
+    "grip": "Minigun_Grip_Frame",
+    "ammo": "LMGAmmo",
+    "world": "MinigunBakeLOD"
+  },
+  "fields": {
+    "displayName": "BO3_RUST_RUST_MINIGUN",
+    "gunModel": "rust_minigun_view",
+    "attachViewModel5": "",
+    "attachWorldModel5": "",
+    "ammoName": "rust_minigun",
+    "clipName": "rust_minigun",
+    "weaponClass": "mg",
+    "fireType": "Full Auto",
+    "fireTime": "0.1",
+    "lastFireTime": "0.1",
+    "clipSize": "300",
+    "ammoCountClipRelative": "1",
+    "maxAmmo": "3",
+    "startAmmo": "3",
+    "reloadTime": "3.5",
+    "reloadEmptyTime": "3.5",
+    "damage": "141",
+    "damage2": "132",
+    "damage3": "122",
+    "damage4": "113",
+    "damage5": "113",
+    "minDamage": "113",
+    "maxDamageRange": "787",
+    "damageRange2": "1575",
+    "damageRange3": "2362",
+    "damageRange4": "3150",
+    "damageRange5": "3937",
+    "minDamageRange": "3937",
+    "hipViewKickPitchMin": "0",
+    "hipViewKickPitchMax": "0",
+    "hipViewKickYawMin": "0",
+    "hipViewKickYawMax": "0",
+    "hipViewKickCenterSpeed": "0",
+    "hipViewKickMinMagnitude": "0",
+    "adsViewKickPitchMin": "0",
+    "adsViewKickPitchMax": "0",
+    "adsViewKickYawMin": "0",
+    "adsViewKickYawMax": "0",
+    "adsViewKickCenterSpeed": "0",
+    "adsViewKickMinMagnitude": "0",
+    "camo": "",
+    "acv_extbarrel": "",
+    "acv_extclip": "",
+    "acv_fastreload": "",
+    "acv_fmj": "",
+    "acv_grip": "",
+    "acv_quickdraw": "",
+    "acv_rf": "",
+    "acv_stalker": "",
+    "acv_steadyaim": "",
+    "acv_suppressed": "",
+    "raiseTime": "2.5",
+    "firstRaiseTime": "2.5",
+    "emptyRaiseTime": "2.5",
+    "reloadAddTime": "1.12",
+    "reloadEmptyAddTime": "1.12",
+    "reloadQuickTime": "1.75",
+    "reloadQuickEmptyTime": "1.75",
+    "reloadQuickAddTime": "0.56",
+    "reticleSide": "",
+    "reticleCenter": "",
+    "reticleSideSize": "0",
+    "reticleCenterSize": "0",
+    "moveSpeedScale": "1.0"
+  },
+  "worldmodel": {
+    "fbx": "fbx/FBX_Animator/w_minigun_rig/w_minigun_rig.fbx",
+    "xmodel": "rust_minigun_world",
+    "scale": 0.9,
+    "mesh_include": "_LOD0$",
+    "barrel_mesh": "auto",
+    "model_entry": "wpn_t7_smg_ap9_world",
+    "align_to": {
+      "model": "model_export/weapons_t7/ap9_gremlin/wpn_t7_smg_ap9_lod0.XMODEL_BIN",
+      "barrel_material": "mtl_wpn_t7_smg_ap9_barrel"
+    },
+    "materials": {
+      "Minigun": "world",
+      "@Minigun_WM_BakedLOD": "world"
+    }
+  },
+  "sounds": {
+    "fire": {
+      "variants": [
+        ""
+      ],
+      "layers": [
+        [
+          "minigun-gunshot-body-start",
+          0,
+          1.0
+        ],
+        [
+          "minigun-gunshot-LFE-start",
+          0,
+          0.8
+        ]
+      ]
+    },
+    "_fire": "INTERIM: Rust's minigun sound is a 2 s loop (start / loop / tail) with a motor spin layer, not one sound per shot. Each BO3 shot plays the short 'start' crack for now; a proper loop needs BO3's loop-fire sound fields (sound thread).",
+    "simple": {
+      "raise": [
+        "minigun-deploy"
+      ],
+      "first_raise": [
+        "minigun-deploy"
+      ],
+      "reload": [
+        "minigun-reload@1.0"
+      ],
+      "reload_empty": [
+        "minigun-reload@1.0"
+      ]
+    }
+  },
+  "zm": {
+    "cost": 1000,
+    "walls": [],
+    "in_box": true,
+    "vo": "lmg"
+  },
+  "texture_tuning": {
+    "_comment": "Brightness fix: albedo multiplied in linear space (1.8 ~= +30% in sRGB, SAR main 72 -> ~95), gloss = smoothness^0.5 (0.3 -> 0.55). Set both to 1.0 for Rust's raw values.",
+    "albedo_gain_linear": 1.8,
+    "gloss_gamma": 0.5
+  },
+  "rust_anims": {
+    "_comment": "Minigun's own clips on its own Avatar. Rust has no reload clip for it.",
+    "hands_fbx": "fbx_hands/FBX_Animator/new_hands/new_hands.fbx",
+    "gun_fbx": "fbx/FBX_Animator/v_minigun_rig/v_minigun_rig.fbx",
+    "hands_avatar": "anims/new_handsAvatar",
+    "gun_avatar": "anims/v_minigun_rigAvatar",
+    "clips_dir": "anims",
+    "camera_offset": "auto",
+    "gun_body_bone": "weapon_root",
+    "barrel_mesh": "auto",
+    "aim_point": "auto",
+    "skin_color": [
+      196,
+      150,
+      122
+    ],
+    "anims": [
+      {
+        "name": "idle",
+        "clip": "idle @7565006729865209715"
+      },
+      {
+        "name": "fire",
+        "clip": "fire"
+      },
+      {
+        "name": "fire_ads",
+        "clip": "fire",
+        "ads": true
+      },
+      {
+        "name": "reload",
+        "sequence": [
+          {
+            "clip": "deploy",
+            "stretch": 3.5
+          }
+        ]
+      },
+      {
+        "name": "raise",
+        "clip": "deploy"
+      },
+      {
+        "name": "drop",
+        "clip": "deploy",
+        "reverse": true,
+        "step": 2
+      },
+      {
+        "name": "ads_up",
+        "type": "ads_blend",
+        "frames": 10
+      },
+      {
+        "name": "ads_down",
+        "type": "ads_blend",
+        "frames": 10,
+        "reverse": true
+      },
+      {
+        "name": "dryfire",
+        "clip": "dryfire"
+      },
+      {
+        "name": "inspect",
+        "clip": "admire"
+      }
+    ],
+    "gdt_anims": {
+      "idleAnim": "idle",
+      "emptyIdleAnim": "idle",
+      "fireAnim": "fire",
+      "lastShotAnim": "fire",
+      "adsFireAnim": "fire_ads",
+      "adsLastShotAnim": "fire_ads",
+      "reloadAnim": "reload",
+      "reloadEmptyAnim": "reload",
+      "raiseAnim": "raise",
+      "firstRaiseAnim": "raise",
+      "emptyRaiseAnim": "raise",
+      "dropAnim": "drop",
+      "emptyDropAnim": "drop",
+      "adsUpAnim": "ads_up",
+      "adsDownAnim": "ads_down"
+    },
+    "default_anim": "idle",
+    "reload_sound_from_rust_events": false,
+    "hip_offset": [
+      4.0,
+      0.0,
+      -0.5
+    ],
+    "_hip_offset": "Hip pose nudge in BO3 inches (+X forward/away, +Y left, +Z up) for non-ADS anims. Ryan saw too much of the gun at hip: pushed 4 in forward, 0.5 in down.",
+    "ads_offset": [
+      -2.0,
+      0.0,
+      0.0
+    ],
+    "_ads_offset": "ADS pose nudge along the view axis (BO3 inches, negative = closer/bigger). Rust narrows its viewmodel FOV by 30 deg in ADS, which BO3 can't do, so the gun is pulled 2 in closer instead.",
+    "event_sounds": {},
+    "_anims": "idle pinned to v_minigun_anims (the other 'idle' is a homing launcher's). No Rust reload clip exists, so reload replays the deploy over 3.5 s. Spin-up/spin-down clips exist (0.83 s each) but BO3 has no matching anim slot yet."
+  },
+  "_draft": [
+    "CHECK reload = deploy stretched to 3.5 s (Rust has no minigun reload clip)",
+    "LATER fire sound loop + motor spin (sound thread); spin_up/spin_down clips unused",
+    "PIPELINE _mg textures + 'stem@delay' sounds: need the BATCH8 pipeline patch"
+  ],
+  "_textures": "'Mingun_Body' is Rust's own spelling. The ammo belt's MinigunAmmoBelt material wasn't extracted; it uses the HMLMG Ammo textures (LMGAmmo) that ship with this gun."
+}

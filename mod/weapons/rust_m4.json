@@ -1,0 +1,323 @@
+{
+  "_comment": "Rust M4 Shotgun as a BO3 zombies weapon (reference/rust/m4_shotgun; Rust: 200 rpm, semi, 6 shells, 14 pellets x 12 dmg, shell-by-shell reload 1.03 + 0.488/shell + 1.09 s). Built like the SPAS-12: the M4 rig is on the SPAS-12 skeleton and Avatar.",
+  "name": "rust_m4",
+  "asset": "rust_m4_zm",
+  "rust_weapon": "m4_shotgun",
+  "base": {
+    "weapon_gdt": "source_data/smg_standard.gdt",
+    "weapon_entry": "smg_standard_mp",
+    "attachment_entry": "au_smg_standard_none",
+    "model_gdt": "model_export/wpn_t7_smg_ap9.gdt",
+    "material_entry": "mtl_wpn_t7_smg_ap9_bolt",
+    "image_entries": {
+      "c": "i_wpn_t7_smg_ap9_bolt_c",
+      "n": "i_wpn_t7_smg_ap9_bolt_n",
+      "g": "i_wpn_t7_smg_ap9_bolt_g",
+      "s": "i_wpn_t7_smg_ap9_bolt_s",
+      "o": "i_wpn_t7_smg_ap9_bolt_o"
+    },
+    "model_entry": "wpn_t7_smg_ap9_view"
+  },
+  "viewmodel": {
+    "fbx": "fbx/FBX_Animator/v_m4_shotgun_rig/v_m4_shotgun_rig.fbx",
+    "xmodel": "rust_m4_view",
+    "units_per_blender_unit": 3937.0,
+    "align_to": {
+      "_comment": "Line the M4 up with the AP9 (Kuda): trigger centre and bore height measured from wpn_t7_smg_ap9_view by build.py.",
+      "model": "model_export/weapons_t7/ap9_gremlin/wpn_t7_smg_ap9_view.XMODEL_BIN",
+      "trigger_material": "mtl_wpn_t7_smg_ap9_trigger",
+      "barrel_material": "mtl_wpn_t7_smg_ap9_barrel"
+    },
+    "anim_bones_from": {
+      "_comment": "Bones the AP9 anims drive get the AP9 bind pose, so the mag and bolt stay put at idle.",
+      "tag_clip": "model_export/weapons_t7/ap9_gremlin/wpn_t7_smg_ap9_mag_view.XMODEL_BIN",
+      "tag_bolt_animate": "model_export/weapons_t7/ap9_gremlin/wpn_t7_smg_ap9_view.XMODEL_BIN"
+    },
+    "bone_groups": {
+      "tag_clip": [],
+      "tag_bolt_animate": [
+        "bolt"
+      ]
+    },
+    "trigger_group": "trigger",
+    "barrel_mesh": "auto",
+    "materials": {
+      "v_m4_shotgun": "m4_a",
+      "ammo": "shell",
+      "@v_spaghellim4_a": "m4_a",
+      "@v_spaghellim4_b": "m4_b",
+      "@v_spaghellim4_c": "m4_c",
+      "@stock": "shell"
+    }
+  },
+  "textures": {
+    "m4_a": "v_spaghellim4_a",
+    "m4_b": "v_spaghellim4_b",
+    "m4_c": "v_spaghellim4_c",
+    "w_m4": "w_spaghellim4",
+    "shell": "stock"
+  },
+  "fields": {
+    "displayName": "BO3_RUST_RUST_M4",
+    "gunModel": "rust_m4_view",
+    "attachViewModel5": "",
+    "attachWorldModel5": "",
+    "ammoName": "rust_m4",
+    "clipName": "rust_m4",
+    "weaponClass": "spread",
+    "fireType": "Single Shot",
+    "fireTime": "0.3",
+    "lastFireTime": "0.3",
+    "clipSize": "6",
+    "ammoCountClipRelative": "1",
+    "maxAmmo": "10",
+    "startAmmo": "10",
+    "reloadTime": "0.488",
+    "reloadEmptyTime": "0.488",
+    "damage": "45",
+    "damage2": "33",
+    "damage3": "22",
+    "damage4": "11",
+    "damage5": "11",
+    "minDamage": "11",
+    "maxDamageRange": "394",
+    "damageRange2": "689",
+    "damageRange3": "984",
+    "damageRange4": "1280",
+    "damageRange5": "1575",
+    "minDamageRange": "1575",
+    "hipViewKickPitchMin": "0",
+    "hipViewKickPitchMax": "0",
+    "hipViewKickYawMin": "0",
+    "hipViewKickYawMax": "0",
+    "hipViewKickCenterSpeed": "0",
+    "hipViewKickMinMagnitude": "0",
+    "adsViewKickPitchMin": "0",
+    "adsViewKickPitchMax": "0",
+    "adsViewKickYawMin": "0",
+    "adsViewKickYawMax": "0",
+    "adsViewKickCenterSpeed": "0",
+    "adsViewKickMinMagnitude": "0",
+    "camo": "",
+    "acv_extbarrel": "",
+    "acv_extclip": "",
+    "acv_fastreload": "",
+    "acv_fmj": "",
+    "acv_grip": "",
+    "acv_quickdraw": "",
+    "acv_rf": "",
+    "acv_stalker": "",
+    "acv_steadyaim": "",
+    "acv_suppressed": "",
+    "raiseTime": "1.6",
+    "firstRaiseTime": "1.6",
+    "emptyRaiseTime": "1.6",
+    "reloadAddTime": "0.192",
+    "reloadEmptyAddTime": "0.192",
+    "reloadQuickTime": "0.244",
+    "reloadQuickEmptyTime": "0.244",
+    "reloadQuickAddTime": "0.096",
+    "reticleSide": "",
+    "reticleCenter": "",
+    "reticleSideSize": "0",
+    "reticleCenterSize": "0",
+    "moveSpeedScale": "1.0",
+    "shotCount": "14",
+    "segmentedReload": "1",
+    "reloadAmmoAdd": "1",
+    "reloadStartAdd": "0",
+    "reloadStartTime": "1.03",
+    "reloadEndTime": "1.09"
+  },
+  "worldmodel": {
+    "fbx": "fbx/FBX_Animator/w_m4_shotgun_rig/w_m4_shotgun_rig.fbx",
+    "xmodel": "rust_m4_world",
+    "scale": 0.9,
+    "mesh_include": "_LOD0$",
+    "barrel_mesh": "auto",
+    "model_entry": "wpn_t7_smg_ap9_world",
+    "align_to": {
+      "model": "model_export/weapons_t7/ap9_gremlin/wpn_t7_smg_ap9_lod0.XMODEL_BIN",
+      "barrel_material": "mtl_wpn_t7_smg_ap9_barrel"
+    },
+    "materials": {
+      "Spaghelli": "w_m4"
+    }
+  },
+  "sounds": {
+    "fire": {
+      "variants": [
+        "01",
+        "02",
+        "03"
+      ],
+      "layers": [
+        [
+          "m4-shotgun-gunshot-body-{n}",
+          0,
+          1.0
+        ],
+        [
+          "m4-shotgun-gunshot-mech-{n}",
+          0,
+          0.8
+        ],
+        [
+          "m4-shotgun-gunshot-tail-outdoor-{n}",
+          0,
+          0.6
+        ]
+      ]
+    },
+    "simple": {
+      "raise": [
+        "m4-shotgun-deploy-01"
+      ],
+      "first_raise": [
+        "m4-shotgun-deploy-01"
+      ],
+      "reload_start": [
+        "m4-shotgun-reload-start-01"
+      ],
+      "reload": [
+        "m4-shotgun-reload-insert-shell-01@0.16"
+      ],
+      "reload_end": [
+        "m4-shotgun-reload-finish-01@0.09"
+      ]
+    },
+    "_simple": "Rust's M4 reload clips play their sounds through PlaySoundFirstPerson events (a sound reference, no name), so they can't map by event name like the SPAS. Placed at Rust's event times scaled to the GDT times (single 0.17/0.53 s -> 0.16 of 0.488; finish 0.1/1.2 -> 0.09 of 1.09). 'stem@delay' needs the BATCH8 simple-delay patch."
+  },
+  "zm": {
+    "cost": 1000,
+    "walls": [],
+    "in_box": true,
+    "vo": "shotgun"
+  },
+  "texture_tuning": {
+    "_comment": "Brightness fix: albedo multiplied in linear space (1.8 ~= +30% in sRGB, SAR main 72 -> ~95), gloss = smoothness^0.5 (0.3 -> 0.55). Set both to 1.0 for Rust's raw values.",
+    "albedo_gain_linear": 1.8,
+    "gloss_gamma": 0.5
+  },
+  "rust_anims": {
+    "_comment": "M4's own clips (from v_m4_shotgun@*.fbx), played on the SPAS-12 Avatar like Rust's Animator does.",
+    "hands_fbx": "fbx_hands/FBX_Animator/new_hands/new_hands.fbx",
+    "gun_fbx": "fbx/FBX_Animator/v_m4_shotgun_rig/v_m4_shotgun_rig.fbx",
+    "hands_avatar": "anims/new_handsAvatar",
+    "gun_avatar": "anims/v_spas12Avatar",
+    "clips_dir": "anims",
+    "camera_offset": "auto",
+    "gun_body_bone": "joint2",
+    "barrel_mesh": "auto",
+    "aim_point": "auto",
+    "skin_color": [
+      196,
+      150,
+      122
+    ],
+    "anims": [
+      {
+        "name": "idle",
+        "clip": "idle @-6756692067705175038"
+      },
+      {
+        "name": "fire",
+        "clip": "attack_semi-1"
+      },
+      {
+        "name": "fire_ads",
+        "clip": "attack_semi_ADS",
+        "ads": true
+      },
+      {
+        "name": "raise",
+        "clip": "deploy"
+      },
+      {
+        "name": "drop",
+        "clip": "deploy",
+        "reverse": true,
+        "step": 2
+      },
+      {
+        "name": "ads_up",
+        "type": "ads_blend",
+        "frames": 10
+      },
+      {
+        "name": "ads_down",
+        "type": "ads_blend",
+        "frames": 10,
+        "reverse": true
+      },
+      {
+        "name": "dryfire",
+        "clip": "dryfire"
+      },
+      {
+        "name": "inspect",
+        "clip": "admire"
+      },
+      {
+        "name": "reload_start",
+        "clip": "reload_begin"
+      },
+      {
+        "name": "reload",
+        "clip": "reload_single"
+      },
+      {
+        "name": "reload_end",
+        "clip": "reload_finish"
+      }
+    ],
+    "gdt_anims": {
+      "idleAnim": "idle",
+      "emptyIdleAnim": "idle",
+      "fireAnim": "fire",
+      "lastShotAnim": "fire",
+      "adsFireAnim": "fire_ads",
+      "adsLastShotAnim": "fire_ads",
+      "reloadAnim": "reload",
+      "reloadEmptyAnim": "reload",
+      "raiseAnim": "raise",
+      "firstRaiseAnim": "raise",
+      "emptyRaiseAnim": "raise",
+      "dropAnim": "drop",
+      "emptyDropAnim": "drop",
+      "adsUpAnim": "ads_up",
+      "adsDownAnim": "ads_down",
+      "reloadStartAnim": "reload_start",
+      "reloadEndAnim": "reload_end"
+    },
+    "default_anim": "idle",
+    "reload_sound_from_rust_events": false,
+    "hip_offset": [
+      4.0,
+      0.0,
+      -0.5
+    ],
+    "_hip_offset": "Hip pose nudge in BO3 inches (+X forward/away, +Y left, +Z up) for non-ADS anims. Ryan saw too much of the gun at hip: pushed 4 in forward, 0.5 in down.",
+    "ads_offset": [
+      -2.0,
+      0.0,
+      0.0
+    ],
+    "_ads_offset": "ADS pose nudge along the view axis (BO3 inches, negative = closer/bigger). Rust narrows its viewmodel FOV by 30 deg in ADS, which BO3 can't do, so the gun is pulled 2 in closer instead.",
+    "event_sounds": {},
+    "_segmented_reload": "Ryan (2026-11-12): the pump's ammo jumped to full at once. Rust reloads shell by shell (fractionalReload): start 1.03 s, 0.488 s per shell (ammo added at the insert_ammo event, 0.192 s in), end 1.09 s.",
+    "drop_bones": [
+      "CharmAnchor"
+    ],
+    "_drop_bones": "v_CharmAnchor is the empty skin-charm hook (metal_chain, no texture)."
+  },
+  "_draft": [
+    "CHECK idle pinned to the v_m4_shotgun@idle clip (w_m4_shotgun_anims.fbx has a second 'idle')",
+    "PIPELINE textures are _mg: needs the BATCH8 mg patch for spec/gloss",
+    "PIPELINE sounds.simple 'stem@delay': needs the BATCH8 simple-delay patch"
+  ],
+  "texture_from": [
+    "spas12"
+  ],
+  "_texture_from": "The M4's loose shell mesh (ammo) uses the SPAS-12's 'stock' material, which only ships in reference/rust/spas12."
+}

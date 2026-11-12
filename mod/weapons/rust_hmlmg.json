@@ -1,0 +1,325 @@
+{
+  "_comment": "Rust HMLMG as a BO3 zombies weapon (reference/rust/hmlmg; Rust: 480 rpm, auto, 60 rounds, 6.5 s reload, 57.5 dmg/shot).",
+  "name": "rust_hmlmg",
+  "asset": "rust_hmlmg_zm",
+  "rust_weapon": "hmlmg",
+  "base": {
+    "weapon_gdt": "source_data/smg_standard.gdt",
+    "weapon_entry": "smg_standard_mp",
+    "attachment_entry": "au_smg_standard_none",
+    "model_gdt": "model_export/wpn_t7_smg_ap9.gdt",
+    "material_entry": "mtl_wpn_t7_smg_ap9_bolt",
+    "image_entries": {
+      "c": "i_wpn_t7_smg_ap9_bolt_c",
+      "n": "i_wpn_t7_smg_ap9_bolt_n",
+      "g": "i_wpn_t7_smg_ap9_bolt_g",
+      "s": "i_wpn_t7_smg_ap9_bolt_s",
+      "o": "i_wpn_t7_smg_ap9_bolt_o"
+    },
+    "model_entry": "wpn_t7_smg_ap9_view"
+  },
+  "viewmodel": {
+    "fbx": "fbx/FBX_Animator/v_hmLMG/v_hmLMG.fbx",
+    "xmodel": "rust_hmlmg_view",
+    "units_per_blender_unit": 3937.0,
+    "align_to": {
+      "_comment": "Line the HMLMG up with the AP9 (Kuda): trigger centre and bore height measured from wpn_t7_smg_ap9_view by build.py.",
+      "model": "model_export/weapons_t7/ap9_gremlin/wpn_t7_smg_ap9_view.XMODEL_BIN",
+      "trigger_material": "mtl_wpn_t7_smg_ap9_trigger",
+      "barrel_material": "mtl_wpn_t7_smg_ap9_barrel"
+    },
+    "anim_bones_from": {
+      "_comment": "Bones the AP9 anims drive get the AP9 bind pose, so the mag and bolt stay put at idle.",
+      "tag_clip": "model_export/weapons_t7/ap9_gremlin/wpn_t7_smg_ap9_mag_view.XMODEL_BIN",
+      "tag_bolt_animate": "model_export/weapons_t7/ap9_gremlin/wpn_t7_smg_ap9_view.XMODEL_BIN"
+    },
+    "bone_groups": {
+      "tag_clip": [
+        "bone_bullet_1",
+        "bone_bullet_2",
+        "bone_bullet_3",
+        "bone_bullet_4",
+        "bone_bullet_5",
+        "bone_bullet_6",
+        "bone_bullet_7",
+        "bone_bullet_8",
+        "bone_bullet_9",
+        "bone_bullet_10",
+        "bone_bullet_11",
+        "bone_bullet_12",
+        "bone_bullet_13",
+        "bone_bullet_14",
+        "bone_bullet_15_16_17",
+        "ammobox",
+        "ammobox_hinge",
+        "ammo_handle",
+        "lid"
+      ],
+      "tag_bolt_animate": [
+        "bolt"
+      ]
+    },
+    "trigger_group": "trigger",
+    "barrel_mesh": "auto",
+    "materials": {
+      "v_hmLMGBullet": "ammo",
+      "v_hmLMG_sights": "hmlmg",
+      "v_hmLMG": "hmlmg",
+      "@HMLMG": "hmlmg",
+      "@HMLMG Ammo": "ammo"
+    },
+    "_materials": "Order matters: mesh names match by prefix, so v_hmLMGBullet* must come before v_hmLMG."
+  },
+  "textures": {
+    "hmlmg": "HMLMG",
+    "ammo": "LMGAmmo"
+  },
+  "fields": {
+    "displayName": "BO3_RUST_RUST_HMLMG",
+    "gunModel": "rust_hmlmg_view",
+    "attachViewModel5": "",
+    "attachWorldModel5": "",
+    "ammoName": "rust_hmlmg",
+    "clipName": "rust_hmlmg",
+    "weaponClass": "mg",
+    "fireType": "Full Auto",
+    "fireTime": "0.125",
+    "lastFireTime": "0.125",
+    "clipSize": "60",
+    "ammoCountClipRelative": "1",
+    "maxAmmo": "5",
+    "startAmmo": "5",
+    "reloadTime": "6.5",
+    "reloadEmptyTime": "6.5",
+    "damage": "216",
+    "damage2": "202",
+    "damage3": "188",
+    "damage4": "173",
+    "damage5": "173",
+    "minDamage": "173",
+    "maxDamageRange": "787",
+    "damageRange2": "1575",
+    "damageRange3": "2362",
+    "damageRange4": "3150",
+    "damageRange5": "3937",
+    "minDamageRange": "3937",
+    "hipViewKickPitchMin": "0",
+    "hipViewKickPitchMax": "0",
+    "hipViewKickYawMin": "0",
+    "hipViewKickYawMax": "0",
+    "hipViewKickCenterSpeed": "0",
+    "hipViewKickMinMagnitude": "0",
+    "adsViewKickPitchMin": "0",
+    "adsViewKickPitchMax": "0",
+    "adsViewKickYawMin": "0",
+    "adsViewKickYawMax": "0",
+    "adsViewKickCenterSpeed": "0",
+    "adsViewKickMinMagnitude": "0",
+    "camo": "",
+    "acv_extbarrel": "",
+    "acv_extclip": "",
+    "acv_fastreload": "",
+    "acv_fmj": "",
+    "acv_grip": "",
+    "acv_quickdraw": "",
+    "acv_rf": "",
+    "acv_stalker": "",
+    "acv_steadyaim": "",
+    "acv_suppressed": "",
+    "raiseTime": "1.8",
+    "firstRaiseTime": "1.8",
+    "emptyRaiseTime": "1.8",
+    "reloadAddTime": "2.08",
+    "reloadEmptyAddTime": "2.08",
+    "reloadQuickTime": "3.25",
+    "reloadQuickEmptyTime": "3.25",
+    "reloadQuickAddTime": "1.04",
+    "reticleSide": "",
+    "reticleCenter": "",
+    "reticleSideSize": "0",
+    "reticleCenterSize": "0",
+    "moveSpeedScale": "1.0"
+  },
+  "worldmodel": {
+    "fbx": "fbx/FBX_Animator/w_hmlmg_rigged/w_hmlmg_rigged.fbx",
+    "xmodel": "rust_hmlmg_world",
+    "scale": 0.9,
+    "mesh_include": "_LOD0$",
+    "barrel_mesh": "auto",
+    "model_entry": "wpn_t7_smg_ap9_world",
+    "align_to": {
+      "model": "model_export/weapons_t7/ap9_gremlin/wpn_t7_smg_ap9_lod0.XMODEL_BIN",
+      "barrel_material": "mtl_wpn_t7_smg_ap9_barrel"
+    },
+    "materials": {
+      "w_hmlmg_bullets": "ammo",
+      "w_hmLMG": "hmlmg",
+      "@HMLMG": "hmlmg",
+      "@HMLMG Ammo": "ammo"
+    }
+  },
+  "sounds": {
+    "fire": {
+      "variants": [
+        "01",
+        "02",
+        "03"
+      ],
+      "layers": [
+        [
+          "hmlmg-gunshot-body-{n}",
+          0,
+          1.0
+        ],
+        [
+          "hmlmg-gunshot-mech-{n}",
+          0,
+          0.8
+        ],
+        [
+          "hmlmg-gunshot-tail-outdoor-{n}",
+          0,
+          0.6
+        ]
+      ]
+    },
+    "simple": {
+      "reload": [
+        "hmlmg-reload-start-01@0.04",
+        "hmlmg-reload-open-top-01@0.86",
+        "hmlmg-reload-remove-mag-01@1.47",
+        "hmlmg-reload-insert-mag-01@2.79",
+        "hmlmg-reload-close-top-01@4.19",
+        "hmlmg-reload-bolt-action-01@4.73",
+        "hmlmg-reload-finish-01@5.92"
+      ],
+      "reload_empty": [
+        "hmlmg-reload-start-01@0.04",
+        "hmlmg-reload-open-top-01@0.86",
+        "hmlmg-reload-remove-mag-01@1.47",
+        "hmlmg-reload-insert-mag-01@2.79",
+        "hmlmg-reload-close-top-01@4.19",
+        "hmlmg-reload-bolt-action-01@4.73",
+        "hmlmg-reload-finish-01@5.92"
+      ]
+    },
+    "_simple": "Rust's HMLMG reload plays its 7 sounds through PlaySoundFirstPerson events (sound references, no names), so they're placed by hand: Rust event times x 6.5/7.0, in the order the WAV names describe. No deploy sounds were extracted for this gun. 'stem@delay' needs the BATCH8 simple-delay patch."
+  },
+  "zm": {
+    "cost": 1000,
+    "walls": [],
+    "in_box": true,
+    "vo": "lmg"
+  },
+  "texture_tuning": {
+    "_comment": "Brightness fix: albedo multiplied in linear space (1.8 ~= +30% in sRGB, SAR main 72 -> ~95), gloss = smoothness^0.5 (0.3 -> 0.55). Set both to 1.0 for Rust's raw values.",
+    "albedo_gain_linear": 1.8,
+    "gloss_gamma": 0.5
+  },
+  "rust_anims": {
+    "_comment": "HMLMG's own clips on its own Avatar.",
+    "hands_fbx": "fbx_hands/FBX_Animator/new_hands/new_hands.fbx",
+    "gun_fbx": "fbx/FBX_Animator/v_hmLMG/v_hmLMG.fbx",
+    "hands_avatar": "anims/new_handsAvatar",
+    "gun_avatar": "anims/v_hmLMGAvatar",
+    "clips_dir": "anims",
+    "camera_offset": "auto",
+    "gun_body_bone": "_ROOT_lmg",
+    "barrel_mesh": "auto",
+    "aim_point": "auto",
+    "skin_color": [
+      196,
+      150,
+      122
+    ],
+    "anims": [
+      {
+        "name": "idle",
+        "clip": "idle"
+      },
+      {
+        "name": "fire",
+        "clip": "attack"
+      },
+      {
+        "name": "fire_ads",
+        "clip": "attack_ADS",
+        "ads": true
+      },
+      {
+        "name": "reload",
+        "clip": "reload"
+      },
+      {
+        "name": "raise",
+        "clip": "deploy"
+      },
+      {
+        "name": "drop",
+        "clip": "deploy",
+        "reverse": true,
+        "step": 2
+      },
+      {
+        "name": "ads_up",
+        "type": "ads_blend",
+        "frames": 10
+      },
+      {
+        "name": "ads_down",
+        "type": "ads_blend",
+        "frames": 10,
+        "reverse": true
+      },
+      {
+        "name": "dryfire",
+        "clip": "dryfire"
+      },
+      {
+        "name": "inspect",
+        "clip": "admire"
+      }
+    ],
+    "gdt_anims": {
+      "idleAnim": "idle",
+      "emptyIdleAnim": "idle",
+      "fireAnim": "fire",
+      "lastShotAnim": "fire",
+      "adsFireAnim": "fire_ads",
+      "adsLastShotAnim": "fire_ads",
+      "reloadAnim": "reload",
+      "reloadEmptyAnim": "reload",
+      "raiseAnim": "raise",
+      "firstRaiseAnim": "raise",
+      "emptyRaiseAnim": "raise",
+      "dropAnim": "drop",
+      "emptyDropAnim": "drop",
+      "adsUpAnim": "ads_up",
+      "adsDownAnim": "ads_down"
+    },
+    "default_anim": "idle",
+    "reload_sound_from_rust_events": false,
+    "hip_offset": [
+      4.0,
+      0.0,
+      -0.5
+    ],
+    "_hip_offset": "Hip pose nudge in BO3 inches (+X forward/away, +Y left, +Z up) for non-ADS anims. Ryan saw too much of the gun at hip: pushed 4 in forward, 0.5 in down.",
+    "ads_offset": [
+      -2.0,
+      0.0,
+      0.0
+    ],
+    "_ads_offset": "ADS pose nudge along the view axis (BO3 inches, negative = closer/bigger). Rust narrows its viewmodel FOV by 30 deg in ADS, which BO3 can't do, so the gun is pulled 2 in closer instead.",
+    "event_sounds": {}
+  },
+  "_draft": [
+    "CHECK Rust FOV offset -60 (biggest ADS zoom of any gun): ADS will look small until the projection bake is on",
+    "PIPELINE textures: HMLMG is _sg; LMGAmmo comes from reference/rust/minigun via texture_from",
+    "PIPELINE sounds.simple 'stem@delay': needs the BATCH8 simple-delay patch"
+  ],
+  "texture_from": [
+    "minigun"
+  ],
+  "_texture_from": "The 'HMLMG Ammo' material (LMGAmmo textures) only ships with the minigun's extraction."
+}
