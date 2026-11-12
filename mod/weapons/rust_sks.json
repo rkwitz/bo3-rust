@@ -121,9 +121,7 @@
     "reticleCenter": "",
     "reticleSideSize": "0",
     "reticleCenterSize": "0",
-    "moveSpeedScale": "1.0",
-    "adsZoom1_focalLength": "24",
-    "_adsZoom1_focalLength": "Experiment (Ryan 21:03, SKS like Rust): Rust narrows the gun's ADS view by 20 deg. If BO3's ADS focal length (stock 17.9) also scales the gun model, 24 shows the SKS ~1.3x bigger around the centre, pushing the right hand down out of view like Rust. Also zooms the world a bit more in ADS. Revert to 17.9 if the gun doesn't change size."
+    "moveSpeedScale": "1.0"
   },
   "worldmodel": {
     "fbx": "fbx/FBX_Animator/w_sks_rig/w_sks_rig.fbx",
@@ -270,13 +268,23 @@
       {
         "name": "ads_up",
         "type": "ads_blend",
-        "frames": 10
+        "frames": 10,
+        "torso_scale": [
+          0.5,
+          1.0,
+          1.0
+        ]
       },
       {
         "name": "ads_down",
         "type": "ads_blend",
         "frames": 10,
-        "reverse": true
+        "reverse": true,
+        "torso_scale": [
+          0.5,
+          1.0,
+          1.0
+        ]
       },
       {
         "name": "dryfire",
@@ -320,7 +328,8 @@
     "_ads_offset_rust": "Ryan (2026-11-12): hand clips and shows in ADS. The ADS pose put Rust's hands within 1 in of the camera (x -1..2 in, the SAR keeps them past 2 in, 4 in lower). Pushed 2 in out; Rust also squashes the SKS less than the SAR (0.8 vs 0.56 depth), so it sits further in Rust too.",
     "_ads_offset": "ADS pose nudge along the view axis (BO3 inches, negative = closer/bigger). Rust narrows its viewmodel FOV by 30 deg in ADS, which BO3 can't do, so the gun is pulled 2 in closer instead.",
     "_ads_offset_2026_11_12": "Ryan: hand in the way in ADS. Pushed 2 -> 4 in away (smaller right hand/arm) and 0.5 in up so the rear notch sits on the sight line (it was 0.5 in low; front post ~1 in low).",
-    "_ads_2026_11_12_revert": "Ryan 21:08: sights worse after the evening ADS pass; back to [4.0, 0.0, 0.5] (the pass had moved it to 0.3 to put the front sight under the centre dot instead of keeping Rust's own sight line)."
+    "_ads_2026_11_12_revert": "Ryan 21:08: sights worse after the evening ADS pass; back to [4.0, 0.0, 0.5] (the pass had moved it to 0.3 to put the front sight under the centre dot instead of keeping Rust's own sight line).",
+    "_torso_scale": "EXPERIMENT 2026-11-12 (Ryan's ADS calibration): does BO3 apply an anim bone scale to tag_torso and its children? ADS squashes the SKS to half depth; if it works the gun looks ~2x bigger in ADS with no change at hip. The focal length 24 test showed BO3's per-gun ADS zoom doesn't change the viewmodel (both 67 deg), so it was removed."
   },
   "_draft": [
     "PIPELINE 4 Rust materials on 1 mesh(es): per-face '@' material entries added (needs the batch 3 patch)",

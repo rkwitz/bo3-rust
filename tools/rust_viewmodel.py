@@ -572,7 +572,13 @@ def build(cfg: dict) -> dict:
                 if spec.get("reverse"):
                     k = 1 - k
                 k = k * k * (3 - 2 * k)  # smoothstep
-                a["frames"].append({"index": i, "parts": {0: pose_from(*ident), 1: pose_from(*blend(t0, t1, k))}})
+                tp = pose_from(*blend(t0, t1, k))
+                if spec.get("torso_scale"):
+                    # EXPERIMENT: does BO3 apply an anim bone scale (and pass it to the children)? Scales tag_torso
+                    # on its local axes, blended with the ADS fraction.
+                    ts = spec["torso_scale"]
+                    tp["scale"] = tuple(1.0 + k * (float(ts[j]) - 1.0) for j in range(3))
+                a["frames"].append({"index": i, "parts": {0: pose_from(*ident), 1: tp}})
             xbin.write_xanim_bin(a, out / f"{aname}.xanim_bin", comment=f"bo3-rust {aname}")
             report["anims"][aname] = {"frames": n, "fps": 30, "length": n / 30}
             continue
