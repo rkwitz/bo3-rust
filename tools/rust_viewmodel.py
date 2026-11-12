@@ -601,6 +601,11 @@ def build(cfg: dict) -> dict:
             for s in spec["sequence"]:
                 f, sfps, _ = clips[s["clip"]]
                 fps = fps or sfps
+                if s.get("stretch"):
+                    # the whole clip slowed to "stretch" seconds (Compound Bow: drawarrow_boost over Rust's 3 s hold)
+                    n = max(1, int(round(s["stretch"] * sfps)))
+                    frames += [f[min(len(f) - 1, int(i * len(f) / n))] for i in range(n)]
+                    continue
                 n = int(round(s["seconds"] * sfps)) if s.get("seconds") else len(f)
                 frames += [f[i % len(f)] for i in range(n)]
         else:

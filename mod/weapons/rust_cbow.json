@@ -114,9 +114,9 @@
     "adsFire": "0",
     "adsTransInTime": "0.3",
     "adsTransOutTime": "0.25",
-    "holdFireTime": "3.333",
+    "holdFireTime": "4.667",
     "chargeShotMaxLevel": "1",
-    "chargeShotMaxTime": "3.333",
+    "chargeShotMaxTime": "4.667",
     "chargeShotMinTime": "0.05",
     "chargeShotFireWhenQueueReachesMax": "0",
     "chargeShotCancelIfTriggerReleasedBeforeMinTime": "0"
@@ -146,7 +146,9 @@
       "obj": "w_wood_arrow_LOD0",
       "texture": "WoodenArrowNew"
     },
-    "_mesh": "Rust OBJ from extract_rust.py --projectiles, made into a static xmodel by tools/projectile_models.py (tip along +X)."
+    "_mesh": "Rust OBJ from extract_rust.py --projectiles, made into a static xmodel by tools/projectile_models.py (tip along +X).",
+    "draw_lead": 1.667,
+    "_draw_lead": "Rust's string bonus (x2 at 3 s) counts from the end of drawarrow, not from the press."
   },
   "zm": {
     "cost": 1000,
@@ -227,11 +229,8 @@
             "clip": "drawarrow"
           },
           {
-            "clip": "idledrawn",
-            "seconds": 1.333
-          },
-          {
-            "clip": "drawarrow_boost"
+            "clip": "drawarrow_boost",
+            "stretch": 3.0
           }
         ]
       },
@@ -278,7 +277,7 @@
       0.0
     ],
     "_ads_offset": "ADS pose nudge along the view axis (BO3 inches, negative = closer/bigger). Rust narrows its viewmodel FOV by 30 deg in ADS, which BO3 can't do, so the gun is pulled 2 in closer instead.",
-    "_draw": "Rust: drawarrow (1.67 s) -> idledrawn until stringHoldDurationMax (3 s) -> drawarrow_boost -> idledrawn_boost (shake). BO3: hold fire plays that sequence (holdFireAnim), then loops idledrawn_boost; release = fire. ADS pose measured on idledrawn. apply_cbow_draw3 + apply_bow_fix4.",
+    "_draw": "Rust: drawarrow (1.67 s: nock, pull to the first stop), then the string creeps back over stringHoldDurationMax (3 s, drawarrow_boost driven by hold time), then idledrawn_boost (shake). BO3: hold fire plays drawarrow + drawarrow_boost stretched to 3 s (holdFireAnim), then loops idledrawn_boost; release = fire. apply_bow_fix6.py.",
     "ads_ref_clip": "idledrawn",
     "aim_straight": true,
     "_aim_straight": "Rust's ironsight target for the bow is 17 deg off straight ahead; turning the bow onto it put it left and up in ADS. The drawn pose already lines the arrow up with the view, so ADS uses only the aim point position. apply_bow_fix5.py."
