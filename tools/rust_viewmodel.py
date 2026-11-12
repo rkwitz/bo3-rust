@@ -528,7 +528,16 @@ def build(cfg: dict) -> dict:
         # (ads_offset, inches, negative = closer). Rust also narrows its viewmodel FOV by 30 deg in ADS, which makes
         # the gun bigger; BO3 can't scale the mesh, so pulling it closer is the stand-in.
         ads_off = [float(c) for c in cfg.get("ads_offset", [0, 0, 0])]
-        return rd, [-ra[0] + ads_off[0], -ra[1] + ads_off[1], -ra[2] + ads_off[2]]
+        tr = [-ra[0] + ads_off[0], -ra[1] + ads_off[1], -ra[2] + ads_off[2]]
+        # ads_pitch (degrees, + raises the muzzle): tilt about the camera so the rear notch and the front post sit
+        # on one line (SKS: aim->target ran 0.5 in high at the rear after the 0.5 in lift, Ryan "back too high")
+        pa = math.radians(float(cfg.get("ads_pitch", 0.0)))
+        if pa:
+            c, s = math.cos(pa), math.sin(pa)
+            rp = [[c, 0.0, -s], [0.0, 1.0, 0.0], [s, 0.0, c]]
+            rd = [[sum(rp[i][k] * rd[k][j] for k in range(3)) for j in range(3)] for i in range(3)]
+            tr = mv3(rp, tr)
+        return rd, tr
 
     ads_delta = ads_delta_from_aim()
     # hip pose nudge (BO3 inches: +X forward, +Y left, +Z up), for the non-ADS anims only. Rust squashes its
