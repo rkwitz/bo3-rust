@@ -1,4 +1,4 @@
-// bo3-rust: Rust-style crosshair: a small centre dot with every weapon, hidden while aiming down sights.
+// bo3-rust: Rust's crosshair: its round centre dot with every weapon, hidden while aiming down sights.
 // BO3's own crosshair is switched off (cg_drawCrosshair 0 in the mod's zm_mod.cfg and the client script).
 //
 // Dvar bo3_rust_crosshair: empty or 1 = on (default), 0 = off.
@@ -12,12 +12,12 @@
 
 #namespace bo3_rust_crosshair;
 
-#precache( "material", "white" );
+#precache( "material", "mtl_rust_crosshair_dot" );
 
-#define BO3R_DOT_SIZE	3
-#define BO3R_RING_SIZE	5
-#define BO3R_RING_ALPHA	0.55
-#define BO3R_DOT_ALPHA	0.85
+// Rust's default crosshair sprite (ui/gameui/crosshairs/default.png: a white filled circle, built by build.py
+// build_ui() as mtl_rust_crosshair_dot). Size in BO3 virtual HUD units (480 tall): 4 = ~12 px at 1440p.
+#define BO3R_DOT_SIZE	4
+#define BO3R_DOT_ALPHA	1
 
 REGISTER_SYSTEM( "bo3_rust_crosshair", &__init__, undefined )
 
@@ -40,25 +40,6 @@ function on_player_spawned()
 	// this spawn thread is proven to run on stock maps, so it also starts the status / test-give thread
 	self thread bo3_rust_wallbuys::on_player_spawned();
 
-	// dark outline behind the dot so it stays visible on bright walls/floors (Rust's dot has a dark edge)
-	if ( !isdefined( self.bo3_rust_ring ) )
-	{
-		ring = NewClientHudElem( self );
-		ring.horzAlign = "center";
-		ring.vertAlign = "middle";
-		ring.alignX = "center";
-		ring.alignY = "middle";
-		ring.x = 0;
-		ring.y = 0;
-		ring.foreground = true;
-		ring.hidewheninmenu = true;
-		ring.sort = 0;
-		ring.color = ( 0, 0, 0 );
-		ring SetShader( "white", BO3R_RING_SIZE, BO3R_RING_SIZE );
-		ring.alpha = 0;
-		self.bo3_rust_ring = ring;
-	}
-
 	if ( !isdefined( self.bo3_rust_dot ) )
 	{
 		dot = NewClientHudElem( self );
@@ -71,7 +52,7 @@ function on_player_spawned()
 		dot.foreground = true;
 		dot.hidewheninmenu = true;
 		dot.sort = 1;
-		dot SetShader( "white", BO3R_DOT_SIZE, BO3R_DOT_SIZE );
+		dot SetShader( "mtl_rust_crosshair_dot", BO3R_DOT_SIZE, BO3R_DOT_SIZE );
 		dot.alpha = 0;
 		self.bo3_rust_dot = dot;
 	}
@@ -83,12 +64,10 @@ function on_player_spawned()
 		if ( show )
 		{
 			self.bo3_rust_dot.alpha = BO3R_DOT_ALPHA;
-			self.bo3_rust_ring.alpha = BO3R_RING_ALPHA;
 		}
 		else
 		{
 			self.bo3_rust_dot.alpha = 0;
-			self.bo3_rust_ring.alpha = 0;
 		}
 		WAIT_SERVER_FRAME;
 	}
