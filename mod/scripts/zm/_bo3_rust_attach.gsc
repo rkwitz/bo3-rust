@@ -41,8 +41,10 @@
 
 function start()
 {
+	bo3_rust_log::log( "attachments: start" );
 	if ( isdefined( level.bo3_rust_attach_started ) )
 	{
+		bo3_rust_log::log( "attachments: already started" );
 		return;
 	}
 	level.bo3_rust_attach_started = true;
@@ -50,6 +52,7 @@ function start()
 	level.bo3_rust_attach_effects = get_rust_attach_effects();
 	level.bo3_rust_attach_names = get_rust_attach_names();
 	level.bo3_rust_box_rolls = [];
+	bo3_rust_log::log( "attachments: tables loaded" );
 
 	// chain whatever the map already had
 	level.bo3_rust_prev_box_spawned = level.func_magicbox_weapon_spawned;
@@ -64,6 +67,23 @@ function start()
 	callback::on_spawned( &on_player_spawned );
 	level thread watch_give_dvar();
 	bo3_rust_log::log( "attachments: " + GetArrayKeys( level.bo3_rust_attach_slots ).size + " Rust guns take attachments" );
+	level thread report_supported();
+}
+
+// Diagnostics: what the game thinks each Rust gun supports (empty = the linker didn't build its attachments).
+function report_supported()
+{
+	wait 5;
+	foreach ( name in GetArrayKeys( level.bo3_rust_attach_slots ) )
+	{
+		w = GetWeapon( name );
+		s = "?";
+		if ( isdefined( w ) && isdefined( w.supportedattachments ) )
+		{
+			s = w.supportedattachments.size + ": " + att_list( w.supportedattachments );
+		}
+		bo3_rust_log::log( "attachments: " + name + " supports " + s );
+	}
 }
 
 // "rust_ak" for rust_ak / rust_ak_zm / rust_ak_upgraded
@@ -177,13 +197,16 @@ function box_weapon_spawned( weapon )
 	{
 		self thread [[ level.bo3_rust_prev_box_spawned ]]( weapon );
 	}
+	bo3_rust_log::log( "box: rolled " + weapon.name + " (takes Rust attachments: " + takes_attachments( weapon ) + ")" );
 	if ( GetDvarString( "bo3_rust_box_attach" ) == "0" || !takes_attachments( weapon ) )
 	{
 		return;
 	}
-	rolled = with_attachments( weapon, roll( weapon ) );
-	if ( rolled == weapon )
+	want = roll( weapon );
+	rolled = with_attachments( weapon, want );
+	if ( rolled == weapon || rolled.attachments.size == 0 )
 	{
+		bo3_rust_log::log( "box: wanted " + att_list( want ) + " on " + weapon.name + " but the game gave " + rolled.name );
 		return;
 	}
 	level.bo3_rust_box_rolls[ base_name( weapon ) ] = rolled;
@@ -209,6 +232,15 @@ function on_player_spawned()
 	{
 		self waittill( "weapon_give", given );
 		name = base_name( given );
+		if ( isdefined( name ) && isdefined( level.bo3_rust_box_rolls[ name ] ) )
+		{
+			t = -1;
+			if ( isdefined( self.last_box_weapon ) )
+			{
+				t = GetTime() - self.last_box_weapon;
+			}
+			bo3_rust_log::log( "attachments: weapon_give " + given.name + ", box pickup " + t + " ms ago" );
+		}
 		if ( !isdefined( name ) || !isdefined( level.bo3_rust_box_rolls[ name ] ) )
 		{
 			continue;
@@ -229,6 +261,7 @@ function swap_in( given, rolled )
 	waittillframeend;	// let weapon_give finish (start ammo, switch)
 	if ( !self HasWeapon( given ) || given == rolled )
 	{
+		bo3_rust_log::log( "attachments: no swap (has " + self HasWeapon( given ) + ", same " + ( given == rolled ) + ")" );
 		return;
 	}
 	self TakeWeapon( given );
