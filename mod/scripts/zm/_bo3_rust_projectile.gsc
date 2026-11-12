@@ -133,24 +133,29 @@ function delete_next_frame()
 	self Delete();
 }
 
-// Draw start time: set while the player aims, cleared when they stop aiming or fire.
+// Draw time: the bow is a BO3 charge-shot weapon (hold fire to draw, release to shoot), so the string is held
+// while the fire button is down. The shot comes on release, so the held time is kept for a moment after it.
 function track_draw()
 {
 	self endon( "bo3_rust_projectile" );
 	self endon( "disconnect" );
 
 	self.bo3_rust_draw_start = undefined;
+	self.bo3_rust_draw_held = 0.0;
+	self.bo3_rust_draw_release = 0;
 	while ( true )
 	{
-		if ( self PlayerADS() > 0 )
+		if ( self AttackButtonPressed() )
 		{
 			if ( !isdefined( self.bo3_rust_draw_start ) )
 			{
 				self.bo3_rust_draw_start = GetTime();
 			}
 		}
-		else
+		else if ( isdefined( self.bo3_rust_draw_start ) )
 		{
+			self.bo3_rust_draw_held = ( GetTime() - self.bo3_rust_draw_start ) / 1000.0;
+			self.bo3_rust_draw_release = GetTime();
 			self.bo3_rust_draw_start = undefined;
 		}
 		wait BO3R_FRAME;
@@ -159,11 +164,20 @@ function track_draw()
 
 function draw_fraction( p )
 {
-	if ( p[ P_DRAW_TIME ] <= 0 || !isdefined( self.bo3_rust_draw_start ) )
+	if ( p[ P_DRAW_TIME ] <= 0 )
 	{
 		return 0.0;
 	}
-	f = ( GetTime() - self.bo3_rust_draw_start ) / 1000.0 / p[ P_DRAW_TIME ];
+	held = 0.0;
+	if ( isdefined( self.bo3_rust_draw_start ) )
+	{
+		held = ( GetTime() - self.bo3_rust_draw_start ) / 1000.0;
+	}
+	else if ( isdefined( self.bo3_rust_draw_release ) && GetTime() - self.bo3_rust_draw_release <= 300 )
+	{
+		held = self.bo3_rust_draw_held;
+	}
+	f = held / p[ P_DRAW_TIME ];
 	if ( f > 1.0 )
 	{
 		f = 1.0;
@@ -197,7 +211,7 @@ function fly( p, weapon, muzzle )
 	self endon( "disconnect" );
 
 	draw = self draw_fraction( p );
-	self.bo3_rust_draw_start = undefined;	// Rust resets the string after a shot
+	self.bo3_rust_draw_release = 0;	// Rust resets the string after a shot
 
 	cone = p[ P_CONE ];
 	if ( self PlayerADS() < 0.5 )

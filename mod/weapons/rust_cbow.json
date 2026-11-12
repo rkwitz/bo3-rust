@@ -54,15 +54,15 @@
     "ammoName": "rust_cbow",
     "clipName": "rust_cbow",
     "weaponClass": "rifle",
-    "fireType": "Single Shot",
+    "fireType": "Charge Shot",
     "fireTime": "1.25",
     "lastFireTime": "1.25",
     "clipSize": "1",
     "ammoCountClipRelative": "1",
     "maxAmmo": "10",
     "startAmmo": "10",
-    "reloadTime": "1.667",
-    "reloadEmptyTime": "1.667",
+    "reloadTime": "0.35",
+    "reloadEmptyTime": "0.35",
     "damage": "188",
     "damage2": "175",
     "damage3": "163",
@@ -101,8 +101,8 @@
     "raiseTime": "1",
     "firstRaiseTime": "1",
     "emptyRaiseTime": "1",
-    "reloadAddTime": "1.0",
-    "reloadEmptyAddTime": "1.0",
+    "reloadAddTime": "0.2",
+    "reloadEmptyAddTime": "0.2",
     "reloadQuickTime": "0.50",
     "reloadQuickEmptyTime": "0.50",
     "reloadQuickAddTime": "0.16",
@@ -111,9 +111,15 @@
     "reticleSideSize": "0",
     "reticleCenterSize": "0",
     "moveSpeedScale": "1.0",
-    "adsFire": "1",
+    "adsFire": "0",
     "adsTransInTime": "0.3",
-    "adsTransOutTime": "0.25"
+    "adsTransOutTime": "0.25",
+    "holdFireTime": "1.667",
+    "chargeShotMaxLevel": "1",
+    "chargeShotMaxTime": "1.667",
+    "chargeShotMinTime": "0.05",
+    "chargeShotFireWhenQueueReachesMax": "0",
+    "chargeShotCancelIfTriggerReleasedBeforeMinTime": "0"
   },
   "worldmodel": {
     "fbx": "fbx/FBX_Animator/w_compoundbow_rigged/w_compoundbow_rigged.fbx",
@@ -131,10 +137,16 @@
     }
   },
   "projectile": {
-    "_comment": "Flown by _bo3_rust_projectile.gsc with Rust physics from weapon_data.json (Rust arrow_wooden: 50 m/s, up to 100 m/s and x2 damage at full draw (hold aim 3 s), gravity 0.75). model = flying projectile xmodel, tag_origin (invisible) until the Rust model is converted.",
-    "model": "tag_origin",
+    "_comment": "Flown by _bo3_rust_projectile.gsc with Rust physics from weapon_data.json (Rust arrow_wooden: 50 m/s, up to 100 m/s and x2 damage at full draw (hold aim 3 s), gravity 0.75). model = flying projectile xmodel, the Rust arrow/nail mesh below.",
+    "model": "rust_cbow_arrow",
     "stick_time": 10,
-    "lifetime": 8
+    "lifetime": 8,
+    "mesh": {
+      "from": "_projectiles/arrows",
+      "obj": "w_wood_arrow_LOD0",
+      "texture": "WoodenArrowNew"
+    },
+    "_mesh": "Rust OBJ from extract_rust.py --projectiles, made into a static xmodel by tools/projectile_models.py (tip along +X)."
   },
   "zm": {
     "cost": 1000,
@@ -169,18 +181,8 @@
         "clip": "idle"
       },
       {
-        "name": "idle_drawn",
-        "clip": "idledrawn"
-      },
-      {
         "name": "fire",
         "clip": "fire"
-      },
-      {
-        "name": "fire_ads",
-        "clip": "fire",
-        "ads": true,
-        "rebase_to_idle": false
       },
       {
         "name": "raise",
@@ -191,6 +193,16 @@
         "clip": "deploy",
         "reverse": true,
         "step": 2
+      },
+      {
+        "name": "inspect",
+        "clip": "admire"
+      },
+      {
+        "name": "fire_ads",
+        "clip": "fire",
+        "ads": true,
+        "rebase_to_idle": false
       },
       {
         "name": "ads_up",
@@ -204,16 +216,25 @@
         "reverse": true
       },
       {
-        "name": "inspect",
-        "clip": "admire"
+        "name": "reload",
+        "clip": "idle",
+        "max_frames": 10
       },
       {
-        "name": "reload",
+        "name": "draw",
         "clip": "drawarrow"
+      },
+      {
+        "name": "draw_loop",
+        "clip": "idledrawn"
+      },
+      {
+        "name": "draw_cancel",
+        "clip": "cancelarrow"
       }
     ],
     "gdt_anims": {
-      "idleAnim": "idle_drawn",
+      "idleAnim": "idle",
       "emptyIdleAnim": "idle",
       "fireAnim": "fire",
       "lastShotAnim": "fire",
@@ -227,7 +248,10 @@
       "dropAnim": "drop",
       "emptyDropAnim": "drop",
       "adsUpAnim": "ads_up",
-      "adsDownAnim": "ads_down"
+      "adsDownAnim": "ads_down",
+      "holdFireAnim": "draw",
+      "holdFireLoopAnim": "draw_loop",
+      "holdFireCancelAnim": "draw_cancel"
     },
     "default_anim": "idle",
     "reload_sound_from_rust_events": true,
@@ -243,7 +267,7 @@
       0.0
     ],
     "_ads_offset": "ADS pose nudge along the view axis (BO3 inches, negative = closer/bigger). Rust narrows its viewmodel FOV by 30 deg in ADS, which BO3 can't do, so the gun is pulled 2 in closer instead.",
-    "_draw": "Rust draw in BO3 terms: idle = idledrawn (ready to fire), empty idle = relaxed idle, reload = drawarrow (nock + pull), fire = release. BO3 ignores non-gun bones in ADS anims, so the draw can't play on aim. Applied by _claude_scratch/drop/apply_cbow_draw2.py."
+    "_draw": "BO3 charge shot like the Sparrow: hold fire = drawarrow, held = idledrawn loop, early let-go = cancelarrow, release = fire. Idle = Rust's relaxed idle. Applied by _claude_scratch/drop/apply_cbow_draw3.py."
   },
   "_draft": [
     "PIPELINE one-piece gun: barrel_mesh 'auto' (front slice of the gun; needs the batch 2 patch)",
