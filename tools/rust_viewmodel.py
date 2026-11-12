@@ -163,6 +163,9 @@ def sliver(tri, verts, max_area=0.5, min_area=1e-4) -> bool:
 
 
 # ---------------------------------------------------------------- build
+SKIP_MESHES = {"v_CharmAnchor"}  # gun-rig meshes never drawn (no material in Rust either)
+
+
 def build(cfg: dict) -> dict:
     """cfg keys: dump, hands_avatar, gun_avatar, clips {name: json}, camera_offset, ap9_skeleton, ap9_idle,
     name, gun_body_bone, materials {mesh prefix: material}, hands_material, out_dir. Returns a report dict."""
@@ -291,6 +294,8 @@ def build(cfg: dict) -> dict:
             base = me["name"].split(".")[0]
             for suf in ("_LOD0", "_HIGH"):
                 base = base.replace(suf, "")
+            if fi != 0 and base in SKIP_MESHES | set(cfg.get("skip_meshes") or []):
+                continue  # v_CharmAnchor: the empty skin-charm hook on prefab-exported rigs (Prototype 17, M4)
             if fi == 0:
                 mi = mat(cfg["hands_material"])
             else:
@@ -353,6 +358,14 @@ def build(cfg: dict) -> dict:
                     cs.append({"vert": v0 + vi, "normal": tuple(sp.dir(blender_dir_to_unity(n))), "color": (255, 255, 255, 255),
                                "uv": [(uv[0] - su, 1.0 - uv[1] - sv)]})
                 model["faces"].append({"object": oi, "material": slot_mi.get(tri.get("m"), mi), "corners": cs})
+    # only materials a kept face uses: a mesh dropped whole by drop_bones (v_CharmAnchor, the empty skin-charm hook on
+    # the Prototype 17 / M4 prefab rigs) would otherwise leave its fallback material in the model, and the linker
+    # stops on it ("Material mtl_rust_default was not found in gdtDB")
+    used = sorted({f["material"] for f in model["faces"]})
+    remap = {old: new for new, old in enumerate(used)}
+    for f in model["faces"]:
+        f["material"] = remap[f["material"]]
+    mats = [mats[i] for i in used]
     model["materials"] = [{"name": n, "type": "Lambert", "image": f"{n}_c.tif"} for n in mats]
 
     # tag_flash at the muzzle (front of the barrel, on the bore line), tag_brass at the bolt; both under the gun body

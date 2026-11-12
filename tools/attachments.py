@@ -226,9 +226,11 @@ def au_entries(cfg: dict, w: dict, au_none: dict, weapon_fields: dict) -> list[t
         if m.get("laser"):
             f.update(LASER)
         if att == "dualoptic":
-            f["altWeapon"] = f"dualoptic_{name}"
+            f["altWeapon"] = f"dualoptic_{name}"  # the linker appends "_zm" here (dualoptic_rust_ak -> dualoptic_rust_ak_zm)
             alt = dict(weapon_fields)
-            alt.update({"altWeapon": name, "altWeaponAdsOnly": "1", "altWeaponDisableSwitching": "1",
+            # the alt weapon's altWeapon is looked up as written: the gun's asset (rust_m4_zm). "rust_m4" only resolved
+            # for old guns through stale gdtdb entries; new guns failed ("Unable to load weapon 'rust_m4'")
+            alt.update({"altWeapon": w["asset"], "altWeaponAdsOnly": "1", "altWeaponDisableSwitching": "1",
                         "inventoryType": "altmode", "maxAmmo": "0", "sharedAmmo": "1", "startAmmo": "0"})
             out.append((f"dualoptic_{w['asset']}", "_weapon_", alt))  # gdf filled in by build.py (same as the gun)
         out.append((f"au_{name}_{att}", "attachmentunique.gdf", f))

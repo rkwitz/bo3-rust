@@ -221,7 +221,9 @@ def build_weapon(w: dict, bo3: Path, mod_name: str, stage: Path, blender: Path) 
            "bone_groups": vm["bone_groups"], "fixed_bones": fixed,
            "trigger_group": vm.get("trigger_group", "trigger"), "barrel_mesh": vm.get("barrel_mesh", "barrel"),
            "materials": {k: f"mtl_{name}_{v}" for k, v in vm["materials"].items()},
-           "slot_names": mesh_slots(ref, "view")}
+           "slot_names": mesh_slots(ref, "view"),
+           # v_CharmAnchor: the empty skin-charm hook on prefab-exported rigs (Prototype 17, M4); no material
+           "skip_meshes": list(vm.get("skip_meshes", [])) + ["v_CharmAnchor"]}
     blender_convert(blender, cfg, f"{name}_viewmodel")
     view_report = json.loads((xdir / f"{vm['xmodel']}.json").read_text())
 
