@@ -40,6 +40,10 @@ def load() -> dict:
     mods_json = _read(MODS / "mods.json")
     if mods_json:
         _apply_extracted_effects(cfg, mods_json)
+    cfg["_mods_json"] = mods_json or {}
+    for mid, spec in cfg.get("models", {}).items():  # visible models (tools/attachment_models.py)
+        if mid in cfg["mods"]:
+            cfg["mods"][mid]["vm"] = spec
     cfg["_weapons_json"] = _read(MODS / "weapons.json") or {}
     cfg["_items_json"] = _read(MODS / "items.json") or {}
     return cfg
@@ -62,21 +66,22 @@ def _modifier(c: dict, key: str):
 
 
 def _apply_extracted_effects(cfg: dict, mods_json: dict) -> None:
-    """Rust's ProjectileWeaponMod scalars from the entity prefab of each mod."""
+    """Rust's ProjectileWeaponMod scalars from the entity prefab of each mod (<mod>.entity.prefab)."""
+    def fname(n):
+        return n.lower().rsplit("/", 1)[-1].replace(" ", "").replace("_", "")
     for mid, m in cfg["mods"].items():
-        names = [n for n in mods_json if m["match"] in n.lower().replace(" ", "").replace("_", "")
-                 and n.lower().endswith(".entity.prefab")]
+        names = sorted((n for n in mods_json if fname(n).startswith(m["match"]) and n.lower().endswith(".entity.prefab")),
+                       key=len)
         comp = next((c for n in names for c in _components(mods_json[n])
-                     if any(k in c for k in ("projectileDamage", "recoil", "sightAimCone"))), None)
+                     if any(k in c for k in ("projectileDamage", "recoil", "sightAimCone", "isLight", "isSilencer"))), None)
         if not comp:
             continue
         eff = dict(m["effects"])
         dmg = _modifier(comp, "projectileDamage")
         rec = _modifier(comp, "recoil")
-        if dmg:
-            eff["damage"] = dmg[0]
-        if rec:
-            eff["recoil"] = rec[0]
+        eff["damage"] = dmg[0] if dmg else 1.0
+        eff["recoil"] = rec[0] if rec else 1.0
+        eff["ads_only"] = bool(comp.get("needsOnForEffects")) and m["slot"] == "scope"  # scopes count when aimed
         for key in ("repeatDelay", "sightAimCone", "hipAimCone", "aimsway", "projectileVelocity", "magazineCapacity"):
             v = _modifier(comp, key)
             if v:
@@ -86,25 +91,45 @@ def _apply_extracted_effects(cfg: dict, mods_json: dict) -> None:
         cfg["_source"] = "rust"
 
 
-def _extracted_allowed(cfg: dict, rust_weapon: str):
-    """Mod ids a gun's ItemModContainer allows, if the extraction has a PPtr list of mod ItemDefinitions."""
-    w = cfg["_weapons_json"].get(rust_weapon)
-    if not w or not w.get("item"):
-        return None
-    pid_to_short = {}
-    for short, node in cfg["_items_json"].items():
-        for c in _components(node):
-            if "shortname" in c and "_pathid" in c:
-                pid_to_short[c["_pathid"]] = c["shortname"]
+def _mod_bits(cfg: dict) -> dict:
+    """mod id -> Rust occupySlots bits, from the extracted weapon.mod.* ItemDefinitions."""
+    out = {}
     rust_to_id = {m["rust"]: mid for mid, m in cfg["mods"].items()}
-    for c in _components(w["item"]):
-        for k, v in c.items():
-            if isinstance(v, list) and v and isinstance(v[0], dict) and "m_PathID" in v[0]:
-                shorts = [pid_to_short.get(x["m_PathID"]) for x in v]
-                ids = [rust_to_id[s] for s in shorts if s in rust_to_id]
-                if ids:
-                    return ids
-    return None
+    for short, node in cfg["_items_json"].items():
+        bits = next((c["occupySlots"] for c in _components(node) if "occupySlots" in c), None)
+        if short in rust_to_id and bits:
+            out[rust_to_id[short]] = int(bits)
+    return out
+
+
+def _container(cfg: dict, rust_weapon: str):
+    """The gun's ItemModContainer (capacity, availableSlots), if extracted."""
+    w = cfg["_weapons_json"].get(rust_weapon) or {}
+    return next((c for c in _components(w.get("item")) if "availableSlots" in c), None)
+
+
+def _extracted_allowed(cfg: dict, rust_weapon: str):
+    """Mods whose occupySlots bits all fit the gun's availableSlots (Rust's own rule), or None if not extracted."""
+    if not cfg["_items_json"]:
+        return None
+    c = _container(cfg, rust_weapon)
+    if c is None:
+        return None  # no ItemModContainer found for this gun: fall back to the wiki table
+    avail = 0
+    for b in c.get("availableSlots") or []:
+        avail |= int(b)
+    bits = _mod_bits(cfg)
+    return [mid for mid in cfg["mods"] if mid in bits and bits[mid] & ~avail == 0]
+
+
+def capacity(cfg: dict, rust_weapon: str) -> int:
+    c = _container(cfg, rust_weapon)
+    return int(c.get("capacity", 4)) if c else 4
+
+
+def slot_of(cfg: dict, mid: str) -> str:
+    bits = _mod_bits(cfg).get(mid) if cfg["_items_json"] else None
+    return cfg["_slot_bits"].get(str(bits), cfg["mods"][mid]["slot"]) if bits else cfg["mods"][mid]["slot"]
 
 
 def allowed(cfg: dict, rust_weapon: str) -> list[str]:
@@ -181,23 +206,67 @@ def write_gsh(cfg: dict, weapons: list[dict], out: Path) -> None:
         by_slot: dict[str, list[str]] = {}
         for mid in allowed(cfg, w["rust_weapon"]):
             m = cfg["mods"][mid]
-            by_slot.setdefault(m["slot"], []).append(m["bo3"])
+            by_slot.setdefault(slot_of(cfg, mid), []).append(m["bo3"])
         if not by_slot:
             continue
         L.append(f'\tt["{w["name"]}"] = [];')
         for slot in cfg["slots"]:
             if slot in by_slot:
                 L.append(f'\tt["{w["name"]}"]["{slot}"] = array( ' + ", ".join(_q(a) for a in by_slot[slot]) + " );")
-    L += ["\treturn t;", "}", "", "// BO3 attachment name -> array( damage scale, recoil scale )", "function get_rust_attach_effects()", "{", "\tt = [];"]
+    L += ["\treturn t;", "}", "", "// Rust ItemModContainer.capacity: most mods a gun holds at once", "function get_rust_attach_capacity()", "{", "\tt = [];"]
+    for w in weapons:
+        L.append(f'\tt["{w["name"]}"] = {capacity(cfg, w["rust_weapon"])};')
+    L += ["\treturn t;", "}", "", "// BO3 attachment name -> array( damage scale, recoil scale, recoil only while aiming (1/0) )",
+          "function get_rust_attach_effects()", "{", "\tt = [];"]
     for m in cfg["mods"].values():
         e = m["effects"]
-        L.append(f'\tt["{m["bo3"]}"] = array( {_f(e.get("damage", 1))}, {_f(e.get("recoil", 1))} );')
+        L.append(f'\tt["{m["bo3"]}"] = array( {_f(e.get("damage", 1))}, {_f(e.get("recoil", 1))}, {1 if e.get("ads_only") else 0} );')
     L += ["\treturn t;", "}", "", "function get_rust_attach_names()", "{", "\tt = [];"]
     for m in cfg["mods"].values():
         L.append(f'\tt["{m["bo3"]}"] = {_q(m["name"])};')
     L += ["\treturn t;", "}", ""]
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text("\r\n".join(L), encoding="latin-1", newline="")
+
+
+# ------------------------------------------------------------------ silenced gunshots
+# Rust gun (extract_rust KNOWN key) -> its silenced attack SoundDefinition (reference/rust/_mods/sounds.json).
+# Guns without their own use Rust's generic "silenced_shot".
+SILENCED_DEFS = {
+    "assault_rifle": "ak74u-attack-silenced", "bolt_action": "bolt-rifle-attack-silenced",
+    "lr300": "lr300-attack-silenced", "m16a2": "m16-gunshot-body-silenced", "m249": "m249-attack-silenced",
+    "m39": "m39-attack-silenced", "m92": "m92-attack-silenced", "mp5": "mp5-attack-silenced",
+    "semi_auto_rifle": "sar-attack-silenced", "pump_shotgun": "sawnoff-shotgun-attack-silenced",
+    "semi_auto_pistol": "semi_pistol-attack-silenced", "custom_smg": "smg-attack-silenced",
+    "spas12": "spas12-attack-silenced", "thompson": "thompson-attack-silenced", "uzi": "uzi-gunshot-silenced",
+}
+
+
+def silenced_sounds(cfg: dict, w: dict, stage: Path, mod_name: str, write_aliases) -> dict:
+    """Mix the gun's Rust silenced shot into <gun>_fire_silenced_{plr,npc} aliases (one per Rust clip variant)
+    and return the attachmentunique sound fields for silencers, or {} if the sounds aren't extracted."""
+    if not any(m.get("silenced") for mid, m in cfg["mods"].items() if mid in allowed(cfg, w["rust_weapon"])):
+        return {}
+    defs = _read(MODS / "sounds.json") or {}
+    clips = defs.get(SILENCED_DEFS.get(w["rust_weapon"], "silenced_shot")) or defs.get("silenced_shot") or []
+    wavs = [p for pid in clips for p in sorted((MODS / "audio").glob(f"* @{pid}.wav"))[:1]]
+    if not wavs:
+        return {}
+    import sounds  # tools/sounds.py (build.py's mixer)
+    name = w["name"]
+    out = stage / "sound_assets" / name
+    out.mkdir(parents=True, exist_ok=True)
+    rows = []
+    for i, wav in enumerate(wavs):
+        for who, ch in (("plr", 2), ("npc", 1)):
+            p = out / f"fire_silenced_{who}_{i}.wav"
+            sounds.mix([(wav, 0.0, 1.0)], p, channels=ch)
+            rows.append((f"{name}_fire_silenced_{who}", f"..\\mods\\{mod_name}\\" + str(p.relative_to(stage)).replace("/", "\\"), who == "plr"))
+    write_aliases(rows)  # build.py passes lambda rows: write_aliases(bo3, stage, mod_name, rows)
+    print(f"   silenced shot: {len(wavs)} Rust clip(s) from {SILENCED_DEFS.get(w['rust_weapon'], 'silenced_shot')}")
+    a = lambda who: f"{name}_fire_silenced_{who}"  # noqa: E731
+    return {"silenced": {"fireSound": a("npc"), "fireSoundPlayer": a("plr"),
+                         "lastShotSound": a("npc"), "lastShotSoundPlayer": a("plr")}}
 
 
 def main() -> int:

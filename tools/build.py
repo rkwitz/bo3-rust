@@ -332,6 +332,10 @@ def build_weapon(w: dict, bo3: Path, mod_name: str, stage: Path, blender: Path) 
         gdf = "projectileweapon.gdf"
     wf = clone(wgdt, base["weapon_entry"], fields, "weapon")
     out_entries.append((w["asset"], gdf, wf))
+    import attachment_models  # Rust mod meshes on the gun's mount points
+    w = dict(w, attachment_models=attachment_models.build(ATT_CFG, w, stage, mod_name, xdir, mgdt, clone, gdt_path))
+    w = dict(w, attachment_sounds=attachments.silenced_sounds(
+        ATT_CFG, w, stage, mod_name, lambda rows: write_aliases(bo3, stage, mod_name, rows)))
     for ename, egdf, ef in attachments.au_entries(ATT_CFG, w, au_none, wf):  # Rust weapon attachments
         out_entries.append((ename, gdf if egdf == "_weapon_" else egdf, ef))
         if egdf == "_weapon_":
@@ -877,6 +881,8 @@ def main() -> int:
     print("\n[scripts] generated weapon data")
     write_data_gsh(recoil_rows, stage / "scripts" / "zm" / "_bo3_rust_data.gsh")
     write_attachment_tables(bo3, stage, built_jsons, ATT_ZONE)
+    import attachment_models
+    attachment_models.write_gdt(stage, gdt_text)
     import weapon_map
     pools = weapon_map.write_gsh([w["name"] for w in recoil_rows], stage / "scripts" / "zm" / "_bo3_rust_pools.gsh")
     print(f"   weapon map: {len(pools['walls'])} BO3 guns -> Rust, box {pools['box']}, start pistol '{pools['start']}'")

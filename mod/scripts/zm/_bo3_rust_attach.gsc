@@ -26,6 +26,7 @@
 #using scripts\codescripts\struct;
 #using scripts\shared\callbacks_shared;
 #using scripts\shared\util_shared;
+#using scripts\shared\array_shared;
 #using scripts\zm\_zm_weapons;
 #using scripts\zm\_bo3_rust_log;
 
@@ -37,6 +38,7 @@
 
 #define A_DAMAGE	0
 #define A_RECOIL	1
+#define A_ADS_ONLY	2	// the recoil change only counts while aiming (Rust: scopes, needsOnForEffects)
 #define BOX_GIVE_WINDOW_MS	3000	// a box gun given this soon after the player took one from the box is swapped
 
 function start()
@@ -51,6 +53,7 @@ function start()
 	level.bo3_rust_attach_slots = get_rust_attach_slots();
 	level.bo3_rust_attach_effects = get_rust_attach_effects();
 	level.bo3_rust_attach_names = get_rust_attach_names();
+	level.bo3_rust_attach_capacity = get_rust_attach_capacity();
 	level.bo3_rust_box_rolls = [];
 	bo3_rust_log::log( "attachments: tables loaded" );
 
@@ -120,11 +123,16 @@ function roll( weapon )
 	{
 		chance = 0.6;
 	}
-	keys = GetArrayKeys( slots );
+	keys = array::randomize( GetArrayKeys( slots ) );
+	cap = level.bo3_rust_attach_capacity[ base_name( weapon ) ];
+	if ( !isdefined( cap ) )
+	{
+		cap = 4;
+	}
 	atts = [];
 	foreach ( slot in keys )
 	{
-		if ( RandomFloat( 1.0 ) < chance )
+		if ( atts.size < cap && RandomFloat( 1.0 ) < chance )
 		{
 			opts = slots[ slot ];
 			atts[ atts.size ] = opts[ RandomInt( opts.size ) ];
@@ -293,7 +301,7 @@ function swap_in( given, rolled )
 }
 
 // ---------------------------------------------------------------- stats
-function effect( weapon, index )
+function effect( weapon, index, ads )
 {
 	scale = 1.0;
 	if ( !isdefined( weapon ) || !isdefined( weapon.attachments ) )
@@ -303,7 +311,7 @@ function effect( weapon, index )
 	foreach ( a in weapon.attachments )
 	{
 		e = level.bo3_rust_attach_effects[ a ];
-		if ( isdefined( e ) )
+		if ( isdefined( e ) && ( !isdefined( ads ) || e[ A_ADS_ONLY ] == 0 || ads ) )
 		{
 			scale *= e[ index ];
 		}
@@ -311,14 +319,19 @@ function effect( weapon, index )
 	return scale;
 }
 
-// Read by _bo3_rust_recoil.gsc for each shot.
+// Read by _bo3_rust_recoil.gsc for each shot (self = the player; plain calls keep the caller's self).
 function recoil_scale( weapon )
 {
 	if ( !isdefined( level.bo3_rust_attach_effects ) || !takes_attachments( weapon ) )
 	{
 		return 1.0;
 	}
-	return effect( weapon, A_RECOIL );
+	ads = false;
+	if ( IsPlayer( self ) )
+	{
+		ads = self PlayerADS() > 0.5;
+	}
+	return effect( weapon, A_RECOIL, ads );
 }
 
 // zm::register_actor_damage_callback: the first callback that returns something other than -1 decides the damage,

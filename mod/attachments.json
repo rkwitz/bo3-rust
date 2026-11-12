@@ -6,25 +6,26 @@
     "Rust gun; 'variants' picks the stock attachment asset per BO3 weaponClass (that asset brings BO3's own zoom,",
     "fire rate, clip size and laser). Damage and recoil are applied by script from 'effects' (exact Rust scalars once",
     "reference/rust/_mods/ exists: tools/extract_rust_mods.py; the numbers here are the wiki's, used until then).",
-    "Rust allows one mod per slot. 'allowed' is the fallback per Rust gun (Facepunch wiki table) used when the",
+    "Rust allows one mod per slot and at most the gun's capacity in total. 'allowed' is the fallback per Rust gun (Facepunch wiki table) used when the",
     "extraction has no per-gun list; 'all' = every mod, 'no_mag' = all but magazine mods, 'optics_only' = scope +",
     "underbarrel, 'muzzle_only' = muzzle mods."
   ],
-  "slots": ["muzzle", "scope", "underbarrel", "magazine"],
+  "slots": ["muzzle", "scope", "underbarrel", "magazine", "module", "targeting"],
+  "_slot_bits": {"_comment": "Rust ItemDefinition.occupySlots -> our slot (from the extraction); a mod fits a gun when all its bits are in the gun's ItemModContainer.availableSlots", "6": "muzzle", "8": "scope", "16": "underbarrel", "32": "magazine", "64": "module", "128": "targeting"},
   "mods": {
     "silencer":      {"rust": "weapon.mod.silencer",               "name": "Military Silencer",         "slot": "muzzle",      "bo3": "suppressed", "match": "silencer",            "effects": {"damage": 0.75, "recoil": 1.0}, "silenced": true},
     "oilfilter":     {"rust": "weapon.mod.oilfiltersilencer",      "name": "Oil Filter Silencer",       "slot": "muzzle",      "bo3": "extbarrel",  "match": "oilfilter",           "effects": {"damage": 0.70, "recoil": 1.0}, "silenced": true},
     "sodacan":       {"rust": "weapon.mod.sodacansilencer",        "name": "Soda Can Silencer",         "slot": "muzzle",      "bo3": "fmj",        "match": "sodacan",             "effects": {"damage": 0.70, "recoil": 1.0}, "silenced": true},
     "muzzleboost":   {"rust": "weapon.mod.muzzleboost",            "name": "Muzzle Boost",              "slot": "muzzle",      "bo3": "rf",         "match": "muzzleboost",         "effects": {"damage": 1.0,  "recoil": 1.0}},
     "muzzlebrake":   {"rust": "weapon.mod.muzzlebrake",            "name": "Muzzle Brake",              "slot": "muzzle",      "bo3": "grip",       "match": "muzzlebrake",         "effects": {"damage": 0.85, "recoil": 0.5}},
-    "gascompression":{"rust": "weapon.mod.gascompressionovedrive", "name": "Gas Compression Overdrive", "slot": "muzzle",      "bo3": "damage",     "match": "gascompression",      "effects": {"damage": 1.2,  "recoil": 0.9}},
+    "gascompression":{"rust": "weapon.mod.gascompressionovedrive", "name": "Gas Compression Overdrive", "slot": "module",      "bo3": "damage",     "match": "gascompression",      "effects": {"damage": 1.2,  "recoil": 0.9}},
     "simplesight":   {"rust": "weapon.mod.simplesight",            "name": "Simple Handmade Sight",     "slot": "scope",       "bo3": "reflex",     "match": "simplesight",         "effects": {"damage": 1.0,  "recoil": 1.0}},
     "holosight":     {"rust": "weapon.mod.holosight",              "name": "Holosight",                 "slot": "scope",       "bo3": "holo",       "match": "holosight",           "effects": {"damage": 1.0,  "recoil": 1.0}},
     "smallscope":    {"rust": "weapon.mod.small.scope",            "name": "4x Zoom Scope",             "slot": "scope",       "bo3": "acog",       "match": "small",               "effects": {"damage": 1.0,  "recoil": 1.0}},
     "scope8x":       {"rust": "weapon.mod.8x.scope",               "name": "8x Zoom Scope",             "slot": "scope",       "bo3": "dualoptic",  "match": "8x",                  "effects": {"damage": 1.0,  "recoil": 1.0}},
     "flashlight":    {"rust": "weapon.mod.flashlight",             "name": "Weapon Flashlight",         "slot": "underbarrel", "bo3": "gmod6",      "match": "flashlight",          "effects": {"damage": 1.0,  "recoil": 1.0}, "light": true},
     "lasersight":    {"rust": "weapon.mod.lasersight",             "name": "Weapon Lasersight",         "slot": "underbarrel", "bo3": "steadyaim",  "match": "lasersight",          "effects": {"damage": 1.0,  "recoil": 1.0}, "laser": true},
-    "targeting":     {"rust": "weapon.mod.targetingattachment",    "name": "Targeting Attachment",      "slot": "underbarrel", "bo3": "gmod7",      "match": "targeting",           "effects": {"damage": 1.0,  "recoil": 1.0}},
+    "targeting":     {"rust": "weapon.mod.targetingattachment",    "name": "Targeting Attachment",      "slot": "targeting",   "bo3": "gmod7",      "match": "targeting",           "effects": {"damage": 1.0,  "recoil": 1.0}},
     "extendedmag":   {"rust": "weapon.mod.extendedmags",           "name": "Extended Magazine",         "slot": "magazine",    "bo3": "extclip",    "match": "extendedmag",         "effects": {"damage": 1.0,  "recoil": 1.0}}
   },
   "_not_yet": {
@@ -55,5 +56,23 @@
     "high_caliber_revolver": "optics_only", "mini_crossbow": "optics_only", "mgl": "optics_only",
     "python": "optics_only", "waterpipe": "optics_only",
     "revolver": "muzzle_only"
+  },
+  "models": {
+    "_comment": ["Visible Rust mod models (tools/attachment_models.py). prefab: the mod's viewmodel prefab; meshes: its mesh children",
+      "to use; entity: the prefab whose ProjectileWeaponMod.targetBone names the gun mount; mounts: mount names tried first",
+      "(guns with a dedicated scope.small/zoom/holosight or lasersight mount); tex: textures/<folder>/<prefix>_bc etc.;",
+      "drop_slots: submesh indices left out (lenses/glow, which would render as solid plates); size_cm: expected length,",
+      "the build log flags a model outside it."],
+    "silencer": {"prefab": "assets/prefabs/weapon mods/silencers/silencer.vm.attachment.prefab", "entity": "assets/prefabs/weapon mods/silencers/silencer.entity.prefab", "meshes": ["silencer_viewmodel"], "tex": "silencers/silencer", "size_cm": [10, 40]},
+    "oilfilter": {"prefab": "assets/prefabs/weapon mods/silencers/oilfiltersilencer.vm.attachment.prefab", "entity": "assets/prefabs/weapon mods/silencers/oilfiltersilencer.entity.prefab", "meshes": ["silencer_viewmodel"], "tex": "silencers/OilFilterSodaCanSil", "size_cm": [8, 35]},
+    "sodacan": {"prefab": "assets/prefabs/weapon mods/silencers/sodacansilencer.vm.attachment.prefab", "entity": "assets/prefabs/weapon mods/silencers/sodacansilencer.entity.prefab", "meshes": ["silencer_viewmodel"], "tex": "silencers/OilFilterSodaCanSil", "size_cm": [8, 35]},
+    "muzzleboost": {"prefab": "assets/prefabs/weapon mods/muzzleboost/muzzleboost.vm.attachment.prefab", "entity": "assets/prefabs/weapon mods/muzzleboost/muzzleboost.entity.prefab", "meshes": ["muzzleboost_LOD0"], "tex": "muzzleboost/muzzleboost", "size_cm": [2, 15]},
+    "muzzlebrake": {"prefab": "assets/prefabs/weapon mods/muzzlebrake/muzzlebrake.vm.attachment.prefab", "entity": "assets/prefabs/weapon mods/muzzlebrake/muzzlebrake.entity.prefab", "meshes": ["muzzlebrake2_LOD0"], "tex": "muzzlebrake/muzzlebrake", "size_cm": [2, 15]},
+    "simplesight": {"prefab": "assets/prefabs/weapon mods/reddotsight/simplesight.vm.attachment.prefab", "entity": "assets/prefabs/weapon mods/reddotsight/simplesight.entity.prefab", "meshes": ["MS_holosight_LOD0"], "tex": "reddotsight/reddotsight", "size_cm": [2, 15]},
+    "holosight": {"prefab": "assets/prefabs/weapon mods/holosight/holosight.vm.attachment.prefab", "entity": "assets/prefabs/weapon mods/holosight/holosight.entity.prefab", "meshes": ["holosight_viewmodel"], "tex": "holosight/body", "size_cm": [4, 20], "mounts": ["scope.holosight.attachment"], "drop_slots": [2]},
+    "smallscope": {"prefab": "assets/prefabs/weapon mods/smallscope/smallscope.vm.attachment.prefab", "entity": "assets/prefabs/weapon mods/smallscope/smallscope.entity.prefab", "meshes": ["reddot_LOD0"], "tex": "smallscope/reddot", "size_cm": [6, 35], "mounts": ["scope.small.attachment"], "drop_slots": [1, 2]},
+    "scope8x": {"prefab": "assets/prefabs/weapon mods/8x scope/8xscope.vm.attachment.prefab", "entity": "assets/prefabs/weapon mods/8x scope/8xscope.entity.prefab", "meshes": ["8xScope_LOD0"], "tex": "8x scope/8xscope", "size_cm": [12, 50], "mounts": ["scope.zoom.attachment"]},
+    "flashlight": {"prefab": "assets/prefabs/weapon mods/flashlight/flashlight.vm.attachment.prefab", "entity": "assets/prefabs/weapon mods/flashlight/flashlight.entity.prefab", "meshes": ["mesh"], "tex": "flashlight/flashlight", "size_cm": [3, 20], "drop_slots": [1]},
+    "lasersight": {"prefab": "assets/prefabs/weapon mods/lasersight/lasersight.vm.attachment.prefab", "entity": "assets/prefabs/weapon mods/lasersight/lasersight.entity.prefab", "meshes": ["lasersight.viewmodel"], "tex": "lasersight/lasersight", "size_cm": [2, 15], "mounts": ["lasersight.attachment"], "drop_slots": [1]}
   }
 }
