@@ -504,6 +504,10 @@ def build(cfg: dict) -> dict:
         d = [tgt[i] - aim[i] for i in range(3)]
         n = math.sqrt(sum(c * c for c in d)) or 1.0
         d = [c / n for c in d]
+        if cfg.get("aim_straight"):
+            # Compound Bow: Rust's ironsight target is 17 deg off; its drawn pose already holds the arrow on the
+            # view line, so only the aim point position is used (the rotation tipped the bow left and up)
+            d = [1.0, 0.0, 0.0]
         if math.degrees(math.acos(max(-1.0, min(1.0, d[0])))) > 30:
             # the target transform hangs off another parent than the aim point (M92: 47 deg sideways, the pistol
             # swung off screen in ADS); every other gun's line is within 6 deg of straight ahead

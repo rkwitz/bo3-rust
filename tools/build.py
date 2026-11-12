@@ -313,6 +313,8 @@ def build_weapon(w: dict, bo3: Path, mod_name: str, stage: Path, blender: Path) 
         pf = gdt_path(f"..\\{mod_rel}\\model_export\\{name}\\{pout.name}")
         out_entries.append((w["projectile"]["model"], "xmodel.gdf",
                             clone(mgdt, base["model_entry"], {"filename": pf, "type": "rigid"}, "projectile xmodel")))
+        # only the script uses it (SetModel), so the zone must name it or it isn't in the fastfile (invisible arrow)
+        ATT_ZONE.append(f"xmodel,{w['projectile']['model']}")
     # images + materials
     map_field = {"c": "colorMap", "n": "normalMap", "g": "cosinePowerMap", "s": "specColorMap", "o": "occMap"}
     for key, maps in tex.items():
@@ -395,6 +397,7 @@ def build_rust_viewmodel(w: dict, ra: dict, ref: Path, bo3: Path, xdir: Path, bl
            "idle_clip": next((a["clip"] for a in ra["anims"] if a.get("name") == "idle" and a.get("clip")), "idle"), "hip_offset": ra.get("hip_offset", [0, 0, 0]),
            "ads_offset": ra.get("ads_offset", [0, 0, 0]),
            "ads_clip": ra.get("ads_ref_clip"),  # Rust clip the ADS pose is measured on (Compound Bow: idledrawn)
+           "aim_straight": ra.get("aim_straight", False),  # ignore Rust's ironsight target direction (Compound Bow)
            "drop_bones": ra.get("drop_bones", []),
            "park_bones": ra.get("park_bones", []),
            "depth_squash": ra.get("depth_squash", 1.0),

@@ -279,7 +279,9 @@
     ],
     "_ads_offset": "ADS pose nudge along the view axis (BO3 inches, negative = closer/bigger). Rust narrows its viewmodel FOV by 30 deg in ADS, which BO3 can't do, so the gun is pulled 2 in closer instead.",
     "_draw": "Rust: drawarrow (1.67 s) -> idledrawn until stringHoldDurationMax (3 s) -> drawarrow_boost -> idledrawn_boost (shake). BO3: hold fire plays that sequence (holdFireAnim), then loops idledrawn_boost; release = fire. ADS pose measured on idledrawn. apply_cbow_draw3 + apply_bow_fix4.",
-    "ads_ref_clip": "idledrawn"
+    "ads_ref_clip": "idledrawn",
+    "aim_straight": true,
+    "_aim_straight": "Rust's ironsight target for the bow is 17 deg off straight ahead; turning the bow onto it put it left and up in ADS. The drawn pose already lines the arrow up with the view, so ADS uses only the aim point position. apply_bow_fix5.py."
   },
   "_draft": [
     "PIPELINE one-piece gun: barrel_mesh 'auto' (front slice of the gun; needs the batch 2 patch)",
