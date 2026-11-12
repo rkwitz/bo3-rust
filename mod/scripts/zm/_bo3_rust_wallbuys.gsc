@@ -111,10 +111,31 @@ function remap( spawns )
 	{
 		if ( isdefined( s.zombie_weapon_upgrade ) && isdefined( map[ s.zombie_weapon_upgrade ] ) )
 		{
+			// never hand stock wall setup a weapon that isn't loaded: UseWeaponHideTags( none ) is a terminal error
+			w = GetWeapon( map[ s.zombie_weapon_upgrade ] );
+			if ( !isdefined( w ) || w.name == "none" || w.name == "" )
+			{
+				bo3_rust_log::log( "wall " + s.zombie_weapon_upgrade + " kept: " + map[ s.zombie_weapon_upgrade ] + " not loaded" );
+				continue;
+			}
 			s.zombie_weapon_upgrade = map[ s.zombie_weapon_upgrade ];
 		}
 	}
-	return spawns;
+	out = [];
+	foreach ( s in spawns )
+	{
+		if ( isdefined( s.zombie_weapon_upgrade ) )
+		{
+			w = GetWeapon( s.zombie_weapon_upgrade );
+			if ( !isdefined( w ) || w.name == "none" || w.name == "" )
+			{
+				bo3_rust_log::log( "wall " + s.zombie_weapon_upgrade + " skipped: weapon not loaded" );
+				continue;
+			}
+		}
+		out[ out.size ] = s;
+	}
+	return out;
 }
 
 // Wall buys that name a Rust gun directly (the test map zm_rust_test has one for every Rust gun) are dropped
