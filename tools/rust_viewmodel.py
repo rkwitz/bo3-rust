@@ -190,6 +190,30 @@ def build(cfg: dict) -> dict:
                 out[n] = [rest[n][i][3] - f[i] for i in range(3)]
         return out
     bind_deltas = [bind_delta(arm_bones, hands_rest), bind_delta(gun_bones, gun_rest)]
+
+    # Full rigid move per bone (Avatar rest * FBX bind^-1), used for the shifted parts below. Where the FBX bind is
+    # also rotated against the rest (Compound Bow: whole bow 81 deg, Crossbow grip/string/trigger 39 deg) a
+    # translation alone leaves the part turned the wrong way ("model all over the place"). Blender bone matrices
+    # map to Unity node frames by the axis swap below plus the constant FBX bone-axis correction K0 (checked on
+    # every built gun: rotations match the rest to <2 deg except those parts).
+    CL = [[-1.0, 0.0, 0.0], [0.0, 0.0, 1.0], [0.0, -1.0, 0.0]]
+    K0 = [[1.0, 0.0, 0.0], [0.0, 0.0, 1.0], [0.0, -1.0, 0.0]]
+    def unit_cols(r):
+        n = [math.sqrt(sum(r[i][j] ** 2 for i in range(3))) or 1.0 for j in range(3)]
+        return [[r[i][j] / n[j] for j in range(3)] for i in range(3)]
+    def bind_xform(src, rest):
+        out = {}
+        for n, b in src.items():
+            if n in rest:
+                bm = [[b["matrix"][i][j] for j in range(3)] for i in range(3)]
+                rb = mm3(unit_cols(mm3(mm3(CL, bm), tr3(CL))), K0)
+                rr = unit_cols([[rest[n][i][j] for j in range(3)] for i in range(3)])
+                r = mm3(rr, tr3(rb))
+                f = blender_to_unity([b["matrix"][0][3], b["matrix"][1][3], b["matrix"][2][3]])
+                rf = mv3(r, f)
+                out[n] = (r, [rest[n][i][3] - rf[i] for i in range(3)])
+        return out
+    bind_xforms = [bind_xform(arm_bones, hands_rest), bind_xform(gun_bones, gun_rest)]
     # ...but only where the mesh actually sits at the FBX bind. Some FBXs have stale binds for a few bones while the
     # mesh is already at the Avatar rest (Double Barrel: _ROOT_shotgun and trigger are 52 cm off, yet the main body
     # weighted to them sits at the rest; only the stock, grip and shell meshes really sit 52 cm off). Moving those
@@ -270,11 +294,14 @@ def build(cfg: dict) -> dict:
             v0 = len(model["verts"])
             for v in me["verts"]:
                 u = blender_to_unity(v["p"])
-                dl = bind_deltas[min(fi, 1)]
+                xl = bind_xforms[min(fi, 1)]
+                u0, moved = u, [0.0, 0.0, 0.0]
                 for bn, bw in v["w"]:
-                    d = dl.get(bn) if (me["name"], bn) in shift_ok[min(fi, 1)] else None
-                    if d:
-                        u = [u[i] + bw * d[i] for i in range(3)]
+                    x = xl.get(bn) if (me["name"], bn) in shift_ok[min(fi, 1)] else None
+                    if x:
+                        ru = mv3(x[0], u0)
+                        moved = [moved[i] + bw * (ru[i] + x[1][i] - u0[i]) for i in range(3)]
+                u = [u0[i] + moved[i] for i in range(3)]
                 p = sp.point(u)
                 ws = [(index.get("rs_" + n, 0), w) for n, w in v["w"]] or [(0, 1.0)]
                 merged = {}
@@ -427,21 +454,20 @@ def build(cfg: dict) -> dict:
         gnames = U.tos(gav)
         animated[cname] = {gnames[h] for h, _, _ in U.bindings_layout(clip) if h in gnames}
 
-    # Bones only the reload moves (Bolt Action's loose bullet and case) sit at the Avatar rest in every other clip,
-    # which can be outside the gun (floating bullets beside the ADS view). Unity hides them some other way; here they
-    # take the reload's last-frame pose (loaded, inside the gun) in every clip that doesn't animate them.
-    park = cfg.get("park_clip")
-    if park in clips:
-        idle_set = animated.get(cfg.get("idle_clip", "idle"), set())
-        parked = sorted(animated[park] - idle_set)
+    # rust_anims.park_bones: bones only the reload moves that sit outside the gun at the Avatar rest in every other
+    # clip (Bolt Action's loose bullet floated beside the ADS view). Unity hides them some other way; here they take
+    # the reload's last-frame pose (loaded, inside the gun) in every clip that doesn't animate them. Opt-in per gun.
+    park, want = cfg.get("park_clip"), set(cfg.get("park_bones") or [])
+    if park in clips and want:
         last = clips[park][0][-1][0]
+        parked = sorted(b for b in animated[park] if b.split("/")[-1] in want and b in last)
         for cname, (frames, fps, evs) in clips.items():
             for b in parked:
-                if b not in animated[cname] and b in last:
+                if b not in animated[cname]:
                     for f in frames:
                         f[0][b] = last[b]
-        if parked:
-            print("   parked at the reload's end pose outside the reload: " + ", ".join(b.split("/")[-1] for b in parked))
+        print("   parked at the reload's end pose outside the reload: "
+              + (", ".join(b.split("/")[-1] for b in parked) or "none found of " + ", ".join(sorted(want))))
 
     def ads_delta_from_aim():
         """Rust's IronSights moves the viewmodel so its aim point sits on the camera axis, looking along the

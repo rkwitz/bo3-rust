@@ -332,6 +332,7 @@ def build_rust_viewmodel(w: dict, ra: dict, ref: Path, bo3: Path, xdir: Path, bl
            "idle_clip": next((a["clip"] for a in ra["anims"] if a.get("name") == "idle" and a.get("clip")), "idle"), "hip_offset": ra.get("hip_offset", [0, 0, 0]),
            "ads_offset": ra.get("ads_offset", [0, 0, 0]),
            "drop_bones": ra.get("drop_bones", []),
+           "park_bones": ra.get("park_bones", []),
            "park_clip": next((a["clip"] for a in ra["anims"] if a.get("name") == "reload" and a.get("clip")), None),
            "ap9_skeleton": str(bo3 / "model_export/weapons_t7/ap9_gremlin/wpn_t7_smg_ap9_skeleton.XMODEL_BIN"),
            "ap9_idle": str(bo3 / "xanim_export/t7_viewmodels/ap9/vm_ap9_idle.XANIM_BIN"),

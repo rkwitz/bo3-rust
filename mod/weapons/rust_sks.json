@@ -310,11 +310,8 @@
       -0.5
     ],
     "_hip_offset": "Hip pose nudge in BO3 inches (+X forward/away, +Y left, +Z up) for non-ADS anims. Ryan saw too much of the gun at hip: pushed 4 in forward, 0.5 in down.",
-    "ads_offset": [
-      -2.0,
-      0.0,
-      0.0
-    ],
+    "ads_offset": [-1.33, 0.0, 0.0],
+    "_ads_offset_rust": "Ryan (2026-11-12): hand clips in ADS. Rust's SKS narrows ADS less than the AK (fieldOfViewOffset -20 vs -30), so the pull-in is scaled 20/30 (-1.33 in).",
     "_ads_offset": "ADS pose nudge along the view axis (BO3 inches, negative = closer/bigger). Rust narrows its viewmodel FOV by 30 deg in ADS, which BO3 can't do, so the gun is pulled 2 in closer instead."
   },
   "_draft": [

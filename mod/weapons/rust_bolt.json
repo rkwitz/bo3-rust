@@ -51,6 +51,9 @@
     "v_bolt_rifle": "v_bolt_rifle"
   },
   "fields": {
+    "adsZoom1_focalLength": "23.0",
+    "adsZoom2_focalLength": "23.0",
+    "adsZoom3_focalLength": "23.0",
     "displayName": "BO3_RUST_RUST_BOLT",
     "gunModel": "rust_bolt_view",
     "attachViewModel5": "",
@@ -302,13 +305,11 @@
     ],
     "_hip_offset_bolt": "Ryan (2026-11-11): held too far from the player. Forward push 4 -> 1.5 in (the left hand reached 26 in out, other rifles ~22).",
     "drop_bones": ["bullet_case"],
-    "_drop_bones": "The spare case sits 17 cm beside the gun in every Rust clip (Rust keeps it out of view); our camera showed it floating left in ADS. The loose bullet is parked inside the gun outside the reload (park_clip, automatic).",
+    "park_bones": ["bullet"],
+    "_drop_bones": "The spare case sits 17 cm beside the gun in every Rust clip (Rust keeps it out of view); our camera showed it floating left in ADS. park_bones: the loose bullet sits inside the gun (reload end pose) outside the reload.",
     "_hip_offset": "Hip pose nudge in BO3 inches (+X forward/away, +Y left, +Z up) for non-ADS anims. Ryan saw too much of the gun at hip: pushed 4 in forward, 0.5 in down.",
-    "ads_offset": [
-      -2.0,
-      0.0,
-      0.0
-    ],
+    "ads_offset": [-2.67, 0.0, 0.0],
+    "_ads_offset_rust": "Ryan (2026-11-12): too far / not wide enough in ADS. Rust's Bolt has the strongest ADS zoom (fieldOfViewOffset -40, zoomFactor 2.14 vs 1.67 on the AK/SAR): ads_offset scaled 40/30 (-2.67 in) and ADS focal length 17.9 * 2.14/1.67 = 23 mm.",
     "_ads_offset": "ADS pose nudge along the view axis (BO3 inches, negative = closer/bigger). Rust narrows its viewmodel FOV by 30 deg in ADS, which BO3 can't do, so the gun is pulled 2 in closer instead.",
     "event_sounds": {
       "boltback": "bolt-rifle-bolt-back",
