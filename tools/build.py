@@ -923,6 +923,7 @@ def main() -> int:
     write_attachment_tables(bo3, stage, built_jsons, ATT_ZONE)
     import attachment_models
     attachment_models.write_gdt(stage, gdt_text)
+    attachments.weaponfull_zone(stage, built_jsons, ATT_ZONE)  # attachment guns link with their variants
     import weapon_map
     pools = weapon_map.write_gsh([w["name"] for w in recoil_rows], stage / "scripts" / "zm" / "_bo3_rust_pools.gsh")
     print(f"   weapon map: {len(pools['walls'])} BO3 guns -> Rust, box {pools['box']}, start pistol '{pools['start']}'")

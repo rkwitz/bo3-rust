@@ -216,7 +216,8 @@ def _material_entries(mid, spec, stage, mod_name, mgdt, base, clone, gdt_path, t
         img = f"i_rustatt_{mid}_{letter}"
         rel = str(Path(path).relative_to(stage)).replace("/", "\\")
         ENTRIES[img] = (img, "image.gdf", clone(mgdt, base["image_entries"][letter],
-                                                 {"baseImage": gdt_path(f"mods\\{mod_name}\\{rel}"), "mipBase": "1"}, "image"))
+                                                 {"baseImage": gdt_path(f"mods\\{mod_name}\\{rel}"),
+                                                  "mipBase": "1"}, "image"))  # stock AP9 entries carry 1/4 (quarter res)
         over[map_field[letter]] = img
     ENTRIES[name] = (name, "material.gdf", clone(mgdt, base["material_entry"], over, "material"))
     return name
@@ -356,7 +357,7 @@ def build(cfg: dict, w: dict, stage: Path, mod_name: str, xdir: Path, mgdt: dict
     tuning = w.get("texture_tuning", {})
     out_fields = {}
     del REPORT[:]
-    for mid in attachments.allowed(cfg, w["rust_weapon"]):
+    for mid in attachments.gun_allowed(cfg, w):
         spec = cfg["mods"][mid].get("vm")
         if not spec:
             continue
@@ -381,8 +382,8 @@ def build(cfg: dict, w: dict, stage: Path, mod_name: str, xdir: Path, mgdt: dict
         nv, nf, size, (back, ahead) = got
         lo, hi = spec.get("size_cm", [1, 100])
         warn = "" if lo <= size <= hi else f"  << SIZE CHECK: Rust's {cfg['mods'][mid]['name']} should be {lo}-{hi} cm"
-        if cfg["mods"][mid]["slot"] == "muzzle" and ahead < -back:
-            warn += "  << DIRECTION CHECK: a muzzle mod should reach forward of the barrel"
+        # (no direction check: some guns' mounts point their axis elsewhere, e.g. the Bolt Action's rifle_ROOT, and the
+        # 2026-11-12 previews showed every muzzle mod correctly on the barrel end anyway)
         REPORT.append(f"   {mid}: on {mname} under {bone['name']}, {size:.1f} cm, {back:+.1f} to {ahead:+.1f} in along the "
                       f"mount, {nv} verts {nf} tris -> {xname}{warn}")
         rel = f"..\\mods\\{mod_name}\\model_export\\{name}\\{xfile.name}"

@@ -15,6 +15,7 @@ build.py calls:
 from __future__ import annotations
 
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -46,7 +47,50 @@ def load() -> dict:
             cfg["mods"][mid]["vm"] = spec
     cfg["_weapons_json"] = _read(MODS / "weapons.json") or {}
     cfg["_items_json"] = _read(MODS / "items.json") or {}
+    cfg["_assets"] = _attachment_assets()
     return cfg
+
+
+# ------------------------------------------------------------------ attachment assets the Mod Tools have
+_ASSET_CACHE: set | None = None
+_GDT_ENTRY = re.compile(r'^\t"([^"]+)" ([(\[]) "([^"]+)" [)\]]')
+
+
+def _attachment_assets() -> set:
+    """Names of the stock attachment assets (attachment.gdf and entries derived from them) in the Mod Tools GDTs.
+    A gun linked as weaponfull needs every attachment its attachmentmappingsTable row names, and the linker stops
+    at the first one it can't find ("Weapon attachment (extbarrel_ar) not found", 2026-11-12), so rows only use
+    names from this set. Empty when BO3 isn't found (then nothing is filtered)."""
+    global _ASSET_CACHE
+    if _ASSET_CACHE is not None:
+        return _ASSET_CACHE
+    _ASSET_CACHE = set()
+    try:
+        import doctor
+        bo3 = doctor.find_game(doctor.load_env(), "BO3_DIR", "Call of Duty Black Ops III", "BlackOps3.exe")
+    except Exception:  # noqa: BLE001  (standalone use without the repo's doctor.py)
+        bo3 = None
+    if not bo3:
+        return _ASSET_CACHE
+    base, parent = {}, {}
+    for gdt in bo3.rglob("*.gdt"):
+        if "mods" in [x.lower() for x in gdt.relative_to(bo3).parts[:1]]:
+            continue  # our own build output
+        try:
+            text = gdt.read_text(encoding="latin-1", errors="replace")
+        except OSError:
+            continue
+        for line in text.splitlines():
+            m = _GDT_ENTRY.match(line)
+            if m:
+                (base if m.group(2) == "(" else parent)[m.group(1)] = m.group(3).lower()
+    def is_att(name, depth=0):
+        if name in base:
+            g = base[name]
+            return "attachment" in g and "unique" not in g and "cosmetic" not in g
+        return depth < 8 and name in parent and is_att(parent[name], depth + 1)
+    _ASSET_CACHE = {n for n in list(base) + list(parent) if is_att(n)}
+    return _ASSET_CACHE
 
 
 # ------------------------------------------------------------------ Rust data
@@ -143,9 +187,22 @@ def allowed(cfg: dict, rust_weapon: str) -> list[str]:
 
 
 # ------------------------------------------------------------------ BO3 side
-def variant(cfg: dict, bo3_name: str, weapon_class: str) -> str:
+def variant(cfg: dict, bo3_name: str, weapon_class: str) -> str | None:
+    """The stock attachment asset for this BO3 attachment on this weapon class: the class variant if the Mod Tools
+    have it, else the '*' default, else the plain name; None if the Mod Tools have none of them."""
     v = cfg["variants"].get(bo3_name, {})
-    return v.get(weapon_class, v.get("*", bo3_name))
+    names = [v.get(weapon_class), v.get("*"), bo3_name]
+    have = cfg.get("_assets") or set()
+    for n in names:
+        if n and (not have or n in have):
+            return n
+    return None
+
+
+def gun_allowed(cfg: dict, w: dict) -> list[str]:
+    """allowed() for one of our guns, minus mods whose attachment asset the Mod Tools don't have."""
+    cls = w.get("fields", {}).get("weaponClass", "rifle")
+    return [m for m in allowed(cfg, w["rust_weapon"]) if variant(cfg, cfg["mods"][m]["bo3"], cls)]
 
 
 def au_entries(cfg: dict, w: dict, au_none: dict, weapon_fields: dict) -> list[tuple[str, str, dict]]:
@@ -153,7 +210,7 @@ def au_entries(cfg: dict, w: dict, au_none: dict, weapon_fields: dict) -> list[t
     needs BO3's alternate 'dualoptic_<gun>' weapon, cloned from the gun's own weapon fields."""
     name = w["name"]
     out = []
-    for mid in allowed(cfg, w["rust_weapon"]):
+    for mid in gun_allowed(cfg, w):
         m = cfg["mods"][mid]
         att = m["bo3"]
         f = dict(au_none)
@@ -183,7 +240,7 @@ def mapping_rows(cfg: dict, weapons: list[dict]) -> list[str]:
     rows = []
     for w in weapons:
         cls = w.get("fields", {}).get("weaponClass", "rifle")
-        names = sorted({variant(cfg, cfg["mods"][m]["bo3"], cls) for m in allowed(cfg, w["rust_weapon"])})
+        names = sorted({variant(cfg, cfg["mods"][m]["bo3"], cls) for m in gun_allowed(cfg, w)})
         if names:
             rows.append(f"{w['name']},{' '.join(names)}")
     return rows
@@ -204,7 +261,7 @@ def write_gsh(cfg: dict, weapons: list[dict], out: Path) -> None:
          "", "function get_rust_attach_slots()", "{", "\tt = [];"]
     for w in weapons:
         by_slot: dict[str, list[str]] = {}
-        for mid in allowed(cfg, w["rust_weapon"]):
+        for mid in gun_allowed(cfg, w):
             m = cfg["mods"][mid]
             by_slot.setdefault(slot_of(cfg, mid), []).append(m["bo3"])
         if not by_slot:
@@ -245,7 +302,7 @@ SILENCED_DEFS = {
 def silenced_sounds(cfg: dict, w: dict, stage: Path, mod_name: str, write_aliases) -> dict:
     """Mix the gun's Rust silenced shot into <gun>_fire_silenced_{plr,npc} aliases (one per Rust clip variant)
     and return the attachmentunique sound fields for silencers, or {} if the sounds aren't extracted."""
-    if not any(m.get("silenced") for mid, m in cfg["mods"].items() if mid in allowed(cfg, w["rust_weapon"])):
+    if not any(m.get("silenced") for mid, m in cfg["mods"].items() if mid in gun_allowed(cfg, w)):
         return {}
     defs = _read(MODS / "sounds.json") or {}
     clips = defs.get(SILENCED_DEFS.get(w["rust_weapon"], "silenced_shot")) or defs.get("silenced_shot") or []
@@ -275,7 +332,11 @@ def weaponfull_zone(stage: Path, weapons: list[dict], extra: list[str]) -> None:
     GetWeapon( gun, attachments ) gives the bare gun (ModmeWiki "Setting Up Weapon Attachments"; Ryan's 2026-11-12
     logs: "supports 0" for every Rust gun). Rewrites the staged zones in place."""
     cfg = load()
-    assets = {w["asset"] for w in weapons if allowed(cfg, w["rust_weapon"])}
+    if not cfg.get("_assets"):
+        print("   weaponfull: SKIPPED, found no attachment assets in the Mod Tools GDTs (linking would fail on a missing one)")
+        return
+    print(f"   weaponfull: {len(cfg['_assets'])} stock attachment assets found in the Mod Tools GDTs")
+    assets = {w["asset"] for w in weapons if gun_allowed(cfg, w)}
     assets |= {ln.split(",", 1)[1] for ln in extra if ln.startswith("weapon,")}  # dualoptic_* alt weapons
     for z in sorted((stage / "zone_source").glob("*.zone")):
         raw = z.read_bytes().decode("latin-1")  # keep the zone's own line endings
@@ -297,7 +358,7 @@ def main() -> int:
     print(f"effects from: {cfg['_source']}")
     for wj in sorted((REPO / "mod" / "weapons").glob("*.json")):
         w = json.loads(wj.read_text())
-        a = allowed(cfg, w["rust_weapon"])
+        a = gun_allowed(cfg, w)
         src = "rust" if _extracted_allowed(cfg, w["rust_weapon"]) is not None else "wiki"
         print(f"{w['name']:18} ({w['rust_weapon']}, {src}): " + (", ".join(cfg["mods"][m]["name"] for m in a) or "none"))
     return 0
