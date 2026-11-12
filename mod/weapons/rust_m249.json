@@ -161,7 +161,7 @@
       "barrel_material": "mtl_wpn_t7_smg_ap9_barrel"
     },
     "materials": {
-      "m249": "receiver",
+      "m249": "barrel",
       "m249_magazine": "beltlink",
       "@beltlink": "beltlink",
       "@receiver": "receiver",

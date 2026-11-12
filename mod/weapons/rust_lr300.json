@@ -148,7 +148,7 @@
       "barrel_material": "mtl_wpn_t7_smg_ap9_barrel"
     },
     "materials": {
-      "LR300": "lr300receiver",
+      "LR300": "body",
       "Magazine": "lr300magazine",
       "@LR300Receiver": "lr300receiver",
       "@LR300Sights": "lr300sights",
