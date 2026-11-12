@@ -67,7 +67,7 @@ KNOWN = {
     "crossbow": {"folder": "crossbow", "prefab": "crossbow"},
     "compound_bow": {"folder": "compound bow", "prefab": "compound_bow"},
     "nailgun": {"folder": "nailgun", "prefab": "nailgun"},
-    "mgl": {"folder": "grenade launcher", "prefab": "mgl"},  # prefab names are lower case
+    "mgl": {"folder": "grenade launcher", "prefab": "mgl", "viewmodel": "grenadelauncher"},  # lower case; own viewmodel name
     "rocket_launcher": {"folder": "rocketlauncher", "prefab": "rocket_launcher"},
     "flamethrower": {"folder": "flamethrower", "prefab": "flamethrower"},
     "minigun": {"folder": "minigun", "prefab": "minigun"},
@@ -155,6 +155,7 @@ PROJECTILE_MODELS = {
 }
 
 PATHID_RE = re.compile(r"@(-?\d+)\.json$")
+WAV_ID_RE = re.compile(r"@(-?\d+)\.wav$")
 
 
 class Studio:
@@ -367,7 +368,7 @@ def materials_pass(weapons: list[str], verbose: bool = False) -> int:
     for w in weapons:
         prefab = KNOWN.get(w, {}).get("prefab") or w
         for k in ("viewmodel", "worldmodel"):
-            want[f"{prefab}.{k}.prefab".lower()] = (w, k)
+            want[f"{KNOWN.get(w, {}).get(k) or prefab}.{k}.prefab".lower()] = (w, k)
     rows = studio.asset_list(scenes, work, ",".join(want))
     # (source file, GameObject pathid) -> (weapon, kind)
     frontier = {}
@@ -474,6 +475,276 @@ def extract_projectiles(verbose: bool = False) -> int:
     return 0
 
 
+def _unity_files(env) -> dict:
+    """UnityPy environment -> {serialized file name (lower case): SerializedFile}."""
+    out = {}
+
+    def walk(name, f):
+        if hasattr(f, "objects") and isinstance(getattr(f, "objects"), dict):
+            out[str(name).replace("\\", "/").split("/")[-1].lower()] = f
+        for k, v in (getattr(f, "files", None) or {}).items():
+            walk(k, v)
+    for k, v in env.files.items():
+        walk(k, v)
+    return out
+
+
+def _unity_name(o) -> str | None:
+    try:
+        return o.peek_name()
+    except Exception:
+        return o.read_typetree().get("m_Name")
+
+
+def attack_sounds(weapons, sc, cf, cont, resolve) -> dict:
+    """Gunshot SoundDefinitions from each weapon's attackFX effect prefab (BaseProjectile.attackFX GameObjectRef ->
+    GameManifest guid -> prefab in assetscenes): every SoundDefinition any component under it points at.
+    Some guns (Krieg, Rocket Launcher) keep only the mech layer in their own sound folder; the shot is here.
+    Returns {weapon: {"prefab": path, "sounds": {SoundDefinition name: [AudioClip pathid, ...]}}}."""
+    guids = {}
+    for w in weapons:
+        wd = REPO / "reference" / "rust" / w / "weapon_data.json"
+        if wd.exists():
+            g = ((json.loads(wd.read_text(encoding="utf-8")).get("base_projectile") or {}).get("attackFX") or {}).get("guid")
+            if g:
+                guids[w] = g
+    man_id = next((pid for pid, path in cont.items() if path == "assets/manifest.asset"), None)
+    man = next((f.objects[man_id] for f in cf.values() if man_id in f.objects), None) if man_id is not None else None
+    if not guids or man is None:
+        return {}
+    g2p = {p["guid"]: p["name"].lower() for p in man.read_typetree().get("prefabProperties", [])}
+    paths = {}
+    for w, g in guids.items():
+        if g in g2p:
+            paths.setdefault(g2p[g], []).append(w)
+    roots = {}
+    for sf in sc.values():
+        for o in sf.objects.values():
+            if o.type.name == "GameObject" and (_unity_name(o) or "").lower() in paths:
+                roots[(_unity_name(o) or "").lower()] = (o, sf)
+
+    def pptrs(x):
+        if isinstance(x, dict):
+            if "m_PathID" in x and "m_FileID" in x:
+                yield x
+            else:
+                for v in x.values():
+                    yield from pptrs(v)
+        elif isinstance(x, list):
+            for v in x:
+                yield from pptrs(v)
+    out = {}
+    for path, (go_o, sf) in roots.items():
+        sounds, stack, seen = {}, [go_o], set()
+        while stack:
+            go = stack.pop().read_typetree()
+            for c in go.get("m_Component", []):
+                co, cfile = resolve(c["component"], sf)
+                if co is None or co.path_id in seen:
+                    continue
+                seen.add(co.path_id)
+                d = co.read_typetree()
+                for ch in d.get("m_Children", []):  # Transform: walk the children's GameObjects
+                    t, tfile = resolve(ch, cfile)
+                    g, _ = resolve(t.read_typetree()["m_GameObject"], tfile) if t is not None else (None, None)
+                    if g is not None:
+                        stack.append(g)
+                if co.type.name != "MonoBehaviour":
+                    continue
+                for p in pptrs({k: v for k, v in d.items() if k not in ("m_GameObject", "m_Script")}):
+                    so, _ = resolve(p, cfile)
+                    if so is None or so.type.name != "MonoBehaviour":
+                        continue
+                    sd = so.read_typetree()
+                    if "weightedAudioClips" not in sd:
+                        continue
+                    ids = [w_["audioClip"]["m_PathID"] for w_ in sd.get("weightedAudioClips", [])]
+                    ids += [w_["audioClip"]["m_PathID"] for dc in sd.get("distanceAudioClips", []) for w_ in dc["audioClips"]]
+                    sounds[sd["m_Name"]] = [str(i) for i in ids if i]
+        for w in paths[path]:
+            out[w] = {"prefab": path, "sounds": sounds}
+    return out
+
+
+def controllers_pass(weapons: list[str], verbose: bool = False) -> int:
+    """Find each weapon's first-person clips through its viewmodel Animator: <prefab>.viewmodel.prefab (assetscenes)
+    -> Animator -> AnimatorController (also in assetscenes) -> AnimationClips (content.bundle), and the Animator's
+    Avatar. Rust shares clips and rigs between guns (Prototype 17 plays the Semi-Auto Pistol's idle/fire/deploy on
+    the pistol's skeleton, the M4 uses the SPAS-12's reload and Avatar), so looking clips up by file name misses them.
+    Writes reference/rust/<w>/controller.json, dumps every controller clip and the Avatar into anims/ (the format
+    tools/rust_viewmodel.py reads), FBX-exports the Avatar's model into fbx/ when it isn't there, and adds the
+    clips to clips.json. Needs UnityPy (pip install UnityPy): AssetStudioModCLI can't follow the cross-bundle refs."""
+    try:
+        import UnityPy
+    except ImportError:
+        sys.exit("--controllers needs UnityPy: pip install UnityPy")
+    rust = find_rust(doctor.load_env())
+    shared = rust / "Bundles" / "shared"
+    content = shared / "content.bundle"
+    work = REPO / "build" / "controllers_work"
+    (work / "cache").mkdir(parents=True, exist_ok=True)
+    studio = Studio(find_studio(), work / "cache", verbose)
+    want = {f"{(KNOWN.get(w, {}).get('viewmodel') or KNOWN.get(w, {}).get('prefab') or w).lower()}.viewmodel.prefab": w
+            for w in weapons}
+    # fallback: a viewmodel prefab named otherwise in the weapon's folder (MGL -> grenadelauncher.viewmodel)
+    folders = {w: f"assets/prefabs/{(KNOWN.get(w, {}).get('root') or 'weapons').lower()}/"
+                  f"{(KNOWN.get(w, {}).get('folder') or w.replace('_', ' ')).lower()}/" for w in weapons}
+    print("[controllers] loading assetscenes.bundle + content.bundle with UnityPy (a few minutes, a few GB of RAM)")
+    sc = _unity_files(UnityPy.load(str(shared / "assetscenes.bundle")))
+    cf = _unity_files(UnityPy.load(str(content)))
+    cont, anim_by_avatar = {}, {}
+    for f in cf.values():
+        for o in f.objects.values():
+            if o.type.name == "AssetBundle":
+                for k, v in o.read_typetree()["m_Container"]:
+                    cont[v["asset"]["m_PathID"]] = k
+    found = {}
+
+    def resolve(p, f):
+        """PPtr (as stored in file f) -> (object reader, the file it lives in) across assetscenes/content.
+        A PPtr's m_FileID indexes the externals of the file holding the referring object."""
+        if not isinstance(p, dict) or not p.get("m_PathID"):
+            return None, None
+        if p.get("m_FileID", 0) == 0:
+            return f.objects.get(p["m_PathID"]), f
+        if p["m_FileID"] - 1 >= len(f.externals):
+            return None, None
+        ext = f.externals[p["m_FileID"] - 1].path.replace("\\", "/").split("/")[-1].lower()
+        tf = cf.get(ext) or sc.get(ext)
+        return (tf.objects.get(p["m_PathID"]) if tf else None), tf
+    for sname, sf in sc.items():
+        def get(p, f=sf):
+            return resolve(p, f)
+
+        def tt(p):
+            o, _ = get(p)
+            return o.read_typetree() if o is not None else None
+        for o in sf.objects.values():
+            if o.type.name != "Animator":
+                continue
+            a = o.read_typetree()
+            if not a["m_Avatar"]["m_PathID"]:
+                continue  # CameraAnimation (the vmcamera controller) has no Avatar
+            go = tt(a["m_GameObject"])
+            path, tr = [go["m_Name"]], None
+            for c in go["m_Component"]:
+                d = tt(c["component"])
+                if d is not None and "m_Father" in d:
+                    tr = d
+                    break
+            while tr and tr["m_Father"]["m_PathID"]:
+                tr = tt(tr["m_Father"])
+                path.insert(0, tt(tr["m_GameObject"])["m_Name"])
+            root_path = path[0].lower().replace("\\", "/")
+            w = want.get(root_path.split("/")[-1]) or (
+                root_path.endswith(".viewmodel.prefab") and "/skins/" not in root_path
+                and next((x for x, fp in folders.items() if root_path.startswith(fp)), None))
+            if not w or (w in found and found[w]["prefab"].lower().split("/")[-1] in want):
+                continue
+
+            ctrl_o, ctrl_f = get(a["m_Controller"])
+
+            def clip(p, f):
+                co, _ = get(p, f)
+                if co is None:
+                    return None
+                return {"name": _unity_name(co), "pathid": str(p["m_PathID"]), "container": cont.get(p["m_PathID"])}
+            ctrl = ctrl_o.read_typetree() if ctrl_o is not None else {}
+            clips, base = [], None
+            if ctrl_o is not None and ctrl_o.type.name == "AnimatorOverrideController":
+                base_o, base_f = get(ctrl["m_Controller"], ctrl_f)
+                base = base_o.read_typetree() if base_o is not None else {}
+                # override pairs are PPtrs in the override's file; the base's clip list in the base's file
+                over = {}
+                for c in ctrl.get("m_Clips", []):
+                    oo, _ = get(c["m_OriginalClip"], ctrl_f)
+                    if oo is not None and c["m_OverrideClip"]["m_PathID"]:
+                        over[oo.path_id] = c["m_OverrideClip"]
+                for c in base.get("m_AnimationClips", []):
+                    bo, _ = get(c, base_f)
+                    oc = over.get(bo.path_id) if bo is not None else None
+                    clips.append(clip(oc, ctrl_f) if oc else clip(c, base_f))
+            else:
+                clips = [clip(c, ctrl_f) for c in ctrl.get("m_AnimationClips", [])]
+            uniq = {}
+            for c in clips:
+                if c:
+                    uniq.setdefault(c["pathid"], c)
+            av_o, _ = get(a["m_Avatar"])
+            av_id = a["m_Avatar"]["m_PathID"]
+            found[w] = {"animator": "/".join(path[1:]), "prefab": path[0], "animator_pathid": str(o.path_id),
+                        "animator_file": sname, "controller": ctrl.get("m_Name"),
+                        "controller_type": ctrl_o.type.name if ctrl_o is not None else None,
+                        "base_controller": (base or {}).get("m_Name"),
+                        "avatar": {"name": _unity_name(av_o) if av_o is not None else None, "pathid": str(av_id),
+                                   "container": cont.get(av_id)},
+                        "clips": list(uniq.values())}
+    if any(w in found for w in weapons):
+        for f in cf.values():  # content Animators carrying each Avatar: what the FBX export needs
+            for o in f.objects.values():
+                if o.type.name == "Animator":
+                    anim_by_avatar.setdefault(o.read_typetree()["m_Avatar"]["m_PathID"], []).append(str(o.path_id))
+    attack_fx = attack_sounds(weapons, sc, cf, cont, resolve)
+    for w in weapons:
+        out = REPO / "reference" / "rust" / w
+        info = found.get(w)
+        if w in attack_fx:
+            fx = attack_fx[w]
+            have_wav = {m.group(1) for f in (out / "audio").glob("*.wav") if (m := WAV_ID_RE.search(f.name))}                 if (out / "audio").exists() else set()
+            ids = sorted({i for v in fx["sounds"].values() for i in v} - have_wav)
+            if ids:
+                studio.run(shared / "audio.bundle", out / "audio", "-m", "export", "-t", "audio", "--filter-by-pathid",
+                           ",".join(ids), "-g", "none", "-f", "assetName_pathID", "-r")
+                for f in (out / "audio").glob("*.wav"):  # substring PathID matches: drop extras
+                    m = WAV_ID_RE.search(f.name)
+                    if m and m.group(1) not in have_wav and m.group(1) not in ids:
+                        f.unlink()
+            sj = out / "sounds.json"
+            snd = json.loads(sj.read_text()) if sj.exists() else {}
+            snd.update({k: [int(i) for i in v] for k, v in fx["sounds"].items()})
+            sj.write_text(json.dumps(snd, indent=2))
+            print(f"{w}: attackFX {fx['prefab']}: " + (", ".join(sorted(fx["sounds"])) or "no SoundDefinitions")
+                  + f" ({len(ids)} new WAV clips)")
+        if not info:
+            print(f"{w}: no viewmodel Animator with an Avatar found")
+            continue
+        info["avatar"]["animators"] = anim_by_avatar.get(int(info["avatar"]["pathid"]), [])
+        out.mkdir(parents=True, exist_ok=True)
+        if w in attack_fx:
+            info["attack_fx"] = attack_fx[w]
+        (out / "controller.json").write_text(json.dumps(info, indent=2), encoding="utf-8")
+        have = {m.group(1) for f in (out / "anims").glob("*.json") if (m := PATHID_RE.search(f.name))} \
+            if (out / "anims").exists() else set()
+        need = [c["pathid"] for c in info["clips"] if c["pathid"] not in have]
+        if info["avatar"]["pathid"] not in have:
+            need.append(info["avatar"]["pathid"])
+        if need:
+            studio.run(content, out / "anims", "-m", "jsonDump", "--load-all", "--filter-by-pathid", ",".join(need),
+                       "-g", "none", "-f", "assetName_pathID", "-r")
+            for f in (out / "anims").glob("*.json"):  # the CLI's PathID filter matches substrings: drop extras
+                m = PATHID_RE.search(f.name)
+                if m and m.group(1) not in have and m.group(1) not in need:
+                    f.unlink()
+        rig = Path((info["avatar"]["container"] or "").replace("\\", "/")).stem
+        fbx_have = rig and any(p.stem.lower() == rig.lower() for p in (out / "fbx").rglob("*.fbx")) \
+            if (out / "fbx").exists() else False
+        if info["avatar"]["animators"] and not fbx_have:
+            studio.run(content, out / "fbx", "-m", "animator", "--filter-by-pathid",
+                       ",".join(info["avatar"]["animators"]), "--fbx-animation", "skip", "-r")
+        cj = out / "clips.json"
+        rows = json.loads(cj.read_text()) if cj.exists() else []
+        known_ids = {r["pathid"] for r in rows}
+        rows += [{"name": c["name"], "container": c["container"], "pathid": c["pathid"], "from": "controller"}
+                 for c in info["clips"] if c["pathid"] not in known_ids]
+        cj.write_text(json.dumps(rows, indent=2))
+        print(f"{w}: {info['animator']} controller {info['controller']}"
+              + (f" (override of {info['base_controller']})" if info["base_controller"] else "")
+              + f", Avatar {info['avatar']['name']} ({info['avatar']['container']}), {len(info['clips'])} clips, "
+              f"{len(need)} newly dumped: " + ", ".join(sorted({c['name'] for c in info['clips']})))
+    shutil.rmtree(work, ignore_errors=True)
+    return 0
+
+
 def extract_all(verbose: bool = False, force: bool = False) -> int:
     """Extract every gun in KNOWN, one subprocess each at below-normal priority (so the game stays smooth),
     skipping guns with a completion marker. Logs to build/logs/extract_<gun>.txt; summary in build/logs/extract_all.json."""
@@ -542,6 +813,9 @@ def main() -> int:
                     help="list every weapon/tool entity prefab in Rust by kind, and which are extracted (build/inventory.json)")
     ap.add_argument("--materials", nargs="*", metavar="WEAPON",
                     help="fill materials_by_mesh in weapon_data.json for these extracted weapons (all if none given)")
+    ap.add_argument("--controllers", nargs="*", metavar="WEAPON",
+                    help="find first-person clips + Avatar through each extracted weapon's viewmodel Animator controller "
+                         "(shared clips/rigs, e.g. Prototype 17 -> Semi-Auto Pistol); all extracted weapons if none given")
     ap.add_argument("--projectiles", action="store_true",
                     help="extract arrow/nail/dart/rocket models and textures to reference/rust/_projectiles/")
     ap.add_argument("--only", choices=["all", "data", "models", "textures", "audio"], default="all")
@@ -556,6 +830,9 @@ def main() -> int:
         return inventory(a.verbose)
     if a.projectiles:
         return extract_projectiles(a.verbose)
+    if a.controllers is not None:
+        return controllers_pass(a.controllers or sorted(d.name for d in (REPO / "reference" / "rust").iterdir()
+                                                        if (d / "weapon_data.json").exists()), a.verbose)
     if a.materials is not None:
         names = a.materials or sorted(d.name for d in (REPO / "reference" / "rust").iterdir()
                                       if (d / "weapon_data.json").exists())
@@ -600,11 +877,13 @@ def main() -> int:
     # 2. Prefabs from assetscenes.bundle
     print("[2] Reading prefabs from assetscenes.bundle")
     kinds = ("entity", "viewmodel", "worldmodel", "item")
-    scene_rows = studio.asset_list(scenes, work, ",".join(f"{prefab}.{k}.prefab" for k in kinds))
+    # a few prefabs are named apart from the rest (MGL: mgl.entity but grenadelauncher.viewmodel)
+    names = {k: (known.get(k) or prefab).lower() for k in kinds}
+    scene_rows = studio.asset_list(scenes, work, ",".join(f"{names[k]}.{k}.prefab" for k in kinds))
     roots = {}
     for r in scene_rows:
         for k in kinds:
-            if r["Type"] == "GameObject" and r["Name"].lower().endswith(f"/{prefab}.{k}.prefab"):
+            if r["Type"] == "GameObject" and r["Name"].lower().endswith(f"/{names[k]}.{k}.prefab"):
                 roots[k] = (r["SourceName"], int(r["PathID"]))
     gos = studio.json_dump(scenes, work, [p for _, p in roots.values()])
     comp_ids = {}
