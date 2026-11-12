@@ -149,7 +149,7 @@
     },
     "materials": {
       "LR300": "body",
-      "Magazine": "lr300magazine",
+      "Magazine": "body",
       "@LR300Receiver": "lr300receiver",
       "@LR300Sights": "lr300sights",
       "@heatshield": "heatshield",

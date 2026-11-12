@@ -43,12 +43,13 @@
       "dbs_stock": "stock",
       "double_barrel_shotgun": "main",
       "grip": "grip",
-      "shotgun_shell": "main",
+      "shotgun_shell": "shell",
       "@barrel": "barrel",
       "@stock": "stock",
       "@main": "main",
       "@grip": "grip",
-      "@sights": "sights"
+      "@sights": "sights",
+      "@shotgun_shell": "shell"
     }
   },
   "textures": {
@@ -56,7 +57,8 @@
     "barrel": "barrel",
     "grip": "grip",
     "sights": "sights",
-    "main": "main"
+    "main": "main",
+    "shell": "Shotgunshell"
   },
   "fields": {
     "displayName": "BO3_RUST_RUST_DB",
@@ -145,6 +147,13 @@
       "@main": "main",
       "@grip": "grip",
       "@sights": "sights"
+    },
+    "slot_names": {
+      "barrel_shotgun_LOD0": [
+        "barrel",
+        "main",
+        "sights"
+      ]
     }
   },
   "sounds": {
@@ -333,5 +342,9 @@
     "PIPELINE rust_anims.event_sounds maps clip events to WAVs; build_sounds must apply it",
     "CHECK shotgun: 20 pellets x 34 dmg; Rust's 12.0 deg pellet spread isn't mapped to a BO3 field yet (uses the cloned SMG spread)",
     "hand-checked: main mesh/shell -> main material, barrel_mesh auto (no separate barrel mesh)"
-  ]
+  ],
+  "texture_from": [
+    "waterpipe"
+  ],
+  "_shell_texture": "Ryan (2026-11-12 19:23): DB reload shells had the wrong texture (they used the gun's 'main' atlas). Rust's shell material is shotgun_shell; its texture ships with the Waterpipe (Shotgunshell), as for the Blunderbuss."
 }

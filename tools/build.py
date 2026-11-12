@@ -241,7 +241,7 @@ def build_weapon(w: dict, bo3: Path, mod_name: str, stage: Path, blender: Path) 
                 "mesh_include": wm.get("mesh_include", ".*"), "bone_groups": {}, "fixed_bones": {},
                 "barrel_mesh": wm.get("barrel_mesh", "barrel"), "forward": wm.get("forward"),
                 "materials": {k: f"mtl_{name}_{v}" for k, v in wm["materials"].items()},
-                "slot_names": mesh_slots(ref, "world")}
+                "slot_names": {**mesh_slots(ref, "world"), **wm.get("slot_names", {})}}
         blender_convert(blender, wcfg, f"{name}_worldmodel")
 
     snd_fields = {}
@@ -277,9 +277,16 @@ def build_weapon(w: dict, bo3: Path, mod_name: str, stage: Path, blender: Path) 
         # Sprint slots filled with the idle clip play it in the stock sprint times (loop 0.575 s), i.e. the Rust
         # idle sped up 3-10x: the Semi-Auto Pistol visibly twitched in the hand while running (Ryan, 2026-11-12).
         # Play it at its own speed instead.
-        idle_len = ((rust_report or {}).get("anims", {}).get(ra.get("default_anim", "idle")) or {}).get("length")
+        # (the report keys anims by their full xanim name, vm_<gun>_<anim>; the first version of this looked up
+        # "idle" and never matched, so the 12:45 build still had 0.575 s)
+        idle_len = ((rust_report or {}).get("anims", {}).get(default) or {}).get("length")
         if idle_len and "sprintLoopAnim" not in ra["gdt_anims"] and anim_fields.get("sprintLoopAnim") == default:
             anim_fields["sprintLoopTime"] = f"{idle_len:.3f}"
+        # Quick raise/drop (weapon switches) fell back to the idle clip, so a gun popped into view with no draw
+        # (Semi-Auto Pistol, Ryan 2026-11-12). Use the gun's own raise/drop anims there too.
+        for quick, full in (("quickRaiseAnim", "raiseAnim"), ("quickDropAnim", "dropAnim")):
+            if quick not in ra["gdt_anims"] and full in ra["gdt_anims"]:
+                anim_fields[quick] = f"vm_{name}_{ra['gdt_anims'][full]}"
         kept = sorted(k for k, v in stock.items() if v in additive)
         print(f"   kept stock additive anims for: {', '.join(kept)}")
     if wout:
@@ -678,8 +685,11 @@ def write_aliases(bo3: Path, stage: Path, mod_name: str, rows: list, ui: bool = 
         ln for ln in aliases.read_text(encoding="latin-1").splitlines() if ln.strip()]
     for alias, spec, plr in rows:
         if ui:
-            vals = {"Name": alias, "FileSpec": spec, "Template": "UIN_MOD", "VolMin": "90", "VolMax": "90",
-                    "LimitCount": "2", "LimitType": "oldest", "PanType": "2d"}
+            # Same bus/volume group as the gunshots, full volume: on the default UI bus the short hit-marker tick was
+            # buried under (or ducked by) the gun's own shot; only the long headshot sting got through (Ryan,
+            # 2026-11-12, twice). The nailgun, being quiet, was the one gun where the tick was audible.
+            vals = {"Name": alias, "FileSpec": spec, "Template": "UIN_MOD", "Bus": "bus_fx", "VolumeGroup": "grp_weapon",
+                    "VolMin": "100", "VolMax": "100", "LimitCount": "4", "LimitType": "oldest", "PanType": "2d"}
         else:
             vals = {"Name": alias, "FileSpec": spec, "Template": "UIN_MOD", "Bus": "bus_fx",
                     "VolumeGroup": "grp_weapon" if plr else "grp_weapon_3p", "VolMin": "92", "VolMax": "95",
@@ -705,6 +715,18 @@ def write_aliases(bo3: Path, stage: Path, mod_name: str, rows: list, ui: bool = 
 FX_ALIASES = {"hit_marker": "bo3_rust_hit_marker", "headshot": "bo3_rust_headshot"}
 
 
+def loudness_boost(path: Path, drive: float) -> None:
+    """Soft-clip a 16-bit WAV in place (tanh), raising its loudness without hard clipping: Rust's hit-marker tick
+    is ~0.1 s and much quieter than a gunshot."""
+    import array, math, wave
+    with wave.open(str(path), "rb") as w:
+        params = w.getparams(); data = array.array("h", w.readframes(w.getnframes()))
+    k = math.tanh(drive)
+    out = array.array("h", (int(32000 * math.tanh(drive * x / 32768.0) / k) for x in data))
+    with wave.open(str(path), "wb") as w:
+        w.setparams(params); w.writeframes(out.tobytes())
+
+
 def build_fx_sounds(bo3: Path, stage: Path, mod_name: str) -> None:
     """Rust's hit marker / headshot sounds (reference/rust/fx, from extract_rust.py --fx) for _bo3_rust_hitsounds."""
     import sounds
@@ -717,6 +739,8 @@ def build_fx_sounds(bo3: Path, stage: Path, mod_name: str) -> None:
             continue
         out = stage / "sound_assets" / "fx" / f"{key}.wav"
         sounds.mix([(wav, 0.0, 1.0)], out, channels=2)
+        if key == "hit_marker":
+            loudness_boost(out, 4.0)
         rows.append((alias, f"..\\mods\\{mod_name}\\" + str(out.relative_to(stage)).replace("/", "\\"), True))
     if rows:
         write_aliases(bo3, stage, mod_name, rows, ui=True)

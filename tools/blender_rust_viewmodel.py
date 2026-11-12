@@ -112,6 +112,7 @@ def main():
         real = cfg.get("slot_names", {}).get(o.name.split(".")[0]) or cfg.get("slot_names", {}).get(base)
         if real:
             slots = [real[i] if i < len(real) else s for i, s in enumerate(slots)] or list(real)
+        print(f"[slots] {o.name}: {slots} faces per slot {[tri_m.count(i) for i in range(len(slots))]}")
         parts.append({"name": o.name, "base": base, "verts": verts, "tris": tris, "tri_m": tri_m, "slots": slots})
 
     # Auto-orient: Rust's FBX files don't all use the same forward axis (the SAR world model's barrel lies along
