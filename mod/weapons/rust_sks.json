@@ -121,7 +121,9 @@
     "reticleCenter": "",
     "reticleSideSize": "0",
     "reticleCenterSize": "0",
-    "moveSpeedScale": "1.0"
+    "moveSpeedScale": "1.0",
+    "adsZoom1_focalLength": "24",
+    "_adsZoom1_focalLength": "Experiment (Ryan 21:03, SKS like Rust): Rust narrows the gun's ADS view by 20 deg. If BO3's ADS focal length (stock 17.9) also scales the gun model, 24 shows the SKS ~1.3x bigger around the centre, pushing the right hand down out of view like Rust. Also zooms the world a bit more in ADS. Revert to 17.9 if the gun doesn't change size."
   },
   "worldmodel": {
     "fbx": "fbx/FBX_Animator/w_sks_rig/w_sks_rig.fbx",
