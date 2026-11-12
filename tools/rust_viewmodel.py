@@ -345,9 +345,13 @@ def build(cfg: dict) -> dict:
                                 for vi, _, _ in tri["c"]):
                     continue  # rust_anims.drop_bones: parts Rust keeps out of view (Bolt Action's spare case)
                 cs = []
+                # whole-tile UV shift per triangle: some Rust meshes sit far outside 0-1 (Waterpipe u up to 259,
+                # v down to -7), which BO3 stores at too low a precision: the texture smeared in game. Tiling is
+                # unchanged by an integer shift.
+                su = math.floor(min(c[2][0] for c in tri["c"])); sv = math.floor(min(1.0 - c[2][1] for c in tri["c"]))
                 for vi, n, uv in reversed(tri["c"]):  # CoD winds clockwise
                     cs.append({"vert": v0 + vi, "normal": tuple(sp.dir(blender_dir_to_unity(n))), "color": (255, 255, 255, 255),
-                               "uv": [(uv[0], 1.0 - uv[1])]})
+                               "uv": [(uv[0] - su, 1.0 - uv[1] - sv)]})
                 model["faces"].append({"object": oi, "material": slot_mi.get(tri.get("m"), mi), "corners": cs})
     model["materials"] = [{"name": n, "type": "Lambert", "image": f"{n}_c.tif"} for n in mats]
 

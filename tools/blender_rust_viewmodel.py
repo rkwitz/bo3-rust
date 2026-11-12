@@ -20,6 +20,7 @@ Axes: after Blender's FBX import the Rust gun points down -Y with +Z up, so BO3 
 CoD triangles wind clockwise and use flipped V, so corners are reversed and v -> 1 - v.
 """
 import json
+import math
 import re
 import sys
 from pathlib import Path
@@ -105,6 +106,10 @@ def main():
                 cs.append({"v": me.loops[li].vertex_index, "n": to_bo3(n, 1.0), "uv": (uv[0], 1.0 - uv[1])})
             if len(cs) == 3 and uv_sliver(cs, verts):
                 continue
+            # whole-tile UV shift per triangle (see rust_viewmodel.py: Waterpipe UVs up to 259 smeared in game)
+            su = math.floor(min(c["uv"][0] for c in cs)); sv = math.floor(min(c["uv"][1] for c in cs))
+            for c in cs:
+                c["uv"] = (c["uv"][0] - su, c["uv"][1] - sv)
             tris.append(list(reversed(cs)))
             tri_m.append(poly.material_index)
         slots = [m.name.split(".")[0] if m else "" for m in o.data.materials]
