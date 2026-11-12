@@ -142,10 +142,16 @@
     }
   },
   "projectile": {
-    "_comment": "Flown by _bo3_rust_projectile.gsc with Rust physics from weapon_data.json (Rust arrow_wooden: 75 m/s, gravity 0.75, drag 0.005). model = flying projectile xmodel, tag_origin (invisible) until the Rust model is converted.",
-    "model": "tag_origin",
+    "_comment": "Flown by _bo3_rust_projectile.gsc with Rust physics from weapon_data.json (Rust arrow_wooden: 75 m/s, gravity 0.75, drag 0.005). model = flying projectile xmodel, the Rust arrow/nail mesh below.",
+    "model": "rust_crossbow_arrow",
     "stick_time": 10,
-    "lifetime": 8
+    "lifetime": 8,
+    "mesh": {
+      "from": "_projectiles/arrows",
+      "obj": "w_wood_arrow_LOD0",
+      "texture": "WoodenArrowNew"
+    },
+    "_mesh": "Rust OBJ from extract_rust.py --projectiles, made into a static xmodel by tools/projectile_models.py (tip along +X)."
   },
   "zm": {
     "cost": 1000,

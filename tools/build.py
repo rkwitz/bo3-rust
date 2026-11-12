@@ -146,8 +146,12 @@ def convert_textures(w: dict, ref: Path, out: Path) -> dict[str, dict[str, str]]
         if key.startswith("_"):
             continue
         def find(suffix):
-            hits = sorted(tex_dir.glob(f"{prefix}_{suffix} @*.png")) or sorted(tex_dir.glob(f"{prefix}_{suffix}*.png"))
-            return hits[0] if hits else None
+            # "texture_from": other Rust weapons whose textures this one shares (e.g. the shotgun shell)
+            for d in [tex_dir] + [ref.parent / x / "textures" for x in w.get("texture_from", [])]:
+                hits = sorted(d.glob(f"{prefix}_{suffix} @*.png")) or sorted(d.glob(f"{prefix}_{suffix}*.png"))
+                if hits:
+                    return hits[0]
+            return None
         bc, nrm, sg, ao = find("bc"), find("nrm"), find("sg"), find("ao")
         if not bc:
             raise SystemExit(f"no {prefix}_bc texture in {tex_dir}; run tools/extract_rust.py first")
@@ -157,7 +161,13 @@ def convert_textures(w: dict, ref: Path, out: Path) -> dict[str, dict[str, str]]
             p = out / f"{base}_{letter}.tif"
             img.save(p, compression="tiff_lzw")
             maps[letter] = p
-        save(Image.open(bc).convert("RGB").point(lut_c * 3), "c")
+        col = Image.open(bc).convert("RGB").point(lut_c * 3)
+        if ao and tune.get("bake_ao"):
+            # Rust darkens bores and seams with the occlusion map; bake it into the colour so holes read as holes
+            from PIL import ImageChops
+            occ = Image.open(ao).convert("L").resize(col.size).convert("RGB")
+            col = ImageChops.multiply(col, occ)
+        save(col, "c")
         if nrm:
             save(Image.open(nrm).convert("RGB"), "n")
         if sg:
@@ -264,6 +274,23 @@ def build_weapon(w: dict, bo3: Path, mod_name: str, stage: Path, blender: Path) 
                                               "lowLod": gdt_path(f"..\\{mod_rel}\\model_export\\{name}\\{wout.name}"),
                                               "lowestLod": gdt_path(f"..\\{mod_rel}\\model_export\\{name}\\{wout.name}")}, "world xmodel")
         out_entries.append((wm["xmodel"], "xmodel.gdf", wxm))
+    # flying projectile model (arrow/nail) from reference/rust/_projectiles: projectile.mesh in the weapon JSON
+    pmesh = (w.get("projectile") or {}).get("mesh")
+    if pmesh:
+        import projectile_models
+        rr = REPO / "reference" / "rust"
+        objs = sorted((rr / pmesh["from"] / "meshes").glob(f"{pmesh['obj']} @*.obj"))
+        if not objs:
+            raise SystemExit(f"{name}: no {pmesh['obj']} mesh in reference/rust/{pmesh['from']}/meshes; run extract_rust.py --projectiles")
+        pkey = "projectile"
+        tex.update(convert_textures({"name": name, "textures": {pkey: pmesh["texture"]},
+                                     "texture_tuning": w.get("texture_tuning", {})},
+                                    rr / pmesh.get("texture_dir", pmesh["from"]), stage / "images" / name))
+        pout = stage / "model_export" / name / f"{w['projectile']['model']}.xmodel_bin"
+        projectile_models.obj_to_xmodel(objs[0], pout, f"mtl_{name}_{pkey}")
+        pf = gdt_path(f"..\\{mod_rel}\\model_export\\{name}\\{pout.name}")
+        out_entries.append((w["projectile"]["model"], "xmodel.gdf",
+                            clone(mgdt, base["model_entry"], {"filename": pf, "type": "rigid"}, "projectile xmodel")))
     # images + materials
     map_field = {"c": "colorMap", "n": "normalMap", "g": "cosinePowerMap", "s": "specColorMap", "o": "occMap"}
     for key, maps in tex.items():
