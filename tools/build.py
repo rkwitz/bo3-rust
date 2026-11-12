@@ -668,7 +668,10 @@ def write_aliases(bo3: Path, stage: Path, mod_name: str, rows: list, ui: bool = 
     header = (bo3 / "share/raw/sound/aliases/user_aliases.csv").read_text(encoding="latin-1").splitlines()[0].rstrip(",").split(",")
     aliases = stage / "sound" / "aliases" / f"{mod_name}.csv"
     aliases.parent.mkdir(parents=True, exist_ok=True)
-    lines = [",".join(header)] if not aliases.exists() else aliases.read_text(encoding="latin-1").splitlines()
+    # blank lines dropped: older builds wrote "\r\r\n" (write_text translated our "\r\n"), so every append doubled
+    # the file with empty lines (1.3 GB alias csv by 2026-11-12)
+    lines = [",".join(header)] if not aliases.exists() else [
+        ln for ln in aliases.read_text(encoding="latin-1").splitlines() if ln.strip()]
     for alias, spec, plr in rows:
         if ui:
             vals = {"Name": alias, "FileSpec": spec, "Template": "UIN_MOD", "VolMin": "90", "VolMax": "90",
@@ -680,7 +683,7 @@ def write_aliases(bo3: Path, stage: Path, mod_name: str, rows: list, ui: bool = 
                     "PanType": "2d" if plr else "3d", "DuckGroup": "snp_wpn_1p" if plr else "",
                     "DistMin": "" if plr else "120", "DistMaxDry": "" if plr else "8000", "DistMaxWet": "" if plr else "10000"}
         lines.append(",".join(vals.get(h, "") for h in header))
-    aliases.write_text("\r\n".join(lines) + "\r\n", encoding="latin-1")
+    aliases.write_text("\r\n".join(lines) + "\r\n", encoding="latin-1", newline="")  # no "\r\r\n"
     # The sound zone must be named like the fastfile it goes in (zm_mod), and alias files are looked up relative to
     # <BO3_DIR>/share/raw/sound/aliases, so point back up into our mod folder.
     szc = stage / "sound" / "zoneconfig" / "zm_mod.szc"
