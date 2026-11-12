@@ -396,6 +396,22 @@ def build_rust_viewmodel(w: dict, ra: dict, ref: Path, bo3: Path, xdir: Path, bl
     aim = ra.get("aim_point") if isinstance(ra.get("aim_point"), dict) else rig.get("aim_point")
     if not cam:
         raise SystemExit(f"no camera_offset for {name}: set it in the weapon json or re-run tools/extract_rust.py")
+    # Rust projection bake (mod/rust_projection.json): k from the gun's Rust FOV offset and depth squash
+    proj_k = None
+    pj_path = REPO / "mod" / "rust_projection.json"
+    pj = json.loads(pj_path.read_text()) if pj_path.exists() else {}
+    wd = json.loads((ref / "weapon_data.json").read_text())
+    fov_off = ((wd.get("viewmodel") or {}).get("ironsights") or {}).get("fieldOfViewOffset")
+    if pj.get("enabled") and pj.get("bo3_ads_vm_hfov") and fov_off is not None and aim and not ra.get("aim_straight") \
+            and not ra.get("no_projection"):
+        import math
+        squash = 1.0
+        for z in rig.get("depth_scale") or []:
+            squash *= float(z)
+        fr = math.radians(float(pj["rust_vm_vfov"]) + float(fov_off))
+        fb = 2 * math.atan(math.tan(math.radians(float(pj["bo3_ads_vm_hfov"])) / 2) / float(pj.get("aspect", 16 / 9)))
+        proj_k = squash * math.tan(fr / 2) / math.tan(fb / 2)
+        print(f"   projection: squash {squash:.3f}, Rust ADS vfov {math.degrees(fr):.1f}, k {proj_k:.3f}")
     cfg = {"dump": str(dump), "hands_avatar": one(ra["hands_avatar"]), "gun_avatar": one(ra["gun_avatar"]), "clips": clips,
            "camera_offset": cam, "aim_point": aim,
            # the Rust clip behind the "idle" anim (Crossbow: idle_loaded)
@@ -413,7 +429,8 @@ def build_rust_viewmodel(w: dict, ra: dict, ref: Path, bo3: Path, xdir: Path, bl
            "materials": {k: f"mtl_{name}_{v}" for k, v in w["viewmodel"]["materials"].items()},
            "slot_names": mesh_slots(ref, "view"),
            "hands_material": f"mtl_{name}_hands", "out_dir": str(xdir),
-           "anims": [dict(a, name=f"vm_{name}_{a['name']}") for a in ra["anims"]]}
+           "anims": [dict(a, name=f"vm_{name}_{a['name']}") for a in ra["anims"]],
+           "projection_k": proj_k}
     report = rust_viewmodel.build(cfg)
     for an, info in report["anims"].items():
         print(f"   {an}: {info['frames']} frames, {info['length']:.2f} s")

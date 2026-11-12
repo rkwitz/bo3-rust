@@ -369,6 +369,121 @@ def build(cfg: dict) -> dict:
         b["index"] = i
     for i, v in enumerate(model["verts"]):
         v["index"] = i
+    names_g = U.tos(gav)
+    leaf_path = {p.split("/")[-1]: p for p in names_g.values() if p}
+
+    names_h = U.tos(hav)
+    hand_path = {p.split("/")[-1]: p for p in names_h.values() if p}
+
+    def rust_world(frame):
+        # frame = (gun-avatar sample, hands-avatar sample). Most clips animate the arms through paths the gun Avatar
+        # also has, but some (LR-300: its Avatar nests the rig under "Armature/") only reach the arms through the
+        # hands Avatar's paths, so arm bones are taken from the hands sample whenever it has them.
+        fg, fh = frame
+        w = U.world_matrices(fg)
+        out = {leaf: sp.matrix(w[p]) for leaf, p in leaf_path.items() if p in w}
+        if fh is not None:
+            wh = U.world_matrices(fh)
+            for leaf, p in hand_path.items():
+                if p in wh:
+                    out[leaf] = sp.matrix(wh[p])
+        return out
+
+
+    clips, report = {}, {"anims": {}, "events": {}}
+    animated = {}  # clip -> gun bone paths it animates
+    for cname, path in cfg["clips"].items():
+        clip = U.load_clip(path)
+        frames, fps = U.sample(clip, gav)
+        frames_h, _ = U.sample(clip, hav)
+        frames = [(f, frames_h[i] if i < len(frames_h) else None) for i, f in enumerate(frames)]
+        clips[cname] = (frames, fps, U.events(clip))
+        gnames = U.tos(gav)
+        animated[cname] = {gnames[h] for h, _, _ in U.bindings_layout(clip) if h in gnames}
+
+    # rust_anims.park_bones: bones only the reload moves that sit outside the gun at the Avatar rest in every other
+    # clip (Bolt Action's loose bullet floated beside the ADS view). Unity hides them some other way; here they take
+    # the reload's last-frame pose (loaded, inside the gun) in every clip that doesn't animate them. Opt-in per gun.
+    park, want = cfg.get("park_clip"), set(cfg.get("park_bones") or [])
+    if park in clips and want:
+        last = clips[park][0][-1][0]
+        parked = sorted(b for b in animated[park] if b.split("/")[-1] in want and b in last)
+        for cname, (frames, fps, evs) in clips.items():
+            for b in parked:
+                if b not in animated[cname]:
+                    for f in frames:
+                        f[0][b] = last[b]
+        print("   parked at the reload's end pose outside the reload: "
+              + (", ".join(b.split("/")[-1] for b in parked) or "none found of " + ", ".join(sorted(want))))
+
+
+    def aim_target(rw):
+        """Rust's IronSights aim point and its target, in our space, for one posed frame (None: no aim point)."""
+        aim_cfg = cfg.get("aim_point")
+        if not aim_cfg:
+            return None
+        if aim_cfg["bone"] in rw:
+            r, t = rw[aim_cfg["bone"]]
+        else:
+            # the aim point hangs off the rig's root object (Compound Bow: v_compoundbow), which the Avatar
+            # doesn't list as a bone: the root sits at the Avatar origin
+            print(f"   aim point bone {aim_cfg['bone']} not in the Avatar; using the rig root")
+            r, t = sp.matrix([[1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0], [0.0, 0.0, 0.0, 1.0]])
+        def to_world(v):
+            lb = [c * INCH for c in mv3(M, v)]
+            return [t[i] + mv3(r, lb)[i] for i in range(3)]
+        return to_world(aim_cfg["pos"]), to_world(aim_cfg["target"])
+
+    # ---------------------------------------------------------------- Rust projection bake
+    # Rust draws the viewmodel with its own camera (a base FOV, narrowed in ADS by each gun's
+    # ironsights.fieldOfViewOffset) and squashes the rig in view depth (prefab + skeleton root z scales). A camera
+    # zoom gives the same picture as a depth scale about the eye, so with "projection_k" the whole rig (mesh, bind
+    # and every anim frame's bone positions) is scaled in view depth by k about Rust's eye point (the IronSights aim
+    # point at the reference pose): through BO3's ADS camera it projects like Rust's ADS camera, and the hip pose
+    # (shifted by (1-k) of the eye depth, see hip_delta) like Rust's hip pose at the same zoom. build.py derives k
+    # from mod/rust_projection.json + the gun's weapon_data. Parts that rotate a lot away from the reference pose
+    # (reload hands) keep the squash of the reference orientation: Rust squashes them along the view instead.
+    proj_k = float(cfg.get("projection_k") or 0.0)
+    proj_c = proj_tgt = None
+    def P(t):
+        return [proj_c[0] + proj_k * (t[0] - proj_c[0]), t[1], t[2]]
+    if proj_k:
+        rw_ref = rust_world(clips[cfg.get("ads_clip") or cfg.get("idle_clip", "idle")][0][0])
+        at = aim_target(rw_ref)
+        if at is None:
+            raise SystemExit(f"{name}: projection_k needs the ironsight aim point")
+        proj_c, proj_tgt = at
+        rest = [pose_mat(b) for b in bones]
+        ref = [rest[0]]
+        for i, b in enumerate(bones[1:], 1):
+            leaf = b["name"][3:] if b["name"].startswith("rs_") else None
+            if leaf and leaf in rw_ref:
+                ref.append(rw_ref[leaf])
+            else:  # tags and unanimated bones keep their rest offset from the parent
+                pi = b["parent"]
+                ref.append(compose(ref[pi], compose(invert(rest[pi]), rest[i])))
+        deltas = [compose(ref[i], invert(rest[i])) for i in range(len(bones))]
+        vrot = []
+        for v in model["verts"]:
+            acc = [0.0, 0.0, 0.0]
+            for bi, w in v["weights"]:
+                q = mv3(deltas[bi][0], v["offset"])
+                acc = [acc[j] + w * (q[j] + deltas[bi][1][j]) for j in range(3)]
+            v["offset"] = tuple(P(acc))
+            vrot.append(deltas[max(v["weights"], key=lambda x: x[1])[0]][0])
+        for f in model["faces"]:
+            for c in f["corners"]:
+                n = mv3(vrot[c["vert"]], c["normal"]); n = [n[0] / proj_k, n[1], n[2]]
+                ln = math.sqrt(sum(x * x for x in n)) or 1.0
+                c["normal"] = tuple(x / ln for x in n)
+        for i, b in enumerate(bones[1:], 1):
+            r, t = ref[i][0], P(ref[i][1])
+            b.update(pose_from(r, t)); bind[b["name"]] = (r, t)
+        _rust_world = rust_world
+        def rust_world(frame):
+            return {k: (r, P(t)) for k, (r, t) in _rust_world(frame).items()}
+        print(f"   Rust projection: depth x{proj_k:.3f} about the eye at {[round(c, 2) for c in proj_c]}")
+
     errs = xbin.check_xmodel(model)
     if errs:
         raise SystemExit("viewmodel check failed: " + "; ".join(errs))
@@ -418,26 +533,6 @@ def build(cfg: dict) -> dict:
     ap9_pose0 = {p["name"]: pose_mat(idle_ap9["frames"][0]["parts"][p["index"]]) for p in idle_ap9["parts"]}
     keep_ap9 = [n for n in ap9_parts if n in [b["name"] for b in sk_bones[:base_n]]]
     hide = (0.0, 0.0, -1000.0)
-    names_g = U.tos(gav)
-    leaf_path = {p.split("/")[-1]: p for p in names_g.values() if p}
-
-    names_h = U.tos(hav)
-    hand_path = {p.split("/")[-1]: p for p in names_h.values() if p}
-
-    def rust_world(frame):
-        # frame = (gun-avatar sample, hands-avatar sample). Most clips animate the arms through paths the gun Avatar
-        # also has, but some (LR-300: its Avatar nests the rig under "Armature/") only reach the arms through the
-        # hands Avatar's paths, so arm bones are taken from the hands sample whenever it has them.
-        fg, fh = frame
-        w = U.world_matrices(fg)
-        out = {leaf: sp.matrix(w[p]) for leaf, p in leaf_path.items() if p in w}
-        if fh is not None:
-            wh = U.world_matrices(fh)
-            for leaf, p in hand_path.items():
-                if p in wh:
-                    out[leaf] = sp.matrix(wh[p])
-        return out
-
     def frame_parts(rw, torso_delta=None):
         """Pose per part name for one frame."""
         poses = {}
@@ -461,50 +556,16 @@ def build(cfg: dict) -> dict:
         return poses
 
     part_names = keep_ap9 + [b["name"] for b in bones[1:]]
-    clips, report = {}, {"anims": {}, "events": {}}
-    animated = {}  # clip -> gun bone paths it animates
-    for cname, path in cfg["clips"].items():
-        clip = U.load_clip(path)
-        frames, fps = U.sample(clip, gav)
-        frames_h, _ = U.sample(clip, hav)
-        frames = [(f, frames_h[i] if i < len(frames_h) else None) for i, f in enumerate(frames)]
-        clips[cname] = (frames, fps, U.events(clip))
-        gnames = U.tos(gav)
-        animated[cname] = {gnames[h] for h, _, _ in U.bindings_layout(clip) if h in gnames}
-
-    # rust_anims.park_bones: bones only the reload moves that sit outside the gun at the Avatar rest in every other
-    # clip (Bolt Action's loose bullet floated beside the ADS view). Unity hides them some other way; here they take
-    # the reload's last-frame pose (loaded, inside the gun) in every clip that doesn't animate them. Opt-in per gun.
-    park, want = cfg.get("park_clip"), set(cfg.get("park_bones") or [])
-    if park in clips and want:
-        last = clips[park][0][-1][0]
-        parked = sorted(b for b in animated[park] if b.split("/")[-1] in want and b in last)
-        for cname, (frames, fps, evs) in clips.items():
-            for b in parked:
-                if b not in animated[cname]:
-                    for f in frames:
-                        f[0][b] = last[b]
-        print("   parked at the reload's end pose outside the reload: "
-              + (", ".join(b.split("/")[-1] for b in parked) or "none found of " + ", ".join(sorted(want))))
-
     def ads_delta_from_aim():
         """Rust's IronSights moves the viewmodel so its aim point sits on the camera axis, looking along the
         aim->target line. Same rigid move here, measured at the idle clip's first frame, applied to tag_torso."""
         aim_cfg = cfg.get("aim_point")
         if not aim_cfg:
             return None
-        rw = rust_world(clips[cfg.get("ads_clip") or cfg.get("idle_clip", "idle")][0][0])
-        if aim_cfg["bone"] in rw:
-            r, t = rw[aim_cfg["bone"]]
+        if proj_k:  # measured before the bake: the eye is the bake's fixed point, the target moves with it
+            aim, tgt = list(proj_c), P(proj_tgt)
         else:
-            # the aim point hangs off the rig's root object (Compound Bow: v_compoundbow), which the Avatar
-            # doesn't list as a bone: the root sits at the Avatar origin
-            print(f"   aim point bone {aim_cfg['bone']} not in the Avatar; using the rig root")
-            r, t = sp.matrix([[1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0], [0.0, 0.0, 0.0, 1.0]])
-        def to_world(v):
-            lb = [c * INCH for c in mv3(M, v)]
-            return [t[i] + mv3(r, lb)[i] for i in range(3)]
-        aim, tgt = to_world(aim_cfg["pos"]), to_world(aim_cfg["target"])
+            aim, tgt = aim_target(rust_world(clips[cfg.get("ads_clip") or cfg.get("idle_clip", "idle")][0][0]))
         d = [tgt[i] - aim[i] for i in range(3)]
         n = math.sqrt(sum(c * c for c in d)) or 1.0
         d = [c / n for c in d]
@@ -531,11 +592,11 @@ def build(cfg: dict) -> dict:
         # the aim point is Rust's eye position: put it on the camera, then optionally slide along the view axis
         # (ads_offset, inches, negative = closer). Rust also narrows its viewmodel FOV by 30 deg in ADS, which makes
         # the gun bigger; BO3 can't scale the mesh, so pulling it closer is the stand-in.
-        ads_off = [float(c) for c in cfg.get("ads_offset", [0, 0, 0])]
+        ads_off = [0.0, 0.0, 0.0] if proj_k else [float(c) for c in cfg.get("ads_offset", [0, 0, 0])]
         tr = [-ra[0] + ads_off[0], -ra[1] + ads_off[1], -ra[2] + ads_off[2]]
         # ads_pitch (degrees, + raises the muzzle): tilt about the camera so the rear notch and the front post sit
         # on one line (SKS: aim->target ran 0.5 in high at the rear after the 0.5 in lift, Ryan "back too high")
-        pa = math.radians(float(cfg.get("ads_pitch", 0.0)))
+        pa = 0.0 if proj_k else math.radians(float(cfg.get("ads_pitch", 0.0)))
         if pa:
             c, s = math.cos(pa), math.sin(pa)
             rp = [[c, 0.0, -s], [0.0, 1.0, 0.0], [s, 0.0, c]]
@@ -548,6 +609,10 @@ def build(cfg: dict) -> dict:
     # viewmodel to 56% depth and renders it with its own FOV, neither of which BO3 bones can reproduce exactly.
     hip = [float(c) for c in cfg.get("hip_offset", [0, 0, 0])]
     hip_delta = ([[1, 0, 0], [0, 1, 0], [0, 0, 1]], hip) if any(hip) else None
+    if proj_k:
+        # hip = Rust's hip view at the same zoom: the bake scaled depth about the eye point, not the camera, so move
+        # the rig back by (1 - k) of the eye's depth. Hand-tuned hip_offset is ignored.
+        hip_delta = ([[1, 0, 0], [0, 1, 0], [0, 0, 1]], [-(1.0 - proj_k) * proj_c[0], 0.0, 0.0])
 
     def write_anim(aname, frames_poses, fps, notes=()):
         parts = [{"name": n} for n in part_names]
