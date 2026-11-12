@@ -149,9 +149,11 @@ def pick_clip(ref: Path, clips: list[dict], vname: str, *names: str) -> str | No
         fbx = c["container"].split("/")[-1].lower()
         if fbx.startswith(vname.lower() + "@"):  # v_ak47u@reload.fbx, not v_ak47u_jungle@reload.fbx
             own.setdefault(c["name"], c["pathid"])
+    # some rigs prefix every clip with the FBX name (M16A2: v_m16a2_idle, v_m16a2_attack)
+    plain = lambda s: re.sub(r"^v_[a-z0-9]+_", "", s.lower())  # noqa: E731
     for n in names:
         for real in files:
-            if real.lower() == n.lower():
+            if real.lower() == n.lower() or (real.lower().startswith("v_") and plain(real) == n.lower()):
                 if len(files[real]) == 1:
                     return real
                 pid = own.get(real)
@@ -285,8 +287,8 @@ def draft(name: str, wmap: dict, template: dict) -> tuple[dict, list[str]]:
     pc = lambda *n: pick_clip(ref, clips, vname, *n)  # noqa: E731
     c_idle = pc("idle")
     c_fire = pc("attack-1", "fire-1", "attack", "fire")
-    c_fire_ads = pc("attack-1_ADS", "fire_ADS", "attack_ADS", "fire-1_ADS")
-    c_reload = pc("reload")
+    c_fire_ads = pc("attack-1_ADS", "fire_ADS", "attack_ADS", "fire-1_ADS", "aim_attack")
+    c_reload = pc("reload", "reload_ammo_true")
     c_deploy = pc("deploy")
     c_dry = pc("dryfire")
     c_admire = pc("admire")
@@ -314,11 +316,11 @@ def draft(name: str, wmap: dict, template: dict) -> tuple[dict, list[str]]:
 
     # --- sounds
     wavs = wav_stems(ref)
-    body = sorted(w for w in wavs if re.search(r"-gunshot-body-0\d$", w))
+    body = sorted(w for w in wavs if re.search(r"-gunshot-body-0\d\d?$", w))
     sounds = None
     if body:
         prefix = body[0][: body[0].index("-gunshot-body-")]
-        variants = [w[-2:] for w in body]
+        variants = [w.rsplit("-", 1)[1] for w in body]
         layers = [[f"{prefix}-gunshot-body-{{n}}", 0, 1.0]]
         if all(f"{prefix}-gunshot-mech-{v}" in wavs for v in variants):
             layers.append([f"{prefix}-gunshot-mech-{{n}}", 0, 0.8])
