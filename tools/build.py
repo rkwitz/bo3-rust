@@ -361,8 +361,9 @@ def build_rust_viewmodel(w: dict, ra: dict, ref: Path, bo3: Path, xdir: Path, bl
         return str(hits[0])
     clips = {}
     for a in ra["anims"]:
-        if a.get("clip") and a["clip"] not in clips:
-            clips[a["clip"]] = one(f"{ra['clips_dir']}/{a['clip']}")
+        for c in [a.get("clip")] + [s["clip"] for s in a.get("sequence", [])]:
+            if c and c not in clips:
+                clips[c] = one(f"{ra['clips_dir']}/{c}")
     # camera offset / iron sight points: from the weapon json, or "auto" = what extract_rust.py read from the prefab
     rig = json.loads((ref / "weapon_data.json").read_text()).get("viewmodel_rig") or {}
     cam = ra.get("camera_offset") if isinstance(ra.get("camera_offset"), list) else rig.get("camera_offset")
@@ -374,6 +375,7 @@ def build_rust_viewmodel(w: dict, ra: dict, ref: Path, bo3: Path, xdir: Path, bl
            # the Rust clip behind the "idle" anim (Crossbow: idle_loaded)
            "idle_clip": next((a["clip"] for a in ra["anims"] if a.get("name") == "idle" and a.get("clip")), "idle"), "hip_offset": ra.get("hip_offset", [0, 0, 0]),
            "ads_offset": ra.get("ads_offset", [0, 0, 0]),
+           "ads_clip": ra.get("ads_ref_clip"),  # Rust clip the ADS pose is measured on (Compound Bow: idledrawn)
            "drop_bones": ra.get("drop_bones", []),
            "park_bones": ra.get("park_bones", []),
            "depth_squash": ra.get("depth_squash", 1.0),
@@ -495,7 +497,8 @@ def projectile_gdt_fields(proj: dict) -> dict:
     _bo3_rust_projectile.gsc deletes it on spawn and flies the Rust projectile itself."""
     return {"weaponType": "projectile", "projExplosionType": "none", "impactType": "none", "projImpactExplode": "0",
             "projectileSpeed": "1", "projectileSpeedUp": "0", "projectileSpeedRelativeUp": "0",
-            "projectileLifetime": "1", "projectileActivateDist": "0", "projectileModel": proj.get("model", "tag_origin"),
+            # always tag_origin: a real model collides with the script's first trace (arrow lands at the muzzle)
+            "projectileLifetime": "1", "projectileActivateDist": "0", "projectileModel": "tag_origin",
             "stickiness": "Don't stick"}
 
 

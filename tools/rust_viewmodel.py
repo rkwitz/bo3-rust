@@ -489,7 +489,7 @@ def build(cfg: dict) -> dict:
         aim_cfg = cfg.get("aim_point")
         if not aim_cfg:
             return None
-        rw = rust_world(clips[cfg.get("idle_clip", "idle")][0][0])
+        rw = rust_world(clips[cfg.get("ads_clip") or cfg.get("idle_clip", "idle")][0][0])
         if aim_cfg["bone"] in rw:
             r, t = rw[aim_cfg["bone"]]
         else:
@@ -578,8 +578,24 @@ def build(cfg: dict) -> dict:
             write_anim(aname, poses, 30)
             report["events"][aname] = []
             continue
-        frames, fps, evs = clips[src]
+        if spec.get("sequence"):
+            # several Rust clips back to back, each optionally looped/cut to "seconds" (Compound Bow full draw)
+            frames, fps, evs = [], None, []
+            for s in spec["sequence"]:
+                f, sfps, _ = clips[s["clip"]]
+                fps = fps or sfps
+                n = int(round(s["seconds"] * sfps)) if s.get("seconds") else len(f)
+                frames += [f[i % len(f)] for i in range(n)]
+        else:
+            frames, fps, evs = clips[src]
         idx = list(range(len(frames)))
+        if spec.get("start") is not None or spec.get("end") is not None:
+            # part of a clip, in seconds (the Pump's fire-1 split into the shot and a rechamber anim, so BO3's
+            # bolt-action rechamber can't fire a shot pressed during the pump)
+            t0 = float(spec.get("start") or 0.0)
+            t1 = float(spec["end"]) if spec.get("end") is not None else len(frames) / fps
+            idx = [i for i in idx if t0 * fps - 1e-6 <= i < t1 * fps - 1e-6]
+            evs = [(t - t0, n) for t, n in evs if t0 <= t < t1]
         if spec.get("reverse"):
             idx = idx[::-1]
         step = int(spec.get("step", 1))

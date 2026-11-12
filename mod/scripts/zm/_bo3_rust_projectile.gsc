@@ -122,7 +122,7 @@ function on_player_spawned()
 			missile Hide();
 			missile thread delete_next_frame();
 		}
-		self thread fly( level.bo3_rust_projectile[ name ], weapon, muzzle );
+		self thread fly( level.bo3_rust_projectile[ name ], weapon, muzzle, missile );
 	}
 }
 
@@ -206,7 +206,7 @@ function cone_dir( angles, cone )
 	return AnglesToForward( ( angles[0] + x * cone * 0.5, angles[1] + y * cone * 0.5, 0 ) );
 }
 
-function fly( p, weapon, muzzle )
+function fly( p, weapon, muzzle, missile )
 {
 	self endon( "disconnect" );
 
@@ -247,7 +247,8 @@ function fly( p, weapon, muzzle )
 		{
 			next = pos + vel * BO3R_STEP;
 			tr = BulletTrace( pos, next, true, self );
-			if ( tr[ "fraction" ] < 1.0 )
+			// the engine projectile is still at the muzzle for a frame: never hit it
+			if ( tr[ "fraction" ] < 1.0 && !( isdefined( missile ) && isdefined( tr[ "entity" ] ) && tr[ "entity" ] == missile ) )
 			{
 				travelled += Distance( pos, tr[ "position" ] );
 				self thread impact( p, weapon, arrow, tr, pos, vel, travelled, draw );

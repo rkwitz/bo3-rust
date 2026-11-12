@@ -114,9 +114,9 @@
     "adsFire": "0",
     "adsTransInTime": "0.3",
     "adsTransOutTime": "0.25",
-    "holdFireTime": "1.667",
+    "holdFireTime": "3.333",
     "chargeShotMaxLevel": "1",
-    "chargeShotMaxTime": "1.667",
+    "chargeShotMaxTime": "3.333",
     "chargeShotMinTime": "0.05",
     "chargeShotFireWhenQueueReachesMax": "0",
     "chargeShotCancelIfTriggerReleasedBeforeMinTime": "0"
@@ -222,11 +222,22 @@
       },
       {
         "name": "draw",
-        "clip": "drawarrow"
+        "sequence": [
+          {
+            "clip": "drawarrow"
+          },
+          {
+            "clip": "idledrawn",
+            "seconds": 1.333
+          },
+          {
+            "clip": "drawarrow_boost"
+          }
+        ]
       },
       {
         "name": "draw_loop",
-        "clip": "idledrawn"
+        "clip": "idledrawn_boost"
       },
       {
         "name": "draw_cancel",
@@ -267,7 +278,8 @@
       0.0
     ],
     "_ads_offset": "ADS pose nudge along the view axis (BO3 inches, negative = closer/bigger). Rust narrows its viewmodel FOV by 30 deg in ADS, which BO3 can't do, so the gun is pulled 2 in closer instead.",
-    "_draw": "BO3 charge shot like the Sparrow: hold fire = drawarrow, held = idledrawn loop, early let-go = cancelarrow, release = fire. Idle = Rust's relaxed idle. Applied by _claude_scratch/drop/apply_cbow_draw3.py."
+    "_draw": "Rust: drawarrow (1.67 s) -> idledrawn until stringHoldDurationMax (3 s) -> drawarrow_boost -> idledrawn_boost (shake). BO3: hold fire plays that sequence (holdFireAnim), then loops idledrawn_boost; release = fire. ADS pose measured on idledrawn. apply_cbow_draw3 + apply_bow_fix4.",
+    "ads_ref_clip": "idledrawn"
   },
   "_draft": [
     "PIPELINE one-piece gun: barrel_mesh 'auto' (front slice of the gun; needs the batch 2 patch)",
