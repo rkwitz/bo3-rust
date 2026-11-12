@@ -29,6 +29,7 @@ Download the Windows release builds (not the source code). Pinned versions are i
 | Python 3.10+ | yes | All our tools (tick **Add python.exe to PATH**) | https://www.python.org/downloads/ | installed |
 | Pillow | yes | Texture conversion in `build.py` | `pip install pillow` | Python |
 | lz4 | optional | Faster reading of BO3 `*_bin` files | `pip install lz4` | Python |
+| UnityPy | optional | `tools/extract_rust_mods.py` reads Rust's weapon-mod prefab trees with it (attachments) | `pip install UnityPy` | Python |
 | AssetStudioModCLI (x64, net6+) | yes | `extract_rust.py` pulls Rust's models, textures, sounds, anims and stats with it | https://github.com/aelurum/AssetStudio/releases | `tools\AssetStudio\` (or a shared `..\tools\AssetStudio\`) |
 | Blender 4.2 or newer (5.x fine) | yes | `build.py` runs it in the background to convert Rust models | https://www.blender.org/download/ | installed (or set `BLENDER_EXE`) |
 | AssetRipper | optional | Browsing Rust's bundles by hand | https://github.com/AssetRipper/AssetRipper/releases | `tools\AssetRipper\` |

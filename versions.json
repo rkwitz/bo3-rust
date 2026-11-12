@@ -10,6 +10,7 @@
     "Blender": { "version": "4.2 or newer; tested with 5.1" },
     "Pillow": { "version": "10.4.0 tested" },
     "lz4": { "version": "4.3.2 tested (optional)" },
+    "UnityPy": { "version": "1.25.4 tested (optional; tools/extract_rust_mods.py)" },
     "BlenderCoD": { "repo": "https://github.com/CoDEmanX/blender-cod", "version": "not used (no Blender 5 support); replaced by tools/xbin.py" },
     "Cast": { "repo": "https://github.com/dtzxporter/cast", "version": "" },
     "BO3Enhanced": { "repo": "https://github.com/shiversoftdev/BO3Enhanced", "version": "", "optional": true }
