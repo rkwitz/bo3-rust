@@ -61,8 +61,8 @@
     "ammoCountClipRelative": "1",
     "maxAmmo": "10",
     "startAmmo": "10",
-    "reloadTime": "0.5",
-    "reloadEmptyTime": "0.5",
+    "reloadTime": "1.667",
+    "reloadEmptyTime": "1.667",
     "damage": "188",
     "damage2": "175",
     "damage3": "163",
@@ -101,8 +101,8 @@
     "raiseTime": "1",
     "firstRaiseTime": "1",
     "emptyRaiseTime": "1",
-    "reloadAddTime": "0.25",
-    "reloadEmptyAddTime": "0.25",
+    "reloadAddTime": "1.0",
+    "reloadEmptyAddTime": "1.0",
     "reloadQuickTime": "0.50",
     "reloadQuickEmptyTime": "0.50",
     "reloadQuickAddTime": "0.16",
@@ -112,8 +112,8 @@
     "reticleCenterSize": "0",
     "moveSpeedScale": "1.0",
     "adsFire": "1",
-    "adsTransInTime": "1.667",
-    "adsTransOutTime": "0.733"
+    "adsTransInTime": "0.3",
+    "adsTransOutTime": "0.25"
   },
   "worldmodel": {
     "fbx": "fbx/FBX_Animator/w_compoundbow_rigged/w_compoundbow_rigged.fbx",
@@ -169,6 +169,10 @@
         "clip": "idle"
       },
       {
+        "name": "idle_drawn",
+        "clip": "idledrawn"
+      },
+      {
         "name": "fire",
         "clip": "fire"
       },
@@ -190,13 +194,14 @@
       },
       {
         "name": "ads_up",
-        "clip": "drawarrow",
-        "blend_ads": "in"
+        "type": "ads_blend",
+        "frames": 10
       },
       {
         "name": "ads_down",
-        "clip": "cancelarrow",
-        "blend_ads": "out"
+        "type": "ads_blend",
+        "frames": 10,
+        "reverse": true
       },
       {
         "name": "inspect",
@@ -204,12 +209,11 @@
       },
       {
         "name": "reload",
-        "clip": "idle",
-        "max_frames": 15
+        "clip": "drawarrow"
       }
     ],
     "gdt_anims": {
-      "idleAnim": "idle",
+      "idleAnim": "idle_drawn",
       "emptyIdleAnim": "idle",
       "fireAnim": "fire",
       "lastShotAnim": "fire",
@@ -239,7 +243,7 @@
       0.0
     ],
     "_ads_offset": "ADS pose nudge along the view axis (BO3 inches, negative = closer/bigger). Rust narrows its viewmodel FOV by 30 deg in ADS, which BO3 can't do, so the gun is pulled 2 in closer instead.",
-    "_draw": "Rust draw: aim plays drawarrow (nock + pull) into the ADS pose, letting go plays cancelarrow, fire_ads is Rust's release from the drawn pose; reload is a short idle because drawarrow already takes the next arrow. Applied by _claude_scratch/drop/apply_cbow_draw.py."
+    "_draw": "Rust draw in BO3 terms: idle = idledrawn (ready to fire), empty idle = relaxed idle, reload = drawarrow (nock + pull), fire = release. BO3 ignores non-gun bones in ADS anims, so the draw can't play on aim. Applied by _claude_scratch/drop/apply_cbow_draw2.py."
   },
   "_draft": [
     "PIPELINE one-piece gun: barrel_mesh 'auto' (front slice of the gun; needs the batch 2 patch)",
