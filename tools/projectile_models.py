@@ -71,6 +71,8 @@ def obj_to_xmodel(obj: Path, out: Path, material: str) -> dict:
             if 0 <= ni < len(N):
                 n_avg = [n_avg[i] + N[ni][i] for i in range(3)]
         g = _cross(_sub(P[tri[1][0]], P[tri[0][0]]), _sub(P[tri[2][0]], P[tri[0][0]]))
+        if _dot(g, g) < 1e-8:  # degenerate triangle: the linker drops it and exits 2000 ("DROPPED VERTS")
+            continue
         if _dot(g, n_avg) > 0:  # CoD winds clockwise: geometric normal must face away from the vertex normals
             tri = [tri[0], tri[2], tri[1]]
         cs = []
@@ -79,6 +81,14 @@ def obj_to_xmodel(obj: Path, out: Path, material: str) -> dict:
             n = N[ni] if 0 <= ni < len(N) else [1.0, 0.0, 0.0]
             cs.append({"vert": vi, "normal": tuple(n), "color": (255, 255, 255, 255), "uv": [(uv[0], 1.0 - uv[1])]})
         model["faces"].append({"object": 0, "material": 0, "corners": cs})
+    # keep only verts some triangle uses (unused ones also count as dropped verts in the linker)
+    used = sorted({c["vert"] for f in model["faces"] for c in f["corners"]})
+    remap = {o: i for i, o in enumerate(used)}
+    model["verts"] = [model["verts"][o] for o in used]
+    for f in model["faces"]:
+        for c in f["corners"]:
+            c["vert"] = remap[c["vert"]]
+    P = [P[o] for o in used]
     out.parent.mkdir(parents=True, exist_ok=True)
     xbin.write_xmodel_bin(model, out, comment=f"bo3-rust projectile mesh from {obj.name}")
     length = (hi - lo) * INCH
