@@ -156,6 +156,7 @@ def convert_textures(w: dict, ref: Path, out: Path) -> dict[str, dict[str, str]]
                     return hits[0]
             return None
         bc, nrm, sg, ao = find("bc"), find("nrm"), find("sg"), find("ao")
+        mg = None if sg else find("mg")
         if not bc:
             raise SystemExit(f"no {prefix}_bc texture in {tex_dir}; run tools/extract_rust.py first")
         maps = {}
@@ -176,6 +177,13 @@ def convert_textures(w: dict, ref: Path, out: Path) -> dict[str, dict[str, str]]
         if sg:
             im = Image.open(sg).convert("RGBA")
             save(im.convert("RGB"), "s")
+            save(im.getchannel("A").point(lut_g), "g")
+        elif mg:
+            # Unity metallic workflow: spec colour = lerp(dielectric 0.04 linear ~ sRGB 56, albedo, metallic)
+            im = Image.open(mg).convert("RGBA")
+            raw = Image.open(bc).convert("RGB")
+            metal = im.getchannel("R").resize(raw.size)
+            save(Image.composite(raw, Image.new("RGB", raw.size, (56, 56, 56)), metal), "s")
             save(im.getchannel("A").point(lut_g), "g")
         if ao:
             save(Image.open(ao).convert("RGB").getchannel("R"), "o")
@@ -726,7 +734,8 @@ def build_sounds(w: dict, ref: Path, bo3: Path, stage: Path, mod_name: str, rust
         print(f"   {event}: {len(layers)} parts over {total:.2f} s (anim x{k:.2f})")
 
     for event, stems in cfg.get("simple", {}).items():
-        layers = [(find_wav(ref, s), 0.0, 1.0) for s in stems]
+        # "stem@0.16": start that sound 0.16 s into the event
+        layers = [(find_wav(ref, s.partition("@")[0]), float(s.partition("@")[2] or 0), 1.0) for s in stems]
         for who, ch in (("plr", 2), ("npc", 1)):
             p = out / f"{event}_{who}.wav"
             sounds.mix(layers, p, channels=ch)
