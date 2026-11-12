@@ -260,4 +260,7 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    import buildlock  # one build tool at a time (build/.lock)
+
+    with buildlock.hold("make_testmap.py"):
+        raise SystemExit(main())
