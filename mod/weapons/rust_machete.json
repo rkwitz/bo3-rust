@@ -40,9 +40,12 @@
     "trigger_group": "trigger",
     "barrel_mesh": "auto",
     "materials": {
-      "Machete_refresh": "machete_refresh",
-      "hand_mesh": "machete_refresh"
-    }
+      "Machete_refresh": "machete_refresh"
+    },
+    "skip_meshes": [
+      "hand_mesh"
+    ],
+    "_skip_meshes": "The machete rig FBX carries its own copy of the arms mesh (hand_mesh); the hands come from new_hands."
   },
   "textures": {
     "machete_refresh": "MacheteRefreshed"
