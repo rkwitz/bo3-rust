@@ -452,6 +452,7 @@ def build_rust_viewmodel(w: dict, ra: dict, ref: Path, bo3: Path, xdir: Path, bl
            "ap9_idle": str(bo3 / "xanim_export/t7_viewmodels/ap9/vm_ap9_idle.XANIM_BIN"),
            "name": name, "gun_body_bone": ra.get("gun_body_bone", "joint14"), "barrel_mesh": ra.get("barrel_mesh", "barrel"),
            "materials": {k: f"mtl_{name}_{v}" for k, v in w["viewmodel"]["materials"].items()},
+           "skip_meshes": list(w["viewmodel"].get("skip_meshes", [])),  # same meshes the static model skips
            "slot_names": mesh_slots(ref, "view"),
            "hands_material": f"mtl_{name}_hands", "out_dir": str(xdir),
            "anims": [dict(a, name=f"vm_{name}_{a['name']}") for a in ra["anims"]],

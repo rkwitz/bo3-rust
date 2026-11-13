@@ -342,6 +342,10 @@ def build(cfg: dict) -> dict:
                     hit = cfg["materials"].get("@" + sname.split(".")[0])
                     if hit:
                         slot_mi[si] = mat(hit)
+                # a mesh only mapped per slot ("@<Rust material>") has no mesh-level material: faces outside the
+                # mapped slots fall back to the first slot's material, not the unbuilt mtl_rust_default (Mini Crossbow)
+                if slot_mi and mats[mi] == "mtl_rust_default":
+                    mi = slot_mi[min(slot_mi)]
             drop = set(cfg.get("drop_bones") or []) if fi != 0 else set()
             for tri in me["tris"]:
                 if sliver(tri, me["verts"]):
