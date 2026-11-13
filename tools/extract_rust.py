@@ -770,6 +770,67 @@ def controllers_pass(weapons: list[str], verbose: bool = False) -> int:
     return 0
 
 
+def sound_defs_pass(weapons: list[str], verbose: bool = False) -> int:
+    """reference/rust/<w>/sound_defs.json: {SoundDefinition pathid: [WAV stems]} for every SoundDefinition a
+    PlaySoundFirstPerson event in the gun's clips (anims/*.json, objectReferenceParameter) plays, plus
+    sound_defs_names.json {pathid: SoundDefinition name}. AudioClips not extracted yet are exported to audio/."""
+    rust = find_rust(doctor.load_env())
+    shared = rust / "Bundles" / "shared"
+    work = REPO / "build" / "sounddefs_work"
+    (work / "cache").mkdir(parents=True, exist_ok=True)
+    studio = Studio(find_studio(), work / "cache", verbose)
+    refs = {}
+    for w in weapons:
+        ids = set()
+        for f in (REPO / "reference" / "rust" / w / "anims").glob("*@*.json"):
+            try:
+                d = json.loads(f.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                continue
+            for e in d.get("m_Events") or []:
+                p = e.get("objectReferenceParameter") or {}
+                if e.get("functionName") == "PlaySoundFirstPerson" and p.get("m_PathID"):
+                    ids.add(int(p["m_PathID"]))
+        if ids:
+            refs[w] = ids
+    if not refs:
+        print("no PlaySoundFirstPerson events in the given weapons' clips")
+        return 0
+    defs = studio.json_dump(shared / "content.bundle", work, sorted({i for s in refs.values() for i in s}))
+    by_pid = {pid: d for (_, pid), d in defs.items()}
+    for w, ids in refs.items():
+        out = REPO / "reference" / "rust" / w
+        clips, names = {}, {}
+        for sid in sorted(ids):
+            d = by_pid.get(sid)
+            if not d or "weightedAudioClips" not in d:
+                continue
+            cl = [x["audioClip"]["m_PathID"] for x in d.get("weightedAudioClips", [])]
+            cl += [x["audioClip"]["m_PathID"] for dc in d.get("distanceAudioClips", []) for x in dc["audioClips"]]
+            clips[str(sid)] = [str(c) for c in cl if c]
+            names[str(sid)] = d.get("m_Name")
+        have = {m.group(1): f.name.rsplit(" @", 1)[0] for f in (out / "audio").glob("*.wav")
+                if (m := WAV_ID_RE.search(f.name))} if (out / "audio").exists() else {}
+        need = sorted({c for v in clips.values() for c in v} - set(have))
+        if need:
+            studio.run(shared / "audio.bundle", out / "audio", "-m", "export", "-t", "audio", "--filter-by-pathid",
+                       ",".join(need), "-g", "none", "-f", "assetName_pathID", "-r")
+            for f in (out / "audio").glob("*.wav"):  # substring PathID matches: keep only what was asked for
+                m = WAV_ID_RE.search(f.name)
+                if m and m.group(1) not in have and m.group(1) not in need:
+                    f.unlink()
+            have = {m.group(1): f.name.rsplit(" @", 1)[0] for f in (out / "audio").glob("*.wav")
+                    if (m := WAV_ID_RE.search(f.name))}
+        result = {sid: [have[c] for c in cl if c in have] for sid, cl in clips.items()}
+        (out / "sound_defs.json").write_text(json.dumps(result, indent=2), encoding="utf-8")
+        (out / "sound_defs_names.json").write_text(json.dumps(names, indent=2), encoding="utf-8")
+        missing = sum(1 for cl in clips.values() for c in cl if c not in have)
+        print(f"{w}: {len(result)} SoundDefinitions from {len(ids)} PlaySoundFirstPerson refs, {len(need)} WAVs exported"
+              + (f", {missing} clips still missing" if missing else "") + ": " + ", ".join(sorted(n for n in names.values() if n)))
+    shutil.rmtree(work, ignore_errors=True)
+    return 0
+
+
 def info_name(i: dict) -> str:
     return Path((i["avatar"]["container"] or "").replace("\\", "/")).stem
 
@@ -845,6 +906,9 @@ def main() -> int:
     ap.add_argument("--controllers", nargs="*", metavar="WEAPON",
                     help="find first-person clips + Avatar through each extracted weapon's viewmodel Animator controller "
                          "(shared clips/rigs, e.g. Prototype 17 -> Semi-Auto Pistol); all extracted weapons if none given")
+    ap.add_argument("--sound-defs", nargs="*", metavar="WEAPON",
+                    help="write sound_defs.json (SoundDefinition -> WAV stems) for PlaySoundFirstPerson clip events; "
+                         "all extracted weapons if none given")
     ap.add_argument("--projectiles", action="store_true",
                     help="extract arrow/nail/dart/rocket models and textures to reference/rust/_projectiles/")
     ap.add_argument("--only", choices=["all", "data", "models", "textures", "audio"], default="all")
@@ -859,6 +923,9 @@ def main() -> int:
         return inventory(a.verbose)
     if a.projectiles:
         return extract_projectiles(a.verbose)
+    if a.sound_defs is not None:
+        return sound_defs_pass(a.sound_defs or sorted(d.name for d in (REPO / "reference" / "rust").iterdir()
+                                                      if (d / "weapon_data.json").exists()), a.verbose)
     if a.controllers is not None:
         return controllers_pass(a.controllers or sorted(d.name for d in (REPO / "reference" / "rust").iterdir()
                                                         if (d / "weapon_data.json").exists()), a.verbose)
