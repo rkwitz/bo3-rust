@@ -237,7 +237,15 @@ def add_axis(model, bones, bind, c, d, k_hip, k_ads, opts):
             split, U = [], 0.0
         elif cap >= 8:
             split = ws if len(ws) <= 2 else dom
-        elif len(ws) <= 2:  # BO3 links 5 weights per vertex (6+ are clipped): G + 3 helpers, or 2 bones + the dominant's
+        elif cap <= 4 and len(ws) >= 2:
+            # BO3 links 4 weights per vertex (the 16:12 build's linker logs: every 5-weight vertex was "Max bones
+            # exceeded"): the top 2 bones + the dominant's X helper (view depth: the squash) and the larger of its
+            # Y/Z helpers; the dropped axis's share stays on the bones (its offset is ~0: the squash is along X)
+            ws = sorted(ws, key=lambda t: -t[1])[:2]
+            t_ = sum(w for _, w in ws); ws = [(bi, w / t_) for bi, w in ws]
+            split = dom
+            u = list(u); u[1 if u[1] < u[2] else 2] = 0.0; U = sum(u)
+        elif len(ws) <= 2:  # 2 bones + the dominant's helpers (5 weights: over BO3's 4, use "weights": 4)
             split = ws if len(ws) == 1 else dom
         elif opts.get("multi", "trunc") == "trunc":  # 3-4 bones: the top 2 + the dominant's helpers
             ws = sorted(ws, key=lambda t: -t[1])[:2]

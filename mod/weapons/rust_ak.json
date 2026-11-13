@@ -329,7 +329,7 @@
     "_drop": "Ryan 22:48: switching away from the AK showed its cocking sped up (drop was the deploy clip reversed at 2x). Now the same 8-frame swing-down as the SAP; Rust has no holster anim.",
     "helper_bones": {
       "mode": "axis",
-      "weights": 5,
+      "weights": 4,
       "near_clip": "rust",
       "prune_ap9": false
     },
