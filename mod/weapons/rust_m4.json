@@ -320,5 +320,9 @@
   "texture_from": [
     "spas12"
   ],
-  "_texture_from": "The M4's loose shell mesh (ammo) uses the SPAS-12's 'stock' material, which only ships in reference/rust/spas12."
+  "_texture_from": "The M4's loose shell mesh (ammo) uses the SPAS-12's 'stock' material, which only ships in reference/rust/spas12.",
+  "attachments_exclude": [
+    "scope8x"
+  ],
+  "_attachments_exclude": "2026-11-13: 8x scope (dualoptic) off again: with fix4 the 20:11 map failed at load (\"could not find alt weapon rust_m4_zm for attachment dualoptic_rust_m4_zm\"); the 18:57 setup without it loads."
 }
