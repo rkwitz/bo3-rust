@@ -596,7 +596,9 @@ def projectile_gdt_fields(proj: dict) -> dict:
             "projectileSpeed": "1", "projectileSpeedUp": "0", "projectileSpeedRelativeUp": "0",
             # always tag_origin: a real model collides with the script's first trace (arrow lands at the muzzle)
             "projectileLifetime": "1", "projectileActivateDist": "0", "projectileModel": "tag_origin",
-            "stickiness": "Don't stick"}
+            "stickiness": "Don't stick",
+            # the script makes Rust's pellets itself (Pump: 14); an engine shotCount would multiply them
+            "shotCount": "1"}
 
 
 def projectile_values(proj: dict, wf: dict, data: dict) -> list:
@@ -611,6 +613,7 @@ def projectile_values(proj: dict, wf: dict, data: dict) -> list:
     dscale = bp.get("distanceScale", 1.0) or 1.0
     dmgscale = bp.get("damageScale", 1.0) or 1.0
     dd, dm = pr["damageDistances"], pr["damageMultipliers"]
+    bul = bullet_values(proj, ammo, vscale)
     return [
         ammo["projectileVelocity"] * vscale * IN_PER_M,      # P_SPEED
         9.81 * pr["gravityModifier"] * IN_PER_M,             # P_GRAVITY (Unity default gravity)
@@ -632,7 +635,42 @@ def projectile_values(proj: dict, wf: dict, data: dict) -> list:
         float(proj.get("lifetime", 8)),                      # P_LIFE
         float(proj.get("draw_lead", 0.0)),                   # P_DRAW_LEAD (s of draw anim before the bonus starts)
         0.0, 0.0, 0.0, "", "", 0.0,                          # P_EXPLODE_* / P_FUSE_MIN: arrows don't explode
-    ]
+    ] + bul
+
+
+NO_BULLET = [1.0, 0.0, 0.0, [1.0], 0.0]  # P_PELLETS .. P_BULLET for arrows, nails, rockets
+
+
+def unity_curve(curve: dict, t: float) -> float:
+    """Unity AnimationCurve.Evaluate (Hermite between keys, weightedMode 0)."""
+    keys = (curve or {}).get("m_Curve") or []
+    if not keys:
+        return 1.0
+    if t <= keys[0]["time"]:
+        return keys[0]["value"]
+    for a, b in zip(keys, keys[1:]):
+        if t <= b["time"]:
+            dt = b["time"] - a["time"]
+            s = (t - a["time"]) / dt if dt else 0.0
+            m0, m1 = a["outSlope"] * dt, b["inSlope"] * dt
+            return ((2 * s ** 3 - 3 * s ** 2 + 1) * a["value"] + (s ** 3 - 2 * s ** 2 + s) * m0
+                    + (-2 * s ** 3 + 3 * s ** 2) * b["value"] + (s ** 3 - s ** 2) * m1)
+    return keys[-1]["value"]
+
+
+def bullet_values(proj: dict, ammo: dict, vscale: float) -> list:
+    """P_PELLETS .. P_BULLET: a Rust gun bullet (weapon JSON projectile.bullet) from ItemModProjectile: pellets,
+    projectileSpread x spreadScalar(index / numProjectiles) when useCurve, projectileVelocitySpread."""
+    if not proj.get("bullet"):
+        return list(NO_BULLET)
+    n = max(1, int(ammo.get("numProjectiles", 1) or 1))
+    scales = [round(unity_curve(ammo.get("spreadScalar"), i / n), 4) if ammo.get("useCurve") else 1.0
+              for i in range(n)]
+    return [float(n),                                                         # P_PELLETS
+            float(ammo.get("projectileSpread", 0.0)),                          # P_PELLET_SPREAD (deg)
+            float(ammo.get("projectileVelocitySpread", 0.0)) * vscale * IN_PER_M,  # P_SPEED_SPREAD
+            scales,                                                           # P_PELLET_SCALES
+            1.0]                                                              # P_BULLET
 
 
 def explosive_values(proj: dict, wf: dict, data: dict) -> list:
@@ -675,10 +713,12 @@ def explosive_values(proj: dict, wf: dict, data: dict) -> list:
         ex.get("fx", ""),                                     # P_EXPLODE_FX
         ex.get("sound", ""),                                  # P_EXPLODE_SOUND
         fuse_min,                                             # P_FUSE_MIN (Rust timerAmountMin)
-    ]
+    ] + list(NO_BULLET)
 
 
 def gsc_value(v) -> str:
+    if isinstance(v, list):
+        return "array( " + ", ".join(gsc_value(x) for x in v) + " )"
     return f'"{v}"' if isinstance(v, str) else gsc_float(v)
 
 

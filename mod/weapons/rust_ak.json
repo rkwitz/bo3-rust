@@ -336,5 +336,10 @@
   "_draft": [
     "PIPELINE clips pinned as 'name @pathid' (Rust skins reuse the names): build.py's one() must accept an exact file stem",
     "PIPELINE rust_anims.event_sounds maps clip events to WAVs; build_sounds must apply it"
-  ]
+  ],
+  "projectile": {
+    "_comment": "Rust bullet flight (apply_bullets9.py): _bo3_rust_projectile.gsc flies every bullet/pellet with Rust's speed, drop, drag, aim cone and pellet spread from weapon_data.json; damage and the Rust hit marker land when the bullet arrives, not on the trigger pull.",
+    "bullet": true,
+    "lifetime": 3
+  }
 }

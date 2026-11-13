@@ -64,6 +64,11 @@
 #define P_EXPLODE_FX		23	// fx name ("" = none), #precache'd by _bo3_rust_projectile_models.gsh
 #define P_EXPLODE_SOUND		24	// sound alias ("" = none)
 #define P_FUSE_MIN			25	// s, the fuse is random in [P_FUSE_MIN, P_LIFE] (Rust timerAmountMin/Max)
+#define P_PELLETS			26	// Rust numProjectiles (bullets only)
+#define P_PELLET_SPREAD		27	// deg, Rust ammo projectileSpread
+#define P_SPEED_SPREAD		28	// in/s, Rust projectileVelocitySpread (+-)
+#define P_PELLET_SCALES		29	// array: Rust spreadScalar curve at pellet index / numProjectiles
+#define P_BULLET			30	// 1 = a gun bullet: no model, hurts on arrival, gone on any hit
 #define BO3R_LOG_SHOTS		12	// shots per session written to the bo3-rust log
 
 #define BO3R_STEP			0.03125		// Rust's projectile step, 1/32 s
@@ -134,7 +139,15 @@ function on_player_spawned()
 			missile Hide();
 			missile thread delete_next_frame();
 		}
-		self thread fly( level.bo3_rust_projectile[ name ], weapon, muzzle, missile );
+		p = level.bo3_rust_projectile[ name ];
+		if ( p[ P_BULLET ] > 0 )
+		{
+			self thread fire_bullets( p, weapon, missile );
+		}
+		else
+		{
+			self thread fly( p, weapon, muzzle, missile );
+		}
 	}
 }
 
@@ -329,6 +342,128 @@ function fly( p, weapon, muzzle, missile )
 		return;
 	}
 	arrow Delete();
+}
+
+// Rust guns (weapon JSON projectile.bullet), BaseProjectile.LaunchProjectile: every pellet gets the weapon aim
+// cone, then the ammo projectileSpread times its spreadScalar curve at pellet index / numProjectiles, and a
+// velocity of projectileVelocity +- projectileVelocitySpread.
+function fire_bullets( p, weapon, missile )
+{
+	cone = p[ P_CONE ];
+	if ( self PlayerADS() < 0.5 )
+	{
+		cone += p[ P_HIP_CONE ];
+	}
+	angles = self GetPlayerAngles();
+	pos = self GetEye();
+	if ( !isdefined( level.bo3_rust_bullets ) )
+	{
+		level.bo3_rust_bullets = 0;
+	}
+	level.bo3_rust_bullets++;
+	shot = level.bo3_rust_bullets;
+	n = Int( p[ P_PELLETS ] );
+	if ( n < 1 )
+	{
+		n = 1;
+	}
+	scales = p[ P_PELLET_SCALES ];
+	for ( i = 0; i < n; i++ )
+	{
+		dir = cone_dir( angles, cone );
+		if ( p[ P_PELLET_SPREAD ] > 0 )
+		{
+			s = 1.0;
+			if ( i < scales.size )
+			{
+				s = scales[ i ];
+			}
+			dir = cone_dir( VectorToAngles( dir ), p[ P_PELLET_SPREAD ] * s );
+		}
+		speed = p[ P_SPEED ];
+		if ( p[ P_SPEED_SPREAD ] > 0 )
+		{
+			speed += RandomFloatRange( 0 - p[ P_SPEED_SPREAD ], p[ P_SPEED_SPREAD ] );
+		}
+		self thread fly_bullet( p, weapon, pos, dir * speed, missile, shot, i );
+	}
+	if ( shot <= BO3R_LOG_SHOTS )
+	{
+		bo3_rust_log::log( "bullet " + shot + ": " + weapon.name + " " + n + " pellet(s) at " + Int( p[ P_SPEED ] / 39.37 ) + " m/s, cone " + cone );
+	}
+}
+
+// One Rust bullet: no model, Rust flight, damage + the Rust hit marker when it arrives. Waits a frame before each
+// stretch of simulation, so the hit is never earlier than in Rust (at most one 50 ms server frame later).
+function fly_bullet( p, weapon, pos, vel, missile, shot, pellet )
+{
+	self endon( "disconnect" );
+
+	gravity = ( 0, 0, 0 - p[ P_GRAVITY ] );
+	drag = p[ P_DRAG ];
+	if ( GetDvarString( "bo3_rust_drop" ) == "0" )
+	{
+		gravity = ( 0, 0, 0 );
+		drag = 0.0;
+	}
+	from = pos;
+	travelled = 0.0;
+	t = 0.0;
+	frame_end = 0.0;
+	while ( t < p[ P_LIFE ] )
+	{
+		wait BO3R_FRAME;
+		frame_end += BO3R_FRAME;
+		while ( t < frame_end )
+		{
+			next = pos + vel * BO3R_STEP;
+			tr = BulletTrace( pos, next, true, self );
+			if ( tr[ "fraction" ] < 1.0 && !( isdefined( missile ) && isdefined( tr[ "entity" ] ) && tr[ "entity" ] == missile ) )
+			{
+				travelled += Distance( pos, tr[ "position" ] );
+				ent = tr[ "entity" ];
+				what = "world";
+				if ( isdefined( ent ) )
+				{
+					what = describe( ent );
+				}
+				if ( isdefined( ent ) && self is_enemy( ent ) )
+				{
+					what = "enemy " + what;
+					loc = hit_location( ent, tr[ "position" ] );
+					dmg = damage_at( p, travelled, 0.0 );
+					if ( loc == "head" )
+					{
+						dmg *= p[ P_HEAD ];
+					}
+					ent DoDamage( Int( dmg + 0.5 ), from, self, self, loc, "MOD_RIFLE_BULLET", 0, weapon );
+					if ( bo3_rust_hitsounds::enabled() )
+					{
+						alias = "bo3_rust_hit_marker";
+						if ( loc == "head" )
+						{
+							alias = "bo3_rust_headshot";
+						}
+						bo3_rust_hitsounds::play( self, alias, false );
+					}
+				}
+				if ( shot <= BO3R_LOG_SHOTS && pellet < 3 )
+				{
+					bo3_rust_log::log( "bullet " + shot + "." + pellet + " hit " + what + " at " + Int( travelled / 39.37 ) + " m after " + ( t + tr[ "fraction" ] * BO3R_STEP ) + " s" );
+				}
+				return;
+			}
+			travelled += Distance( pos, next );
+			pos = next;
+			vel = vel + gravity * BO3R_STEP;
+			vel = vel - vel * ( drag * BO3R_STEP );
+			t += BO3R_STEP;
+		}
+	}
+	if ( shot <= BO3R_LOG_SHOTS && pellet < 3 )
+	{
+		bo3_rust_log::log( "bullet " + shot + "." + pellet + " hit nothing in " + p[ P_LIFE ] + " s (" + Int( travelled / 39.37 ) + " m)" );
+	}
 }
 
 function impact( p, weapon, arrow, tr, from, vel, travelled, draw )
