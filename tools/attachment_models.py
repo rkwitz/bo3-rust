@@ -479,16 +479,43 @@ def build(cfg: dict, w: dict, stage: Path, mod_name: str, xdir: Path, mgdt: dict
     return out_fields
 
 
+def stock_attachment_entries() -> dict:
+    """{attachment name: (gdf, fields with the parent chain flattened)} from the Mod Tools' weaponattachments.gdt."""
+    import re
+    import doctor
+    bo3 = doctor.find_game(doctor.load_env(), "BO3_DIR", "Call of Duty Black Ops III", "BlackOps3.exe")
+    text = (bo3 / "source_data" / "weaponattachments.gdt").read_text(encoding="latin-1")
+    raw = {}
+    for m in re.finditer(r'^\t"([^"]+)" ([(\[]) "([^"]+)" [)\]]\s*\{(.*?)^\t\}', text, re.M | re.S):
+        raw[m.group(1)] = (m.group(2), m.group(3), dict(re.findall(r'^\t\t"([^"]+)" "([^"]*)"', m.group(4), re.M)))
+
+    def flat(n, depth=0):
+        kind, ref, fields = raw[n]
+        if kind == "(" or depth > 8 or ref not in raw:
+            return (ref if kind == "(" else "attachment.gdf"), dict(fields)
+        gdf, base = flat(ref, depth + 1)
+        return gdf, dict(base, **fields)
+    return {n: flat(n) for n in raw}
+
+
 def write_gdt(stage: Path, gdt_text) -> None:
     d = stage / "source_data"
     d.mkdir(parents=True, exist_ok=True)
     text = gdt_text(list(ENTRIES.values())).rstrip("\r\n")
     assert text.endswith("}")
     import attachments
+    # Full entries, not derived ones: gdtdb only resolves a derived entry's parent inside the same .gdt ("Parent
+    # Entity 'reddot' does not exist in GDT", 2026-11-13; the linker then stopped on "Weapon attachment
+    # (reddot_rust8x) not found"). So the stock entry is copied with its parent chain flattened, then overridden.
+    stock = stock_attachment_entries()
     derived = ""
-    for name, (base, fields) in attachments.CUSTOM_ATTACHMENTS.items():  # derived entries: only what changes
-        derived += f'\t"{name}" [ "{base}" ]\r\n\t{{\r\n'
-        derived += "".join(f'\t\t"{k}" "{v}"\r\n' for k, v in sorted(fields.items()))
+    for name, (base, fields) in attachments.CUSTOM_ATTACHMENTS.items():
+        if base not in stock:
+            raise SystemExit(f"{name}: stock attachment '{base}' not found in source_data/weaponattachments.gdt")
+        gdf, flat = stock[base]
+        flat = dict(flat, **fields)
+        derived += f'\t"{name}" ( "{gdf}" )\r\n\t{{\r\n'
+        derived += "".join(f'\t\t"{k}" "{v}"\r\n' for k, v in sorted(flat.items()))
         derived += "\t}\r\n"
     text = text[:-1] + derived + "}\r\n"
     (d / "rust_attachments.gdt").write_text(text, encoding="latin-1", newline="")
