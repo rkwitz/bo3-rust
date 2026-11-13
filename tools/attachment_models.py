@@ -323,7 +323,151 @@ def _mesh_nodes(prefab, spec):
     return out
 
 
-def _build_model(mid, spec, prefab, mount_x, bone_pose, depth, material, out: Path, xbin):
+def _node_xform(prefab, name):
+    """Prefab-local transform (without the root) of the first node called name, or None."""
+    hit = []
+    def visit(n, x, top):
+        if hit:
+            return
+        if not top:
+            x = _compose(x, _trs(n))
+            if n.get("name", "").strip() == name:
+                hit.append(x)
+                return
+        for c in n.get("children", []):
+            visit(c, x, False)
+    visit(prefab, IDENT, True)
+    return hit[0] if hit else None
+
+
+# BO3 fires an attachment's laser (laserType) from tag_laser1 towards the far side of tag_laser2: stock AP9 has them
+# 0.37 in apart along the barrel (wpn_t7_smg_ap9_view). Our Rust viewmodels have neither, so the beam left from a
+# fallback tag and pointed sideways on the Bolt (Ryan, 2026-11-13). The laser mod's own model carries them instead,
+# at Rust's beam origin (the lasersight prefab's effectBone = LaserLight mountBone), pointing along the barrel.
+LASER_NODE = {"lasersight": "effectBone"}
+# Rust draws a sight's dot/reticle as its own quad on the sight's window: GeoReticle (Unity's built-in 1 x 1 Quad).
+# The simple sight's GeoReticle is window-sized (3.0 cm, xhair_highvis). The holosight's is a 4 mm quad for Rust's
+# distance-scaled reticle shader, so the quad takes the size of the holosight's reticle stack ("reticle", 1/70 =
+# 1.43 cm) at the GeoReticle's place. (mod: (node for the place, node for the size, texture))
+RETICLES = {"simplesight": ("GeoReticle", "GeoReticle", "xhair_highvis"),
+            "holosight": ("GeoReticle", "reticle", "holosight.reticle.standard")}
+RETICLE_COLOR = (255, 31, 30)  # Rust's _TintColor / colorize red
+STOCK_RETICLE = ("wpn_t7_attachments.gdt", "mtl_t7_attach_optic_holo_reticle", "i_t7_attach_optic_holo_reticle_c")
+
+
+def _frame(rb, depth, x_u):
+    """Unity mount-bone-local affine x_u -> (BO3 point in inches, unit BO3 forward (Unity +z), unit up (Unity +y))."""
+    def pt(u):
+        b = [c * INCH for c in _u2b(u)]
+        if depth != 1.0:
+            wv = _mv(rb, b); wv[0] *= depth; b = _mv(_tr(rb), wv)
+        return b
+    def dr(u):
+        d = _u2b(u)
+        if depth != 1.0:
+            wv = _mv(rb, d); wv[0] *= depth; d = _mv(_tr(rb), wv)
+        ln = math.sqrt(sum(c * c for c in d)) or 1.0
+        return [c / ln for c in d]
+    return pt(x_u[1]), dr(_mv(x_u[0], [0.0, 0.0, 1.0])), dr(_mv(x_u[0], [0.0, 1.0, 0.0]))
+
+
+def _laser_bones(mid, prefab, mount_x, rb, depth):
+    node = LASER_NODE.get(mid)
+    x = _node_xform(prefab, node) if node else None
+    if not x:
+        return []
+    p, f, up = _frame(rb, depth, _compose(mount_x, x))
+    if _mv(rb, f)[0] < 0:  # bind pose looks down world +x: a beam pointing back means the mount axis is flipped
+        f = [-c for c in f]
+    z = [f[1] * up[2] - f[2] * up[1], f[2] * up[0] - f[0] * up[2], f[0] * up[1] - f[1] * up[0]]
+    zl = math.sqrt(sum(c * c for c in z)) or 1.0
+    z = [c / zl for c in z]
+    y = [z[1] * f[2] - z[2] * f[1], z[2] * f[0] - z[0] * f[2], z[0] * f[1] - z[1] * f[0]]
+    p2 = [p[i] - 0.37 * f[i] for i in range(3)]
+    axes = {"x": tuple(f), "y": tuple(y), "z": tuple(z)}
+    REPORT.append(f"   {mid}: tag_laser1/2 at Rust's {node}, beam {tuple(round(c, 2) for c in _mv(rb, f))} in the bind view")
+    return [dict(name="tag_laser1", parent=0, offset=tuple(p), **axes), dict(name="tag_laser2", parent=0, offset=tuple(p2), **axes)]
+
+
+def _reticle_faces(mid, prefab, mount_x, rb, depth, model, mat_index):
+    """Rust's reticle quad (Unity built-in Quad: 1 x 1 in the node's xy, facing -z) as extra verts/faces."""
+    pos_node, size_node, _tex = RETICLES.get(mid) or (None, None, None)
+    x = _node_xform(prefab, pos_node) if pos_node else None
+    xs = _node_xform(prefab, size_node) if size_node else None
+    if not (x and xs):
+        return 0
+    k = math.sqrt(sum(xs[0][i][0] ** 2 for i in range(3))) / (math.sqrt(sum(x[0][i][0] ** 2 for i in range(3))) or 1.0)
+    x = ([[c * k for c in row] for row in x[0]], x[1])  # size node's scale at the place node
+    a = _compose(mount_x, x)
+    base = len(model["verts"])
+    pts = []
+    for cx, cy in ((-0.5, -0.5), (0.5, -0.5), (-0.5, 0.5), (0.5, 0.5)):
+        u = _mv(a[0], [cx, cy, 0.0]); u = [u[i] + a[1][i] for i in range(3)]
+        p = [c * INCH for c in _u2b(u)]
+        if depth != 1.0:
+            wv = _mv(rb, p); wv[0] *= depth; p = _mv(_tr(rb), wv)
+        pts.append(p)
+        model["verts"].append({"offset": tuple(p), "weights": [(0, 1.0)]})
+    nu = _u2b(_mv(a[0], [0.0, 0.0, -1.0]))  # towards the eye
+    nl = math.sqrt(sum(c * c for c in nu)) or 1.0
+    nrm = tuple(c / nl for c in nu)
+    uvs = [(0.0, 1.0), (1.0, 1.0), (0.0, 0.0), (1.0, 0.0)]  # Unity (u, v) -> BO3 (u, 1 - v)
+    oi = len(model["objects"])
+    for tri in ((0, 2, 1), (1, 2, 3)):
+        t = list(tri)
+        e1 = [pts[t[1]][i] - pts[t[0]][i] for i in range(3)]; e2 = [pts[t[2]][i] - pts[t[0]][i] for i in range(3)]
+        g = [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]]
+        if sum(g[i] * nrm[i] for i in range(3)) > 0:  # clockwise for CoD: geometric normal opposite the shading one
+            t = [t[0], t[2], t[1]]
+        model["faces"].append({"object": oi, "material": mat_index, "corners": [
+            {"vert": base + k, "normal": nrm, "color": (255, 255, 255, 255), "uv": [uvs[k]]} for k in t]})
+    model["objects"].append({"name": f"{mid}_reticle"})
+    return 2
+
+
+def _reticle_material(mid, stage, mod_name, clone, gdt_path) -> str | None:
+    """mtl_rustatt_<mid>_reticle: the stock holo reticle material (reticle_dynamic_post_blur) with Rust's reticle."""
+    if mid not in RETICLES:
+        return None
+    name = f"mtl_rustatt_{mid}_reticle"
+    if name in ENTRIES:
+        return name
+    from PIL import Image
+    tex = RETICLES[mid][2]
+    src = sorted(MODS.glob(f"textures/**/{tex}.png")) + sorted(MODS.glob(f"textures/**/{tex} @*.png"))
+    try:
+        import doctor
+        from build import parse_gdt
+        bo3 = doctor.find_game(doctor.load_env(), "BO3_DIR", "Call of Duty Black Ops III", "BlackOps3.exe")
+        sgdt = parse_gdt(bo3 / "source_data" / STOCK_RETICLE[0])
+    except Exception as e:  # noqa: BLE001
+        REPORT.append(f"   {mid}: reticle skipped (stock {STOCK_RETICLE[0]} not readable: {e})")
+        return None
+    if not src or STOCK_RETICLE[1] not in sgdt or STOCK_RETICLE[2] not in sgdt:
+        REPORT.append(f"   {mid}: reticle skipped ({'no ' + tex + ' PNG' if not src else 'stock reticle entries not found'})")
+        return None
+    def flat(n, d=0):
+        e = sgdt[n]
+        if e["kind"] == "(" or d > 8 or e["type"] not in sgdt:
+            return dict(e["fields"])
+        f = flat(e["type"], d + 1); f.update(e["fields"]); return f
+    alpha = Image.open(src[0]).convert("RGBA").getchannel("A")
+    img = Image.merge("RGBA", [Image.new("L", alpha.size, c) for c in RETICLE_COLOR] + [alpha])
+    out = stage / "images" / "_rustatt" / mid / f"rustatt_{mid}_reticle.tif"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    img.save(out, compression="tiff_lzw")
+    rel = str(out.relative_to(stage)).replace("/", "\\")
+    iname = f"i_rustatt_{mid}_reticle"
+    stock_img = {STOCK_RETICLE[2]: {"kind": "(", "type": "image.gdf", "fields": flat(STOCK_RETICLE[2])}}
+    stock_mtl = {STOCK_RETICLE[1]: {"kind": "(", "type": "material.gdf", "fields": flat(STOCK_RETICLE[1])}}
+    ENTRIES[iname] = (iname, "image.gdf", clone(stock_img, STOCK_RETICLE[2],
+                                                {"baseImage": gdt_path(f"mods\\{mod_name}\\{rel}")}, "reticle image"))
+    ENTRIES[name] = (name, "material.gdf", clone(stock_mtl, STOCK_RETICLE[1], {"colorMap00": iname}, "reticle material"))
+    REPORT.append(f"   {mid}: reticle {tex} -> {name} (stock {STOCK_RETICLE[1]})")
+    return name
+
+
+def _build_model(mid, spec, prefab, mount_x, bone_pose, depth, material, out: Path, xbin, reticle_mtl=None):
     """Write the mod's mesh in the BO3 bone frame. Returns (verts, faces, size_cm) or None."""
     nodes = _mesh_nodes(prefab, spec)
     if not nodes:
@@ -389,6 +533,11 @@ def _build_model(mid, spec, prefab, mount_x, bone_pose, depth, material, out: Pa
         model["objects"].append({"name": f"{mid}_{node['name'].strip()}"})
         REPORT.append(f"   {mid}: {node['name'].strip()} ({objs[0].name}): {len(v)} verts, {kept} tris"
                       + (f", dropped slots {sorted(drop)}" if drop else ""))
+    model["bones"] += _laser_bones(mid, prefab, mount_x, rb, depth)
+    if reticle_mtl:
+        model["materials"].append({"name": reticle_mtl, "type": "Lambert", "image": f"{reticle_mtl}_c.tif"})
+        if not _reticle_faces(mid, prefab, mount_x, rb, depth, model, len(model["materials"]) - 1):
+            model["materials"].pop()
     for i, b in enumerate(model["bones"]):
         b["index"] = i
     for i, vv in enumerate(model["verts"]):
@@ -458,7 +607,8 @@ def build(cfg: dict, w: dict, stage: Path, mod_name: str, xdir: Path, mgdt: dict
         material = _material_entries(mid, spec, stage, mod_name, mgdt, w["base"], clone, gdt_path, tuning, fallback)
         xname = f"{name}_att_{mid}_view"
         xfile = stage / "model_export" / name / f"{xname}.xmodel_bin"
-        got = _build_model(mid, spec, prefab, mount_x, bone, depth, material, xfile, xbin)
+        reticle = _reticle_material(mid, stage, mod_name, clone, gdt_path)
+        got = _build_model(mid, spec, prefab, mount_x, bone, depth, material, xfile, xbin, reticle)
         if not got:
             continue
         nv, nf, size, (back, ahead) = got
