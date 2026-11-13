@@ -243,6 +243,8 @@ def au_entries(cfg: dict, w: dict, au_none: dict, weapon_fields: dict) -> list[t
                 f.update(snd)
         if m.get("laser"):
             f.update(LASER)
+        import scope_overlays
+        f.update(scope_overlays.au_fields(mid))  # Rust scope overlay (4x, 8x)
         if att == "dualoptic":
             f["altWeapon"] = f"dualoptic_{name}"  # short name: the linker appends _zm to an au altWeapon (2026-11-12)
             alt = dict(weapon_fields)

@@ -1109,6 +1109,8 @@ def main() -> int:
 
     print("\n[scripts] generated weapon data")
     write_data_gsh(recoil_rows, stage / "scripts" / "zm" / "_bo3_rust_data.gsh")
+    import scope_overlays  # Rust's full-screen 4x/8x scope overlays
+    ATT_ZONE.extend(write_2d_materials(stage, mod_name, scope_overlays.items(stage), gdt_name="rust_scope_overlays"))
     write_attachment_tables(bo3, stage, built_jsons, ATT_ZONE)
     import attachment_models
     attachment_models.write_gdt(stage, gdt_text)
