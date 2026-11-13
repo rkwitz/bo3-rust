@@ -202,7 +202,7 @@
     "PIPELINE no 'trigger' bone: alignment needs another anchor",
     "CHECK no world model FBX; the gun will use the AP9 world model",
     "PIPELINE clips pinned as 'name @pathid' (Rust skins reuse the names): build.py's one() must accept an exact file stem",
-    "CHECK melee pilot: no Rust swing sounds yet, AP9 world model, ammo counter still shows (refilled by script)"
+    "CHECK AP9 world model (Rust world OBJs need a per-tool rotation)"
   ],
   "melee": {
     "_comment": "build.py: Rust BaseMelee stats -> the row _bo3_rust_melee.gsc reads. strike_event: the fire clip's Rust anim event when the swing lands (fallback strike_fallback x the clip length).",
@@ -212,5 +212,28 @@
   },
   "attachments_exclude": [
     "*"
-  ]
+  ],
+  "sounds": {
+    "fire": {
+      "variants": [
+        "1"
+      ],
+      "layers": [
+        [
+          "bone-knife-attack-3p",
+          0,
+          1.0
+        ]
+      ]
+    },
+    "simple": {
+      "raise": [
+        "deploy"
+      ],
+      "first_raise": [
+        "deploy"
+      ]
+    },
+    "_comment": "Combat Knife ships only its third-person swing and its deploy; Rust's bone knife strike isn't in this extraction."
+  }
 }

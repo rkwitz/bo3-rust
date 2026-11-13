@@ -107,4 +107,46 @@ LANG_ENGLISH        "Mini Crossbow"
 REFERENCE           RUST_BLOWPIPE
 LANG_ENGLISH        "Blowpipe"
 
+REFERENCE           RUST_KNIFE
+LANG_ENGLISH        "Combat Knife"
+
+REFERENCE           RUST_BONECLUB
+LANG_ENGLISH        "Bone Club"
+
+REFERENCE           RUST_BONEKNIFE
+LANG_ENGLISH        "Bone Knife"
+
+REFERENCE           RUST_CLEAVER
+LANG_ENGLISH        "Salvaged Cleaver"
+
+REFERENCE           RUST_MACE
+LANG_ENGLISH        "Mace"
+
+REFERENCE           RUST_MACHETE
+LANG_ENGLISH        "Machete"
+
+REFERENCE           RUST_PICKAXE
+LANG_ENGLISH        "Pick Axe"
+
+REFERENCE           RUST_ROCK
+LANG_ENGLISH        "Rock"
+
+REFERENCE           RUST_SALVAXE
+LANG_ENGLISH        "Salvaged Axe"
+
+REFERENCE           RUST_SALVHAMMER
+LANG_ENGLISH        "Salvaged Hammer"
+
+REFERENCE           RUST_SALVICEPICK
+LANG_ENGLISH        "Salvaged Icepick"
+
+REFERENCE           RUST_SALVSWORD
+LANG_ENGLISH        "Salvaged Sword"
+
+REFERENCE           RUST_STONEHATCHET
+LANG_ENGLISH        "Stone Hatchet"
+
+REFERENCE           RUST_STONESPEAR
+LANG_ENGLISH        "Stone Spear"
+
 ENDMARKER
