@@ -73,6 +73,7 @@
 
 #define BO3R_STEP			0.03125		// Rust's projectile step, 1/32 s
 #define BO3R_FRAME			0.05
+#define BO3R_SERVER_STEP	0.0625		// Rust server FixedUpdate (rockets, grenades: ServerProjectile)
 #define BO3R_VISUAL_BLEND	0.2			// s for the drawn arrow to move from the muzzle onto the eye-line path
 #define BO3R_HEAD_RADIUS	7.0
 #define BO3R_MAX_STUCK		32
@@ -243,7 +244,8 @@ function fly( p, weapon, muzzle, missile )
 	self.bo3_rust_draw_release = 0;	// Rust resets the string after a shot
 
 	cone = p[ P_CONE ];
-	if ( self PlayerADS() < 0.5 )
+	// Rust's server GetAimCone (used by BaseLauncher) never adds hipAimCone: launchers get aimCone only
+	if ( self PlayerADS() < 0.5 && p[ P_EXPLODE_RADIUS ] <= 0 )
 	{
 		cone += p[ P_HIP_CONE ];
 	}
@@ -284,12 +286,31 @@ function fly( p, weapon, muzzle, missile )
 	{
 		life = RandomFloatRange( p[ P_FUSE_MIN ], life );
 	}
+	// Arrows/nails are Rust client Projectiles (1/32 s: move, then gravity, then drag). Rockets/grenades are
+	// ServerProjectiles (BaseLauncher.SV_Launch: start 1 m ahead of the eyes; DoMovement at 1/16 s: gravity
+	// first, then move; no drag).
+	step = BO3R_STEP;
+	if ( p[ P_EXPLODE_RADIUS ] > 0 )
+	{
+		step = BO3R_SERVER_STEP;
+		ahead = BulletTrace( pos, pos + dir * 39.37, false, self );
+		d = 39.37 * ahead[ "fraction" ] - 3.937;
+		if ( d > 0 )
+		{
+			pos = pos + dir * d;
+		}
+		offset = muzzle - pos;
+	}
 	while ( t < life )
 	{
 		frame_end += BO3R_FRAME;
 		while ( t < frame_end )
 		{
-			next = pos + vel * BO3R_STEP;
+			if ( step > BO3R_STEP )
+			{
+				vel = vel + gravity * step;
+			}
+			next = pos + vel * step;
 			tr = BulletTrace( pos, next, true, self );
 			// the engine projectile is still at the muzzle for a frame: never hit it
 			if ( tr[ "fraction" ] < 1.0 && !( isdefined( missile ) && isdefined( tr[ "entity" ] ) && tr[ "entity" ] == missile ) )
@@ -319,9 +340,12 @@ function fly( p, weapon, muzzle, missile )
 			}
 			travelled += Distance( pos, next );
 			pos = next;
-			vel = vel + gravity * BO3R_STEP;
-			vel = vel - vel * ( drag * BO3R_STEP );
-			t += BO3R_STEP;
+			if ( step <= BO3R_STEP )
+			{
+				vel = vel + gravity * step;
+				vel = vel - vel * ( drag * step );
+			}
+			t += step;
 		}
 		blend = 1.0 - t / BO3R_VISUAL_BLEND;
 		if ( blend < 0 )
