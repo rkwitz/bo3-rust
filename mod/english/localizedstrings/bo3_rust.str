@@ -104,4 +104,13 @@ LANG_ENGLISH        "Multiple Grenade Launcher"
 REFERENCE           RUST_ROCKET
 LANG_ENGLISH        "Rocket Launcher"
 
+REFERENCE           RUST_MINICROSSBOW
+LANG_ENGLISH        "Mini Crossbow"
+
+REFERENCE           RUST_BLOWPIPE
+LANG_ENGLISH        "Blowpipe"
+
+REFERENCE           RUST_HOMING
+LANG_ENGLISH        "Homing Missile Launcher"
+
 ENDMARKER

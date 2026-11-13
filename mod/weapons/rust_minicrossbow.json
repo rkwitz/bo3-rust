@@ -1,0 +1,315 @@
+{
+  "_comment": "Rust Mini Crossbow as a BO3 zombies weapon. Drafted by tools/new_weapon.py from reference/rust/mini_crossbow (Rust: 60 rpm, semi, 4 rounds, 2.67 s reload, 50 dmg/shot). Stats and offsets are first guesses to tune in game.",
+  "name": "rust_minicrossbow",
+  "asset": "rust_minicrossbow_zm",
+  "rust_weapon": "mini_crossbow",
+  "base": {
+    "weapon_gdt": "source_data/smg_standard.gdt",
+    "weapon_entry": "smg_standard_mp",
+    "attachment_entry": "au_smg_standard_none",
+    "model_gdt": "model_export/wpn_t7_smg_ap9.gdt",
+    "material_entry": "mtl_wpn_t7_smg_ap9_bolt",
+    "image_entries": {
+      "c": "i_wpn_t7_smg_ap9_bolt_c",
+      "n": "i_wpn_t7_smg_ap9_bolt_n",
+      "g": "i_wpn_t7_smg_ap9_bolt_g",
+      "s": "i_wpn_t7_smg_ap9_bolt_s",
+      "o": "i_wpn_t7_smg_ap9_bolt_o"
+    },
+    "model_entry": "wpn_t7_smg_ap9_view"
+  },
+  "viewmodel": {
+    "fbx": "fbx/FBX_Animator/v_4_shot_mini_crossbow_rig/v_4_shot_mini_crossbow_rig.fbx",
+    "xmodel": "rust_minicrossbow_view",
+    "units_per_blender_unit": 3937.0,
+    "align_to": {
+      "_comment": "Line the SAR up with the AP9 (Kuda) so the AP9 viewmodel anims hold it: trigger centre and bore height measured from wpn_t7_smg_ap9_view by build.py.",
+      "model": "model_export/weapons_t7/ap9_gremlin/wpn_t7_smg_ap9_view.XMODEL_BIN",
+      "trigger_material": "mtl_wpn_t7_smg_ap9_trigger",
+      "barrel_material": "mtl_wpn_t7_smg_ap9_barrel"
+    },
+    "anim_bones_from": {
+      "_comment": "Bones the AP9 anims drive get the AP9 bind pose, so the mag and bolt stay put at idle.",
+      "tag_clip": "model_export/weapons_t7/ap9_gremlin/wpn_t7_smg_ap9_mag_view.XMODEL_BIN",
+      "tag_bolt_animate": "model_export/weapons_t7/ap9_gremlin/wpn_t7_smg_ap9_view.XMODEL_BIN"
+    },
+    "bone_groups": {
+      "tag_clip": [],
+      "tag_bolt_animate": []
+    },
+    "trigger_group": "trigger",
+    "barrel_mesh": "auto",
+    "materials": {
+      "@miniCrossbowReceiver": "minicrossbowreceiver",
+      "@miniCrossbowStock": "minicrossbowstock",
+      "@miniCrossbowBow": "minicrossbowbow",
+      "@Arrow": "arrow",
+      "v_wooden_arrow_noFletching": "arrow",
+      "@WoodenArrowNew": "arrow"
+    },
+    "skip_meshes": [
+      "bone_arrowhead",
+      "fire_arrowhead",
+      "metal_arrowhead",
+      "poison_arrowhead",
+      "stone_arrowhead"
+    ]
+  },
+  "textures": {
+    "minicrossbowreceiver": "4SMCrossbowReceiver",
+    "minicrossbowstock": "4SMCrossbowStock",
+    "minicrossbowbow": "4SMCrossbowBow",
+    "arrow": "arrow"
+  },
+  "fields": {
+    "displayName": "BO3_RUST_RUST_MINICROSSBOW",
+    "gunModel": "rust_minicrossbow_view",
+    "attachViewModel5": "",
+    "attachWorldModel5": "",
+    "ammoName": "rust_minicrossbow",
+    "clipName": "rust_minicrossbow",
+    "weaponClass": "rifle",
+    "fireType": "Single Shot",
+    "fireTime": "1",
+    "lastFireTime": "1",
+    "clipSize": "4",
+    "ammoCountClipRelative": "1",
+    "maxAmmo": "10",
+    "startAmmo": "10",
+    "reloadTime": "2.67",
+    "reloadEmptyTime": "2.67",
+    "damage": "188",
+    "damage2": "175",
+    "damage3": "163",
+    "damage4": "150",
+    "damage5": "150",
+    "minDamage": "150",
+    "maxDamageRange": "394",
+    "damageRange2": "886",
+    "damageRange3": "1378",
+    "damageRange4": "1870",
+    "damageRange5": "2362",
+    "minDamageRange": "2362",
+    "hipViewKickPitchMin": "0",
+    "hipViewKickPitchMax": "0",
+    "hipViewKickYawMin": "0",
+    "hipViewKickYawMax": "0",
+    "hipViewKickCenterSpeed": "0",
+    "hipViewKickMinMagnitude": "0",
+    "adsViewKickPitchMin": "0",
+    "adsViewKickPitchMax": "0",
+    "adsViewKickYawMin": "0",
+    "adsViewKickYawMax": "0",
+    "adsViewKickCenterSpeed": "0",
+    "adsViewKickMinMagnitude": "0",
+    "camo": "",
+    "acv_extbarrel": "",
+    "acv_extclip": "",
+    "acv_fastreload": "",
+    "acv_fmj": "",
+    "acv_grip": "",
+    "acv_quickdraw": "",
+    "acv_rf": "",
+    "acv_stalker": "",
+    "acv_steadyaim": "",
+    "acv_suppressed": "",
+    "raiseTime": "1.6",
+    "firstRaiseTime": "1.6",
+    "emptyRaiseTime": "1.6",
+    "reloadAddTime": "0.85",
+    "reloadEmptyAddTime": "0.85",
+    "reloadQuickTime": "1.33",
+    "reloadQuickEmptyTime": "1.33",
+    "reloadQuickAddTime": "0.43",
+    "reticleSide": "",
+    "reticleCenter": "",
+    "reticleSideSize": "0",
+    "reticleCenterSize": "0",
+    "moveSpeedScale": "1.0"
+  },
+  "worldmodel": {
+    "fbx": "fbx/FBX_Animator/w_mini_crossbow_rig/w_mini_crossbow_rig.fbx",
+    "xmodel": "rust_minicrossbow_world",
+    "scale": 0.9,
+    "mesh_include": "_LOD0$",
+    "barrel_mesh": "auto",
+    "model_entry": "wpn_t7_smg_ap9_world",
+    "align_to": {
+      "model": "model_export/weapons_t7/ap9_gremlin/wpn_t7_smg_ap9_lod0.XMODEL_BIN",
+      "barrel_material": "mtl_wpn_t7_smg_ap9_barrel"
+    },
+    "materials": {
+      "w_mini_crossbow": "minicrossbowbow",
+      "@miniCrossbowReceiver": "minicrossbowreceiver",
+      "@miniCrossbowStock": "minicrossbowstock",
+      "@miniCrossbowBow": "minicrossbowbow",
+      "@Arrow": "arrow"
+    },
+    "slot_names": {
+      "w_mini_crossbow": [
+        "miniCrossbowBow",
+        "miniCrossbowReceiver",
+        "miniCrossbowStock"
+      ]
+    }
+  },
+  "zm": {
+    "cost": 1000,
+    "walls": [],
+    "in_box": true,
+    "vo": "rifle"
+  },
+  "texture_tuning": {
+    "_comment": "Brightness fix: albedo multiplied in linear space (1.8 ~= +30% in sRGB, SAR main 72 -> ~95), gloss = smoothness^0.5 (0.3 -> 0.55). Set both to 1.0 for Rust's raw values.",
+    "albedo_gain_linear": 1.8,
+    "gloss_gamma": 0.5
+  },
+  "rust_anims": {
+    "_comment": "Drafted by tools/new_weapon.py; offsets copied from the SAR, tune in game.",
+    "hands_fbx": "fbx_hands/FBX_Animator/new_hands/new_hands.fbx",
+    "gun_fbx": "fbx/FBX_Animator/v_4_shot_mini_crossbow_rig/v_4_shot_mini_crossbow_rig.fbx",
+    "hands_avatar": "anims/new_handsAvatar",
+    "gun_avatar": "anims/v_mini_crossbow_rigAvatar",
+    "clips_dir": "anims",
+    "camera_offset": "auto",
+    "gun_body_bone": "weapon_root",
+    "barrel_mesh": "auto",
+    "aim_point": "auto",
+    "skin_color": [
+      196,
+      150,
+      122
+    ],
+    "anims": [
+      {
+        "name": "idle",
+        "clip": "idle"
+      },
+      {
+        "name": "fire",
+        "clip": "shoot_1st"
+      },
+      {
+        "name": "fire_ads",
+        "clip": "shootADS",
+        "ads": true
+      },
+      {
+        "name": "reload",
+        "sequence": [
+          {
+            "clip": "reload_start4"
+          },
+          {
+            "clip": "reload_end"
+          }
+        ]
+      },
+      {
+        "name": "raise",
+        "clip": "deploy"
+      },
+      {
+        "name": "drop",
+        "type": "pose_raise",
+        "frames": 8,
+        "reverse": true
+      },
+      {
+        "name": "ads_up",
+        "type": "ads_blend",
+        "frames": 10
+      },
+      {
+        "name": "ads_down",
+        "type": "ads_blend",
+        "frames": 10,
+        "reverse": true
+      },
+      {
+        "name": "dryfire",
+        "clip": "dryfire"
+      },
+      {
+        "name": "inspect",
+        "clip": "admire"
+      }
+    ],
+    "gdt_anims": {
+      "idleAnim": "idle",
+      "emptyIdleAnim": "idle",
+      "fireAnim": "fire",
+      "lastShotAnim": "fire",
+      "adsFireAnim": "fire_ads",
+      "adsLastShotAnim": "fire_ads",
+      "reloadAnim": "reload",
+      "reloadEmptyAnim": "reload",
+      "raiseAnim": "raise",
+      "firstRaiseAnim": "raise",
+      "emptyRaiseAnim": "raise",
+      "dropAnim": "drop",
+      "emptyDropAnim": "drop",
+      "adsUpAnim": "ads_up",
+      "adsDownAnim": "ads_down"
+    },
+    "default_anim": "idle",
+    "reload_sound_from_rust_events": false,
+    "_drop": "Same 8-frame swing-down as every gun (Rust has no holster anim).",
+    "_gun_avatar": "Rust's v_4_shot_mini_crossbow_rig animator uses the v_mini_crossbow_rig Avatar (same bones).",
+    "_anims": "Rust picks shoot_1st..4th and reload_start..4 by how many bolts are left (the 4-barrel head turns). BO3 has one fire and one reload anim, so every shot plays shoot_1st and the reload is the empty one (reload_start4 + reload_end)."
+  },
+  "_draft": [
+    "CHECK materials: reference/rust/mini_crossbow has no materials_by_mesh yet (extract_rust.py --materials mini_crossbow), so multi-material meshes get one texture",
+    "KNOWN GAP one fire/reload anim (Rust has 4 of each by bolts left)"
+  ],
+  "projectile": {
+    "_comment": "Flown by _bo3_rust_projectile.gsc with Rust physics from weapon_data.json (arrow 55 m/s, gravity 0.75, drag 0.005), like the Crossbow.",
+    "model": "rust_minicrossbow_bolt",
+    "stick_time": 10,
+    "lifetime": 8,
+    "mesh": {
+      "from": "_projectiles/mini_crossbow_bolt",
+      "obj": "w_wood_arrow_LOD0",
+      "texture": "arrow"
+    }
+  },
+  "sounds": {
+    "fire": {
+      "variants": [
+        "01",
+        "02",
+        "03"
+      ],
+      "layers": [
+        [
+          "mini-crossbow-attack-{n}",
+          0,
+          1.0
+        ]
+      ]
+    },
+    "simple": {
+      "raise": [
+        "mini-crossbow-deploy-01"
+      ],
+      "first_raise": [
+        "mini-crossbow-deploy-01"
+      ],
+      "reload": [
+        "mini-crossbow-reload-start-01@0.00",
+        "mini-crossbow-reload-pull-back-01@0.27",
+        "mini-crossbow-reload-lower-for-bolt-01@1.10",
+        "mini-crossbow-insert-bolt-01@1.62",
+        "mini-crossbow-reload-end-01@1.97"
+      ],
+      "reload_empty": [
+        "mini-crossbow-reload-start-01@0.00",
+        "mini-crossbow-reload-pull-back-01@0.27",
+        "mini-crossbow-reload-lower-for-bolt-01@1.10",
+        "mini-crossbow-insert-bolt-01@1.62",
+        "mini-crossbow-reload-end-01@1.97"
+      ]
+    },
+    "_simple": "Rust's PlaySoundFirstPerson events have no names (SoundDefinition refs); WAVs at the event times, named from sound_defs.json. Needs the BATCH8 stem@delay patch."
+  }
+}

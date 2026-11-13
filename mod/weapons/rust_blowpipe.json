@@ -1,0 +1,320 @@
+{
+  "_comment": "Rust Blowpipe as a BO3 zombies weapon. Drafted by tools/new_weapon.py from reference/rust/blowpipe (Rust: 38 rpm, semi, 1 rounds, 3 s reload, 50 dmg/shot). Stats and offsets are first guesses to tune in game.",
+  "name": "rust_blowpipe",
+  "asset": "rust_blowpipe_zm",
+  "rust_weapon": "blowpipe",
+  "base": {
+    "weapon_gdt": "source_data/smg_standard.gdt",
+    "weapon_entry": "smg_standard_mp",
+    "attachment_entry": "au_smg_standard_none",
+    "model_gdt": "model_export/wpn_t7_smg_ap9.gdt",
+    "material_entry": "mtl_wpn_t7_smg_ap9_bolt",
+    "image_entries": {
+      "c": "i_wpn_t7_smg_ap9_bolt_c",
+      "n": "i_wpn_t7_smg_ap9_bolt_n",
+      "g": "i_wpn_t7_smg_ap9_bolt_g",
+      "s": "i_wpn_t7_smg_ap9_bolt_s",
+      "o": "i_wpn_t7_smg_ap9_bolt_o"
+    },
+    "model_entry": "wpn_t7_smg_ap9_view"
+  },
+  "viewmodel": {
+    "fbx": "fbx/FBX_Animator/v_blowpipe_rig/v_blowpipe_rig.fbx",
+    "xmodel": "rust_blowpipe_view",
+    "units_per_blender_unit": 3937.0,
+    "align_to": {
+      "_comment": "Line the SAR up with the AP9 (Kuda) so the AP9 viewmodel anims hold it: trigger centre and bore height measured from wpn_t7_smg_ap9_view by build.py.",
+      "model": "model_export/weapons_t7/ap9_gremlin/wpn_t7_smg_ap9_view.XMODEL_BIN",
+      "trigger_material": "mtl_wpn_t7_smg_ap9_trigger",
+      "barrel_material": "mtl_wpn_t7_smg_ap9_barrel"
+    },
+    "anim_bones_from": {
+      "_comment": "Bones the AP9 anims drive get the AP9 bind pose, so the mag and bolt stay put at idle.",
+      "tag_clip": "model_export/weapons_t7/ap9_gremlin/wpn_t7_smg_ap9_mag_view.XMODEL_BIN",
+      "tag_bolt_animate": "model_export/weapons_t7/ap9_gremlin/wpn_t7_smg_ap9_view.XMODEL_BIN"
+    },
+    "bone_groups": {
+      "tag_clip": [
+        "clip"
+      ],
+      "tag_bolt_animate": []
+    },
+    "trigger_group": "trigger",
+    "barrel_mesh": "auto",
+    "materials": {
+      "v_Blowpipe": "blowpipe_a",
+      "@Dart_A": "dart_a",
+      "@ScatterDartFeather_B": "scatterdartfeather_b",
+      "@ScatterDartFeather_A": "scatterdartfeather_a",
+      "@DefaultDart": "defaultdart",
+      "@radiationDart": "radiationdart",
+      "@incapacitateDartPlastic": "incapacitatedartplastic",
+      "@Blowpipe_A": "blowpipe_a",
+      "@Blowpipe_B": "blowpipe_b",
+      "@incapacitateDart": "incapacitatedart",
+      "@ScatterDart": "scatterdart",
+      "@Dart_Plastic_A": "dart_plastic_a"
+    }
+  },
+  "textures": {
+    "blowpipe_a": "Blowpipe1",
+    "dart_a": "IncapacitateDart",
+    "scatterdartfeather_b": "ScatterDartFeather",
+    "scatterdartfeather_a": "ScatterDartFeather",
+    "defaultdart": "DefaultDart",
+    "radiationdart": "RadiationDart",
+    "incapacitatedartplastic": "IncapacitateDart",
+    "blowpipe_b": "Blowpipe2",
+    "incapacitatedart": "IncapacitateDart",
+    "scatterdart": "ScatterDart",
+    "dart_plastic_a": "IncapacitateDart"
+  },
+  "fields": {
+    "displayName": "BO3_RUST_RUST_BLOWPIPE",
+    "gunModel": "rust_blowpipe_view",
+    "attachViewModel5": "",
+    "attachWorldModel5": "",
+    "ammoName": "rust_blowpipe",
+    "clipName": "rust_blowpipe",
+    "weaponClass": "rifle",
+    "fireType": "Single Shot",
+    "fireTime": "1.6",
+    "lastFireTime": "1.6",
+    "clipSize": "1",
+    "ammoCountClipRelative": "1",
+    "maxAmmo": "10",
+    "startAmmo": "10",
+    "reloadTime": "3",
+    "reloadEmptyTime": "3",
+    "damage": "188",
+    "damage2": "175",
+    "damage3": "163",
+    "damage4": "150",
+    "damage5": "150",
+    "minDamage": "150",
+    "maxDamageRange": "394",
+    "damageRange2": "886",
+    "damageRange3": "1378",
+    "damageRange4": "1870",
+    "damageRange5": "2362",
+    "minDamageRange": "2362",
+    "hipViewKickPitchMin": "0",
+    "hipViewKickPitchMax": "0",
+    "hipViewKickYawMin": "0",
+    "hipViewKickYawMax": "0",
+    "hipViewKickCenterSpeed": "0",
+    "hipViewKickMinMagnitude": "0",
+    "adsViewKickPitchMin": "0",
+    "adsViewKickPitchMax": "0",
+    "adsViewKickYawMin": "0",
+    "adsViewKickYawMax": "0",
+    "adsViewKickCenterSpeed": "0",
+    "adsViewKickMinMagnitude": "0",
+    "camo": "",
+    "acv_extbarrel": "",
+    "acv_extclip": "",
+    "acv_fastreload": "",
+    "acv_fmj": "",
+    "acv_grip": "",
+    "acv_quickdraw": "",
+    "acv_rf": "",
+    "acv_stalker": "",
+    "acv_steadyaim": "",
+    "acv_suppressed": "",
+    "raiseTime": "1",
+    "firstRaiseTime": "1",
+    "emptyRaiseTime": "1",
+    "reloadAddTime": "0.96",
+    "reloadEmptyAddTime": "0.96",
+    "reloadQuickTime": "1.50",
+    "reloadQuickEmptyTime": "1.50",
+    "reloadQuickAddTime": "0.48",
+    "reticleSide": "",
+    "reticleCenter": "",
+    "reticleSideSize": "0",
+    "reticleCenterSize": "0",
+    "moveSpeedScale": "1.0"
+  },
+  "zm": {
+    "cost": 1000,
+    "walls": [],
+    "in_box": true,
+    "vo": "rifle"
+  },
+  "texture_tuning": {
+    "_comment": "Brightness fix: albedo multiplied in linear space (1.8 ~= +30% in sRGB, SAR main 72 -> ~95), gloss = smoothness^0.5 (0.3 -> 0.55). Set both to 1.0 for Rust's raw values.",
+    "albedo_gain_linear": 1.8,
+    "gloss_gamma": 0.5
+  },
+  "rust_anims": {
+    "_comment": "Drafted by tools/new_weapon.py; offsets copied from the SAR, tune in game.",
+    "hands_fbx": "fbx_hands/FBX_Animator/new_hands/new_hands.fbx",
+    "gun_fbx": "fbx/FBX_Animator/v_blowpipe_rig/v_blowpipe_rig.fbx",
+    "hands_avatar": "anims/new_handsAvatar",
+    "gun_avatar": "anims/v_blowpipe_rigAvatar",
+    "clips_dir": "anims",
+    "camera_offset": "auto",
+    "gun_body_bone": "weapon_root",
+    "barrel_mesh": "auto",
+    "aim_point": "auto",
+    "skin_color": [
+      196,
+      150,
+      122
+    ],
+    "anims": [
+      {
+        "name": "idle",
+        "clip": "idle"
+      },
+      {
+        "name": "fire",
+        "clip": "fire"
+      },
+      {
+        "name": "fire_ads",
+        "clip": "fire",
+        "ads": true
+      },
+      {
+        "name": "reload",
+        "clip": "reload"
+      },
+      {
+        "name": "raise",
+        "clip": "deploy"
+      },
+      {
+        "name": "drop",
+        "type": "pose_raise",
+        "frames": 8,
+        "reverse": true
+      },
+      {
+        "name": "ads_up",
+        "type": "ads_blend",
+        "frames": 10
+      },
+      {
+        "name": "ads_down",
+        "type": "ads_blend",
+        "frames": 10,
+        "reverse": true
+      },
+      {
+        "name": "dryfire",
+        "clip": "dryfire"
+      },
+      {
+        "name": "inspect",
+        "clip": "admire"
+      }
+    ],
+    "gdt_anims": {
+      "idleAnim": "idle",
+      "emptyIdleAnim": "idle",
+      "fireAnim": "fire",
+      "lastShotAnim": "fire",
+      "adsFireAnim": "fire_ads",
+      "adsLastShotAnim": "fire_ads",
+      "reloadAnim": "reload",
+      "reloadEmptyAnim": "reload",
+      "raiseAnim": "raise",
+      "firstRaiseAnim": "raise",
+      "emptyRaiseAnim": "raise",
+      "dropAnim": "drop",
+      "emptyDropAnim": "drop",
+      "adsUpAnim": "ads_up",
+      "adsDownAnim": "ads_down"
+    },
+    "default_anim": "idle",
+    "reload_sound_from_rust_events": false,
+    "_drop": "Same 8-frame swing-down as every gun (Rust has no holster anim)."
+  },
+  "_draft": [
+    "CHECK materials: no materials_by_mesh yet (extract_rust.py --materials blowpipe)",
+    "CHECK world model muzzle end (symmetric pipe): flip obj_rotate row 0/1 signs if it points backwards"
+  ],
+  "worldmodel": {
+    "xmodel": "rust_blowpipe_world",
+    "scale": 0.9,
+    "mesh_include": "_LOD0",
+    "barrel_mesh": "auto",
+    "model_entry": "wpn_t7_smg_ap9_world",
+    "align_to": {
+      "model": "model_export/weapons_t7/ap9_gremlin/wpn_t7_smg_ap9_lod0.XMODEL_BIN",
+      "barrel_material": "mtl_wpn_t7_smg_ap9_barrel"
+    },
+    "materials": {
+      "Blowpipe": "blowpipe_a"
+    },
+    "objs": [
+      "w_blowpipe/Blowpipe_LOD0"
+    ],
+    "obj_rotate": [
+      [
+        0,
+        0,
+        1
+      ],
+      [
+        1,
+        0,
+        0
+      ],
+      [
+        0,
+        1,
+        0
+      ]
+    ],
+    "_objs": "No world FBX: OBJ (metres), the pipe along Z (+-0.39 m), Y up; same axes as the MGL. Symmetric tube, so the muzzle end is a guess."
+  },
+  "projectile": {
+    "_comment": "Flown by _bo3_rust_projectile.gsc with Rust physics from weapon_data.json (dart.wood 75 m/s, gravity 0.75, drag 0.005), like the Crossbow.",
+    "model": "rust_blowpipe_dart",
+    "stick_time": 10,
+    "lifetime": 8,
+    "mesh": {
+      "from": "_projectiles/darts",
+      "obj": "DefaultDart_LOD0",
+      "texture": "DefaultDart",
+      "texture_dir": "blowpipe"
+    }
+  },
+  "sounds": {
+    "fire": {
+      "variants": [
+        "01",
+        "02",
+        "03"
+      ],
+      "layers": [
+        [
+          "blowpipe-attack-{n}",
+          0,
+          1.0
+        ]
+      ]
+    },
+    "simple": {
+      "raise": [
+        "blowpipe-deploy-01"
+      ],
+      "first_raise": [
+        "blowpipe-deploy-01"
+      ],
+      "reload": [
+        "blowpipe-reload-start-01@0.02",
+        "blowpipe-reload-insert-dart-01@0.68",
+        "blowpipe-reload-finish-01@1.65"
+      ],
+      "reload_empty": [
+        "blowpipe-reload-start-01@0.02",
+        "blowpipe-reload-insert-dart-01@0.68",
+        "blowpipe-reload-finish-01@1.65"
+      ]
+    },
+    "_simple": "Unnamed PlaySoundFirstPerson events: WAVs at the event times, start/insert/finish. Needs the BATCH8 stem@delay patch."
+  }
+}

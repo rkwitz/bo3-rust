@@ -1,0 +1,322 @@
+{
+  "_comment": "Rust Homing Missile Launcher as a BO3 zombies weapon. Drafted by tools/new_weapon.py from reference/rust/homing_launcher (Rust: 30 rpm, semi, 1 rounds, 5.92 s reload, 530 dmg/shot). Stats and offsets are first guesses to tune in game.",
+  "name": "rust_homing",
+  "asset": "rust_homing_zm",
+  "rust_weapon": "homing_launcher",
+  "base": {
+    "weapon_gdt": "source_data/smg_standard.gdt",
+    "weapon_entry": "smg_standard_mp",
+    "attachment_entry": "au_smg_standard_none",
+    "model_gdt": "model_export/wpn_t7_smg_ap9.gdt",
+    "material_entry": "mtl_wpn_t7_smg_ap9_bolt",
+    "image_entries": {
+      "c": "i_wpn_t7_smg_ap9_bolt_c",
+      "n": "i_wpn_t7_smg_ap9_bolt_n",
+      "g": "i_wpn_t7_smg_ap9_bolt_g",
+      "s": "i_wpn_t7_smg_ap9_bolt_s",
+      "o": "i_wpn_t7_smg_ap9_bolt_o"
+    },
+    "model_entry": "wpn_t7_smg_ap9_view"
+  },
+  "viewmodel": {
+    "fbx": "fbx/FBX_Animator/v_homing_missile_launcher_rig/v_homing_missile_launcher_rig.fbx",
+    "xmodel": "rust_homing_view",
+    "units_per_blender_unit": 3937.0,
+    "align_to": {
+      "_comment": "Line the SAR up with the AP9 (Kuda) so the AP9 viewmodel anims hold it: trigger centre and bore height measured from wpn_t7_smg_ap9_view by build.py.",
+      "model": "model_export/weapons_t7/ap9_gremlin/wpn_t7_smg_ap9_view.XMODEL_BIN",
+      "trigger_material": "mtl_wpn_t7_smg_ap9_trigger",
+      "barrel_material": "mtl_wpn_t7_smg_ap9_barrel"
+    },
+    "anim_bones_from": {
+      "_comment": "Bones the AP9 anims drive get the AP9 bind pose, so the mag and bolt stay put at idle.",
+      "tag_clip": "model_export/weapons_t7/ap9_gremlin/wpn_t7_smg_ap9_mag_view.XMODEL_BIN",
+      "tag_bolt_animate": "model_export/weapons_t7/ap9_gremlin/wpn_t7_smg_ap9_view.XMODEL_BIN"
+    },
+    "bone_groups": {
+      "tag_clip": [],
+      "tag_bolt_animate": []
+    },
+    "trigger_group": "trigger",
+    "barrel_mesh": "auto",
+    "materials": {
+      "HMLMissile": "hmlmissile",
+      "v_HomingMissileLauncher": "hmlmissile",
+      "@HMLMain": "hmlmain",
+      "@HMLMissile": "hmlmissile",
+      "@fx_manpad_backblast": "fx_manpad_backblast",
+      "@HMLRear": "hmlrear",
+      "@HMLCam": "hmlcam"
+    }
+  },
+  "textures": {
+    "hmlmissile": "HMLMissile",
+    "hmlmain": "HMLMain",
+    "fx_manpad_backblast": "smoke_side_blast",
+    "hmlrear": "HMLRear",
+    "hmlcam": "HMLCam"
+  },
+  "fields": {
+    "displayName": "BO3_RUST_RUST_HOMING",
+    "gunModel": "rust_homing_view",
+    "attachViewModel5": "",
+    "attachWorldModel5": "",
+    "ammoName": "rust_homing",
+    "clipName": "rust_homing",
+    "weaponClass": "rocketlauncher",
+    "fireType": "Single Shot",
+    "fireTime": "2",
+    "lastFireTime": "2",
+    "clipSize": "1",
+    "ammoCountClipRelative": "1",
+    "maxAmmo": "10",
+    "startAmmo": "10",
+    "reloadTime": "5.92",
+    "reloadEmptyTime": "5.92",
+    "damage": "0",
+    "damage2": "0",
+    "damage3": "0",
+    "damage4": "0",
+    "damage5": "0",
+    "minDamage": "0",
+    "maxDamageRange": "787",
+    "damageRange2": "1575",
+    "damageRange3": "2362",
+    "damageRange4": "3150",
+    "damageRange5": "3937",
+    "minDamageRange": "3937",
+    "hipViewKickPitchMin": "0",
+    "hipViewKickPitchMax": "0",
+    "hipViewKickYawMin": "0",
+    "hipViewKickYawMax": "0",
+    "hipViewKickCenterSpeed": "0",
+    "hipViewKickMinMagnitude": "0",
+    "adsViewKickPitchMin": "0",
+    "adsViewKickPitchMax": "0",
+    "adsViewKickYawMin": "0",
+    "adsViewKickYawMax": "0",
+    "adsViewKickCenterSpeed": "0",
+    "adsViewKickMinMagnitude": "0",
+    "camo": "",
+    "acv_extbarrel": "",
+    "acv_extclip": "",
+    "acv_fastreload": "",
+    "acv_fmj": "",
+    "acv_grip": "",
+    "acv_quickdraw": "",
+    "acv_rf": "",
+    "acv_stalker": "",
+    "acv_steadyaim": "",
+    "acv_suppressed": "",
+    "raiseTime": "1",
+    "firstRaiseTime": "1",
+    "emptyRaiseTime": "1",
+    "reloadAddTime": "1.89",
+    "reloadEmptyAddTime": "1.89",
+    "reloadQuickTime": "2.96",
+    "reloadQuickEmptyTime": "2.96",
+    "reloadQuickAddTime": "0.95",
+    "reticleSide": "",
+    "reticleCenter": "",
+    "reticleSideSize": "0",
+    "reticleCenterSize": "0",
+    "moveSpeedScale": "1.0"
+  },
+  "zm": {
+    "cost": 1500,
+    "walls": [],
+    "in_box": true,
+    "vo": "launcher"
+  },
+  "texture_tuning": {
+    "_comment": "Brightness fix: albedo multiplied in linear space (1.8 ~= +30% in sRGB, SAR main 72 -> ~95), gloss = smoothness^0.5 (0.3 -> 0.55). Set both to 1.0 for Rust's raw values.",
+    "albedo_gain_linear": 1.8,
+    "gloss_gamma": 0.5
+  },
+  "rust_anims": {
+    "_comment": "Drafted by tools/new_weapon.py; offsets copied from the SAR, tune in game.",
+    "hands_fbx": "fbx_hands/FBX_Animator/new_hands/new_hands.fbx",
+    "gun_fbx": "fbx/FBX_Animator/v_homing_missile_launcher_rig/v_homing_missile_launcher_rig.fbx",
+    "hands_avatar": "anims/new_handsAvatar",
+    "gun_avatar": "anims/v_homing_missile_launcher_rigAvatar",
+    "clips_dir": "anims",
+    "camera_offset": "auto",
+    "gun_body_bone": "weapon_parent",
+    "barrel_mesh": "auto",
+    "aim_point": "auto",
+    "skin_color": [
+      196,
+      150,
+      122
+    ],
+    "anims": [
+      {
+        "name": "idle",
+        "clip": "idle"
+      },
+      {
+        "name": "fire",
+        "clip": "fire"
+      },
+      {
+        "name": "fire_ads",
+        "clip": "ads fire",
+        "ads": true
+      },
+      {
+        "name": "reload",
+        "clip": "reload"
+      },
+      {
+        "name": "raise",
+        "clip": "deploy"
+      },
+      {
+        "name": "drop",
+        "type": "pose_raise",
+        "frames": 8,
+        "reverse": true
+      },
+      {
+        "name": "ads_up",
+        "type": "ads_blend",
+        "frames": 10
+      },
+      {
+        "name": "ads_down",
+        "type": "ads_blend",
+        "frames": 10,
+        "reverse": true
+      },
+      {
+        "name": "dryfire",
+        "clip": "dry fire"
+      },
+      {
+        "name": "inspect",
+        "clip": "admire"
+      }
+    ],
+    "gdt_anims": {
+      "idleAnim": "idle",
+      "emptyIdleAnim": "idle",
+      "fireAnim": "fire",
+      "lastShotAnim": "fire",
+      "adsFireAnim": "fire_ads",
+      "adsLastShotAnim": "fire_ads",
+      "reloadAnim": "reload",
+      "reloadEmptyAnim": "reload",
+      "raiseAnim": "raise",
+      "firstRaiseAnim": "raise",
+      "emptyRaiseAnim": "raise",
+      "dropAnim": "drop",
+      "emptyDropAnim": "drop",
+      "adsUpAnim": "ads_up",
+      "adsDownAnim": "ads_down"
+    },
+    "default_anim": "idle",
+    "reload_sound_from_rust_events": false,
+    "_drop": "Same 8-frame swing-down as every gun (Rust has no holster anim)."
+  },
+  "_draft": [
+    "CHECK materials: no materials_by_mesh yet (extract_rust.py --materials homing_launcher)",
+    "CHECK weaponClass rocketlauncher, same as the Rocket"
+  ],
+  "worldmodel": {
+    "xmodel": "rust_homing_world",
+    "scale": 0.9,
+    "mesh_include": "_LOD0",
+    "barrel_mesh": "auto",
+    "model_entry": "wpn_t7_smg_ap9_world",
+    "align_to": {
+      "model": "model_export/weapons_t7/ap9_gremlin/wpn_t7_smg_ap9_lod0.XMODEL_BIN",
+      "barrel_material": "mtl_wpn_t7_smg_ap9_barrel"
+    },
+    "materials": {
+      "HomingMissileLauncher": "hmlmain"
+    },
+    "objs": [
+      "w_homingmissilelauncher/HomingMissileLauncher_LOD0"
+    ],
+    "obj_rotate": [
+      [
+        0,
+        0,
+        1
+      ],
+      [
+        1,
+        0,
+        0
+      ],
+      [
+        0,
+        1,
+        0
+      ]
+    ],
+    "_objs": "No world FBX: OBJ (metres), tube along Z (-0.69..+0.35 m), Y up; MGL axes."
+  },
+  "projectile": {
+    "_comment": "Flown + exploded by _bo3_rust_projectile.gsc. Flight from weapon_data projectile_components (ServerProjectile speed 50 m/s, no gravity). Rust only steers onto a heat lock (helis, vehicles), so against zombies it flies straight like the Rocket.",
+    "model": "rust_homing_missile",
+    "mesh": {
+      "from": "homing_launcher",
+      "obj": "**/hmlmissile/HMLMissile_LOD0",
+      "texture": "HMLMissile"
+    },
+    "explode": {
+      "fx": "explosions/fx_exp_generic_aerial_lg",
+      "sound": "rust_homing_explode_npc",
+      "damage": 1988
+    },
+    "_explode": "damage = Rust 530 x 3.75 (same scale as every gun); radius 3.5 m and 12 s fuse from weapon_data. fx = the Rocket's stock BO3 airburst."
+  },
+  "sounds": {
+    "fire": {
+      "variants": [
+        "01",
+        "02",
+        "03"
+      ],
+      "layers": [
+        [
+          "homing-missile-launcher-attack-{n}",
+          0,
+          1.0
+        ],
+        [
+          "homing-missile-launcher-attack-mech-{n}",
+          0,
+          1.0
+        ]
+      ]
+    },
+    "simple": {
+      "raise": [
+        "homing-missile-launcher-deploy-start-01@0.00",
+        "homing-missile-launcher-deploy-camera-01@0.35",
+        "homing-missile-launcher-deploy-finish-01@0.47"
+      ],
+      "first_raise": [
+        "homing-missile-launcher-deploy-start-01@0.00",
+        "homing-missile-launcher-deploy-camera-01@0.35",
+        "homing-missile-launcher-deploy-finish-01@0.47"
+      ],
+      "reload": [
+        "homing-missile-launcher-reload-start-01@0.00",
+        "homing-missile-launcher-reload-insert-rocket-01@2.07",
+        "homing-missile-launcher-reload-finish-01@3.86"
+      ],
+      "reload_empty": [
+        "homing-missile-launcher-reload-start-01@0.00",
+        "homing-missile-launcher-reload-insert-rocket-01@2.07",
+        "homing-missile-launcher-reload-finish-01@3.86"
+      ],
+      "explode": [
+        "homing-missile-launcher-explosion-01"
+      ]
+    },
+    "_simple": "Unnamed PlaySoundFirstPerson events: WAVs at the event times. 'explode' only makes the alias the projectile script plays. Needs the BATCH8 stem@delay patch."
+  }
+}
