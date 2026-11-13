@@ -67,7 +67,7 @@ the box picks up a change within a second).
 | `both` | Rust guns and the map's normal BO3 box |
 | `bo3` | The map's normal BO3 box |
 
-Rust guns in the box (when built): Revolver, Python Revolver, M92 Pistol, Prototype 17, High Caliber Revolver, Custom SMG, Thompson, MP5A4, Pump Shotgun, Double Barrel Shotgun, Waterpipe Shotgun, Spas-12 Shotgun, M4 Shotgun, Semi-Automatic Rifle, SKS, M39 Rifle, Assault Rifle, LR-300 Assault Rifle, HMLMG, M249, Bolt Action Rifle, L96 Rifle, Crossbow, Nailgun, Multiple Grenade Launcher, Rocket Launcher, Minigun, T1 SMG, Mini Crossbow, Speargun, Blowpipe, Homing Missile Launcher.
+Rust guns in the box (when built): Revolver, Python Revolver, M92 Pistol, Prototype 17, High Caliber Revolver, Custom SMG, Thompson, MP5A4, Pump Shotgun, Double Barrel Shotgun, Waterpipe Shotgun, Spas-12 Shotgun, M4 Shotgun, Semi-Automatic Rifle, SKS, M39 Rifle, Assault Rifle, LR-300 Assault Rifle, HMLMG, M249, Bolt Action Rifle, L96 Rifle, Crossbow, Nailgun, Multiple Grenade Launcher, Rocket Launcher, Minigun, T1 SMG, Mini Crossbow, Speargun, Blowpipe.
 
 The Semi-Automatic Pistol is the starting pistol, so it isn't in the box.
 

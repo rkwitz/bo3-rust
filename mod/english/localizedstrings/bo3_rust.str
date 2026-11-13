@@ -107,7 +107,4 @@ LANG_ENGLISH        "Mini Crossbow"
 REFERENCE           RUST_BLOWPIPE
 LANG_ENGLISH        "Blowpipe"
 
-REFERENCE           RUST_HOMING
-LANG_ENGLISH        "Homing Missile Launcher"
-
 ENDMARKER

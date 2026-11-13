@@ -33,8 +33,7 @@
     "rust_t1smg":     { "display": "T1 SMG",                 "rust_ref": "t1_smg",           "class": "smg",     "in_box": true },
     "rust_minicrossbow":{ "display": "Mini Crossbow",        "rust_ref": "mini_crossbow",    "class": "special", "in_box": true, "projectile": "bolt" },
     "rust_speargun":  { "display": "Speargun",               "rust_ref": "speargun",         "class": "special", "in_box": true, "projectile": "spear" },
-    "rust_blowpipe":  { "display": "Blowpipe",               "rust_ref": "blowpipe",         "class": "special", "in_box": true, "projectile": "dart" },
-    "rust_homing":    { "display": "Homing Missile Launcher", "rust_ref": "homing_launcher", "class": "launcher","in_box": true }
+    "rust_blowpipe":  { "display": "Blowpipe",               "rust_ref": "blowpipe",         "class": "special", "in_box": true, "projectile": "dart" }
   },
 
   "_extras_comment": "Ryan, 2026-11-11: every Rust weapon, not just guns. Folder/prefab names come from the Rust bundles (build/inventory_work listing); rust_ref is the reference/rust/<folder> extract_rust.py will make. 'projectile' marks guns whose Rust shots are physical projectiles (arrows etc.) for the projectile-drop work. Melee and throwables need extractor + pipeline support (BaseMelee / ThrownWeapon instead of BaseProjectile) before they can be built.",
@@ -99,7 +98,8 @@
     "bat": "Baseball Bat: Halloween event only (Ryan 2026-11-13)",
     "butcherknife": "Butcher Knife: Halloween event only (Ryan 2026-11-13)",
     "pitchfork": "Pitchfork: Halloween event only (Ryan 2026-11-13)",
-    "sickle": "Sickle: Halloween event only (Ryan 2026-11-13)"
+    "sickle": "Sickle: Halloween event only (Ryan 2026-11-13)",
+    "homing": "Homing Missile Launcher: Ryan removed it (2026-11-13 20:53)"
   },
 
   "_bo3_comment": "Every BO3 zombies gun (stock maps and DLC) -> closest Rust gun, by role first (pistol, SMG, AR, DMR, shotgun, LMG, sniper, launcher), then fire rate and feel. 'wall' = known wall buy on at least one stock map (from memory of the maps, to be confirmed in game: the mod logs any wall buy it has no Rust gun for). Box-only guns are mapped too so 'counterpart' lookups work for anything (e.g. a map that puts one on a wall). Names marked 'unverified' are internal names we haven't seen in the Mod Tools tables yet. Wonder weapons, equipment and melee are not guns and stay BO3.",
