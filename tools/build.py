@@ -357,7 +357,16 @@ def build_weapon(w: dict, bo3: Path, mod_name: str, stage: Path, blender: Path) 
     wf = clone(wgdt, base["weapon_entry"], fields, "weapon")
     out_entries.append((w["asset"], gdf, wf))
     import attachment_models  # Rust mod meshes on the gun's mount points
-    w = dict(w, attachment_models=attachment_models.build(ATT_CFG, w, stage, mod_name, xdir, mgdt, clone, gdt_path))
+    w = dict(w, attachment_models=attachment_models.build(
+        ATT_CFG, dict(w, _projection_k=(rust_report or {}).get("projection_k")), stage, mod_name, xdir, mgdt, clone, gdt_path))
+    # sight/scope mods aim through their own sight: their ADS anims (vm_<gun>_<anim>_<mod>) replace the gun's on the
+    # attachmentunique
+    ra_ = w.get("rust_anims") or {}
+    ads_names = {a["name"] for a in ra_.get("anims", []) if a.get("type") == "ads_blend" or a.get("ads") or a.get("blend_ads")}
+    for mid in (rust_report or {}).get("optics", []):
+        of = {k: f"vm_{w['name']}_{v}_{mid}" for k, v in ra_.get("gdt_anims", {}).items() if v in ads_names}
+        w["attachment_models"].setdefault(mid, {}).update(of)
+        print(f"   {mid}: own ADS anims for {', '.join(sorted(of))}")
     w = dict(w, attachment_sounds=attachments.silenced_sounds(
         ATT_CFG, w, stage, mod_name, lambda rows: write_aliases(bo3, stage, mod_name, rows)))
     for ename, egdf, ef in attachments.au_entries(ATT_CFG, w, au_none, wf):  # Rust weapon attachments
@@ -447,7 +456,10 @@ def build_rust_viewmodel(w: dict, ra: dict, ref: Path, bo3: Path, xdir: Path, bl
            "hands_material": f"mtl_{name}_hands", "out_dir": str(xdir),
            "anims": [dict(a, name=f"vm_{name}_{a['name']}") for a in ra["anims"]],
            "projection_k": proj_k, "projection_k_hip": proj_k_hip}
+    import attachment_models  # each sight/scope mod's own aim point -> per-optic ADS anims
+    cfg["optic_aims"] = attachment_models.optic_aims(ATT_CFG, w) if aim else {}
     report = rust_viewmodel.build(cfg)
+    report["projection_k"] = proj_k  # attachment meshes get the same depth scale
     for an, info in report["anims"].items():
         print(f"   {an}: {info['frames']} frames, {info['length']:.2f} s")
     # arms colour map: Rust picks the skin texture per character at runtime; a flat skin tone for now

@@ -236,6 +236,46 @@ def _sliver(p, uv):
     return au <= 1e-10 and area < 0.5
 
 
+def optic_aims(cfg: dict, w: dict) -> dict:
+    """{mod id: [{"bone", "pos", "target", "mount"}, ...]} for the gun's sight/scope mods: the mod's own IronSights
+    aim point (the "ironsight" child of its vm.attachment prefab) and its "target" child, in the frame of each Rust
+    node above the mount, nearest first (rust_viewmodel takes the first one its Avatar animates). Unity metres in the
+    parent frame, like weapon_data's viewmodel_rig.aim_point. The mount chain is the one the mod's mesh uses."""
+    import attachments
+    mods_json = cfg.get("_mods_json") or {}
+    vm_tree = ((cfg.get("_weapons_json") or {}).get(w.get("rust_weapon")) or {}).get("viewmodel")
+    out = {}
+    if not (mods_json and vm_tree):
+        return out
+    for mid in attachments.gun_allowed(cfg, w):
+        m = cfg["mods"][mid]
+        spec = m.get("vm")
+        if not spec or m.get("slot") != "scope":
+            continue
+        prefab = mods_json.get(spec["prefab"]) or {}
+        sight = next((c for c in prefab.get("children", []) if c.get("name") == "ironsight"), None)
+        tnode = next((c for c in (sight or {}).get("children", []) if c.get("name") == "target"), None)
+        if not (sight and tnode):
+            print(f"   {mid}: no ironsight/target in {spec['prefab']}; keeps the gun's iron-sight ADS")
+            continue
+        target = _target_bone(mods_json, spec)
+        names = list(spec.get("mounts", [])) + ([target] if target else []) + list(spec.get("fallback_mounts", []))
+        path = next((p for n in names for p in _paths(vm_tree, {n})), None)
+        if not path:
+            continue
+        x_sight = _trs(sight)
+        x_tgt = _compose(x_sight, _trs(tnode))
+        cands = []
+        for i in range(len(path) - 2, -1, -1):
+            x = IDENT
+            for n in path[i + 1:]:
+                x = _compose(x, _trs(n))
+            cands.append({"bone": path[i]["name"], "pos": _compose(x, x_sight)[1], "target": _compose(x, x_tgt)[1],
+                          "mount": path[-1]["name"]})
+        out[mid] = cands
+    return out
+
+
 def _mesh_nodes(prefab, spec):
     """[(node, prefab-local transform without the root, material list)] for the mesh children spec names."""
     out = []
@@ -353,7 +393,9 @@ def build(cfg: dict, w: dict, stage: Path, mod_name: str, xdir: Path, mgdt: dict
         print(f"   attachment models: skipped ({why})")
         return {}
     bones = {b["name"].lower(): b for b in xbin.read_xmodel(view)["bones"]}
-    depth = float(ra.get("depth_squash", 1.0))
+    # the projection bake (rust_viewmodel projection_k) also scales the gun in view depth about the eye; the mod's
+    # bone-local mesh needs the same factor or it comes out 1/k deeper than the gun
+    depth = float(ra.get("depth_squash", 1.0)) * float(w.get("_projection_k") or 1.0)
     tuning = w.get("texture_tuning", {})
     out_fields = {}
     del REPORT[:]

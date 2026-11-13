@@ -430,9 +430,10 @@ def build(cfg: dict) -> dict:
               + (", ".join(b.split("/")[-1] for b in parked) or "none found of " + ", ".join(sorted(want))))
 
 
-    def aim_target(rw):
-        """Rust's IronSights aim point and its target, in our space, for one posed frame (None: no aim point)."""
-        aim_cfg = cfg.get("aim_point")
+    def aim_target(rw, aim_cfg=None):
+        """Rust's IronSights aim point and its target, in our space, for one posed frame (None: no aim point).
+        aim_cfg: another IronSights point (a sight/scope mod's), default the gun's own."""
+        aim_cfg = aim_cfg or cfg.get("aim_point")
         if not aim_cfg:
             return None
         if aim_cfg["bone"] in rw:
@@ -579,13 +580,26 @@ def build(cfg: dict) -> dict:
         return poses
 
     part_names = keep_ap9 + [b["name"] for b in bones[1:]]
-    def ads_delta_from_aim():
+    def ads_delta_from_aim(optic=None):
         """Rust's IronSights moves the viewmodel so its aim point sits on the camera axis, looking along the
         aim->target line. Same rigid move here, measured at the idle clip's first frame, applied to tag_torso."""
         aim_cfg = cfg.get("aim_point")
         if not aim_cfg:
             return None
-        if proj_k:  # measured before the bake: the eye is the bake's fixed point, the target moves with it
+        ref_clip = clips[cfg.get("ads_clip") or cfg.get("idle_clip", "idle")][0][0]
+        if optic:
+            # a sight/scope mod (attachment_models.optic_aims): its own IronSights point, measured on the same
+            # reference pose as the gun's and moved by the same bake. Rust aims through the mod, not the irons.
+            raw = _rust_world(ref_clip) if proj_k else rust_world(ref_clip)
+            keys = {k.lower(): k for k in raw}
+            cand = next((dict(c, bone=keys[c["bone"].lower()]) for c in optic if c["bone"].lower() in keys), None)
+            if cand is None:
+                print(f"   optic aim: none of {[c['bone'] for c in optic]} in the Avatar; keeps the iron-sight ADS")
+                return None
+            aim, tgt = aim_target(raw, cand)
+            if proj_k:
+                aim, tgt = P(aim), P(tgt)
+        elif proj_k:  # measured before the bake: the eye is the bake's fixed point, the target moves with it
             aim, tgt = list(proj_c), P(proj_tgt)
         else:
             aim, tgt = aim_target(rust_world(clips[cfg.get("ads_clip") or cfg.get("idle_clip", "idle")][0][0]))
@@ -611,7 +625,8 @@ def build(cfg: dict) -> dict:
             q = (k[0] * math.sin(ang / 2), k[1] * math.sin(ang / 2), k[2] * math.sin(ang / 2), math.cos(ang / 2))
             rd = mat_from_quat(q)
         ra = mv3(rd, aim)
-        report["ads"] = {"aim_point": aim, "target": tgt}
+        if not optic:
+            report["ads"] = {"aim_point": aim, "target": tgt}
         # the aim point is Rust's eye position: put it on the camera, then optionally slide along the view axis
         # (ads_offset, inches, negative = closer). Rust also narrows its viewmodel FOV by 30 deg in ADS, which makes
         # the gun bigger; BO3 can't scale the mesh, so pulling it closer is the stand-in.
@@ -628,6 +643,20 @@ def build(cfg: dict) -> dict:
         return rd, tr
 
     ads_delta = ads_delta_from_aim()
+    # sight/scope mods: every ADS anim again, aimed through the mod's own sight (build.py sets them on the
+    # attachmentunique: adsUpAnim, adsDownAnim, adsFireAnim, ...)
+    optic_specs = []
+    for mid, cands in (cfg.get("optic_aims") or {}).items():
+        od = ads_delta_from_aim(cands) if ads_delta else None
+        if od is None:
+            continue
+        report.setdefault("optics", []).append(mid)
+        for spec in cfg["anims"]:
+            if spec.get("type") == "ads_blend" or spec.get("ads") or spec.get("blend_ads"):
+                optic_specs.append(dict(spec, name=f"{spec['name']}_{mid}", _ads_delta=od))
+        dv = [od[1][i] - ads_delta[1][i] for i in range(3)]
+        print(f"   {mid}: ADS through its own sight (on {cands[0]['mount']}), gun moved "
+              f"{dv[0]:+.2f} {dv[1]:+.2f} {dv[2]:+.2f} in from the iron-sight ADS")
     # hip pose nudge (BO3 inches: +X forward, +Y left, +Z up), for the non-ADS anims only. Rust squashes its
     # viewmodel to 56% depth and renders it with its own FOV, neither of which BO3 bones can reproduce exactly.
     hip = [float(c) for c in cfg.get("hip_offset", [0, 0, 0])]
@@ -655,13 +684,14 @@ def build(cfg: dict) -> dict:
         xbin.write_xanim_bin(a, out / f"{aname}.xanim_bin", comment=f"bo3-rust {aname}")
         report["anims"][aname] = {"frames": len(fr), "fps": fps, "length": len(fr) / fps}
 
-    for spec in cfg["anims"]:
+    for spec in cfg["anims"] + optic_specs:
         aname, src = spec["name"], spec.get("clip")
+        ads_d = spec.get("_ads_delta") or ads_delta  # a sight/scope mod's own ADS move, else the gun's
         if spec.get("type") == "ads_blend":  # 2-part ADS transition like stock
             n = max(2, int(spec.get("frames", 9)))
             a = {"parts": [{"name": "tag_view"}, {"name": "tag_torso"}], "framerate": 30, "frames": [], "notetracks": []}
             t0 = compose(hip_delta, ap9_pose0["tag_torso"]) if hip_delta else ap9_pose0["tag_torso"]
-            t1 = compose(ads_delta, ap9_pose0["tag_torso"]) if ads_delta else ap9_pose0["tag_torso"]
+            t1 = compose(ads_d, ap9_pose0["tag_torso"]) if ads_d else ap9_pose0["tag_torso"]
             ident = ([[1, 0, 0], [0, 1, 0], [0, 0, 1]], [0.0, 0.0, 0.0])
             for i in range(n):
                 k = i / (n - 1)
@@ -726,7 +756,7 @@ def build(cfg: dict) -> dict:
         idx = idx[::step]
         if spec.get("max_frames"):
             idx = idx[:int(spec["max_frames"])]
-        delta = ads_delta if spec.get("ads") else hip_delta
+        delta = ads_d if spec.get("ads") else hip_delta
         rws = [rust_world(frames[i]) for i in idx]
         if spec.get("rebase_to_idle", bool(spec.get("ads"))):
             # Rust's ADS clips (fire_ADS, ...) start from its idle_ADS pose, but BO3's ADS idle is our hip idle clip
@@ -743,7 +773,7 @@ def build(cfg: dict) -> dict:
             # Rust clip on every bone while the gun moves hip -> ADS ("in") or ADS -> hip ("out") over the clip,
             # e.g. the Compound Bow's drawarrow as its ADS-up anim
             ident = ([[1, 0, 0], [0, 1, 0], [0, 0, 1]], [0.0, 0.0, 0.0])
-            d0, d1 = hip_delta or ident, ads_delta or ident
+            d0, d1 = hip_delta or ident, ads_d or ident
             poses = []
             for i, rw in enumerate(rws):
                 k = i / max(1, len(rws) - 1)
