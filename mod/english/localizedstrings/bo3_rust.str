@@ -98,4 +98,10 @@ LANG_ENGLISH        "Minigun"
 REFERENCE           RUST_KRIEGSHOTGUN
 LANG_ENGLISH        "Krieg Shotgun"
 
+REFERENCE           RUST_MGL
+LANG_ENGLISH        "Multiple Grenade Launcher"
+
+REFERENCE           RUST_ROCKET
+LANG_ENGLISH        "Rocket Launcher"
+
 ENDMARKER
