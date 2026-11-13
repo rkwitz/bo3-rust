@@ -448,6 +448,17 @@ def build_rust_viewmodel(w: dict, ra: dict, ref: Path, bo3: Path, xdir: Path, bl
             fbh = 2 * math.atan(math.tan(math.radians(float(pj["bo3_hip_vm_hfov"])) / 2) / float(pj.get("aspect", 16 / 9)))
             proj_k_hip = squash * math.tan(math.radians(float(pj["rust_vm_vfov"])) / 2) / math.tan(fbh / 2)
             print(f"   projection hip: k {proj_k_hip:.3f} (hip/ADS size ratio {proj_k_hip / proj_k:.2f})")
+    # helper bones (tools/helper_bones.py): the rig's "helper_bones" block, or mod/rust_projection.json's for all
+    # guns. "near_clip": "rust" = Rust's viewmodel camera near plane (rust_projection.json rust_vm_near, metres),
+    # in the hip-baked rig: near * k_hip / squash (Rust clips the squashed rig at that depth)
+    hb = ra.get("helper_bones", pj.get("helper_bones"))
+    if hb and proj_k_hip:
+        hb = dict(hb)
+        if hb.get("near_clip", "rust") == "rust":
+            hb["near_clip"] = (float(pj["rust_vm_near"]) * 39.37 * proj_k_hip / squash
+                               if pj.get("rust_vm_near") is not None else None)
+    else:
+        hb = None
     cfg = {"dump": str(dump), "hands_avatar": one(ra["hands_avatar"]), "gun_avatar": one(ra["gun_avatar"]), "clips": clips,
            "camera_offset": cam, "aim_point": aim,
            # the Rust clip behind the "idle" anim (Crossbow: idle_loaded)
@@ -467,7 +478,7 @@ def build_rust_viewmodel(w: dict, ra: dict, ref: Path, bo3: Path, xdir: Path, bl
            "slot_names": mesh_slots(ref, "view"),
            "hands_material": f"mtl_{name}_hands", "out_dir": str(xdir),
            "anims": [dict(a, name=f"vm_{name}_{a['name']}") for a in ra["anims"]],
-           "projection_k": proj_k, "projection_k_hip": proj_k_hip}
+           "projection_k": proj_k, "projection_k_hip": proj_k_hip, "helper_bones": hb}
     import attachment_models  # each sight/scope mod's own aim point -> per-optic ADS anims
     cfg["optic_aims"] = attachment_models.optic_aims(ATT_CFG, w) if aim else {}
     report = rust_viewmodel.build(cfg)

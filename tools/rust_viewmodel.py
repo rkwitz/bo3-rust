@@ -474,6 +474,14 @@ def build(cfg: dict) -> dict:
     proj_k = float(cfg.get("projection_k") or 0.0)
     proj_c = proj_tgt = None
     proj_xref = 0.0
+    # helper bones (tools/helper_bones.py): bake Rust's HIP zoom; ADS adds the rest of Rust's ADS zoom with bones
+    hb = cfg.get("helper_bones") or {}
+    proj_k_ads = proj_k
+    if hb and proj_k and cfg.get("projection_k_hip"):
+        proj_k = float(cfg["projection_k_hip"])
+    else:
+        hb = {}
+    hb_info = None
     proj_d = [1.0, 0.0, 0.0]  # squash axis: the gun's aim axis at the reference pose (set below)
     def P(t):
         # depth scale by k about the eye along the aim axis: keeps that axis's direction, so the ADS rotation
@@ -535,6 +543,18 @@ def build(cfg: dict) -> dict:
         print(f"   Rust projection: depth x{proj_k:.3f} about the eye at {[round(c, 2) for c in proj_c]}, "
               f"gun mean depth {proj_xref:.2f} in")
 
+    if hb:
+        import helper_bones
+        if hb.get("mode") == "axis":  # per-frame view squash (spinning guns: SPAS deploy)
+            hb_info = helper_bones.add_axis(model, bones, bind, proj_c, proj_d, proj_k, proj_k_ads, hb)
+        else:
+            hb_info = helper_bones.add(model, bones, bind, proj_c, proj_d, proj_k_ads / proj_k, hb)
+        report["helper_bones"] = {k: hb_info[k] for k in ("r", "dmin", "dmax", "far_amount", "torso", "max_weights", "split")}
+        nc_ = "off" if hb.get("near_clip") is None else "%.2f in" % float(hb["near_clip"])
+        print(f"   helper bones: baked hip k {proj_k:.3f}, ADS x{hb_info['r']:.3f} by {len(hb_info['far'])} far bones "
+              f"(depth {hb_info['dmin']:.1f}..{hb_info['dmax']:.1f} in, up to {hb_info['max_weights']} weights), "
+              f"near clip {nc_} ({len(hb_info['near'])} near bones, {hb_info['split']} triangles split), {len(bones)} bones")
+
     errs = xbin.check_xmodel(model)
     if errs:
         raise SystemExit("viewmodel check failed: " + "; ".join(errs))
@@ -584,7 +604,7 @@ def build(cfg: dict) -> dict:
     ap9_pose0 = {p["name"]: pose_mat(idle_ap9["frames"][0]["parts"][p["index"]]) for p in idle_ap9["parts"]}
     keep_ap9 = [n for n in ap9_parts if n in [b["name"] for b in sk_bones[:base_n]]]
     hide = (0.0, 0.0, -1000.0)
-    def frame_parts(rw, torso_delta=None):
+    def frame_parts(rw, torso_delta=None, ads=0.0):
         """Pose per part name for one frame."""
         poses = {}
         for n in keep_ap9:
@@ -604,7 +624,37 @@ def build(cfg: dict) -> dict:
             poses["tag_flash"] = compose(poses[body], rel)
             rel = compose(invert(bind[body]), (bind[body][0], bind["tag_brass"][1]))
             poses["tag_brass"] = compose(poses[body], rel)
+        if hb_info and hb_info.get("mode") == "axis":  # Rust's view squash for this frame's camera
+            helper_bones.pose_axis(hb_info, bones, bind, poses, torso_delta if ads > 0 else None, ads,
+                                   tags=(("tag_flash", body), ("tag_brass", body)))
+        elif hb_info:  # far bones: ADS fraction of the depth offset; near bones: hidden in ADS
+            helper_bones.pose_helpers(hb_info, bones, poses, torso_delta, ads, mv3, hide)
         return poses
+
+    def hb_parts(k):
+        """far/near bone poses for the 2-part ADS transition anims (parents not in the anim: linker uses the
+        skeleton bind), at ADS fraction k"""
+        if not hb_info:
+            return []
+        out_ = []
+        sk = {b_["name"]: pose_mat(b_) for b_ in sk_bones}
+        if hb_info.get("mode") == "axis":
+            return helper_bones.axis_blend_parts(hb_info, bones, sk, ads_d, k, tw_pose[0])[0]
+        dw = mv3(tw_pose[0], hb_info["dir"])
+        for gi, fi in hb_info["far"].items():
+            r_, t_ = sk[bones[fi]["name"]]
+            if hb.get("ads_parts") == "local":
+                out_.append((bones[fi]["name"], ([[1, 0, 0], [0, 1, 0], [0, 0, 1]], mv3(tr3(r_), [k * hb_info["far_amount"] * c for c in dw]))))
+            else:
+                out_.append((bones[fi]["name"], (r_, [t_[i] + k * hb_info["far_amount"] * dw[i] for i in range(3)])))
+        for gi, ni in hb_info["near"].items():
+            r_, t_ = sk[bones[ni]["name"]]
+            h_ = hide if k >= hb_info["near_from"] else (0.0, 0.0, 0.0)
+            if hb.get("ads_parts") == "local":
+                out_.append((bones[ni]["name"], ([[1, 0, 0], [0, 1, 0], [0, 0, 1]], mv3(tr3(r_), list(h_)))))
+            else:
+                out_.append((bones[ni]["name"], (r_, [t_[i] + h_[i] for i in range(3)])))
+        return out_
 
     part_names = keep_ap9 + [b["name"] for b in bones[1:]]
     def ads_delta_from_aim(optic=None):
@@ -711,7 +761,14 @@ def build(cfg: dict) -> dict:
         if k_hip:
             hip_x += (k_hip - proj_k) * proj_xref
         print(f"   hip: rig moved {hip_x:+.2f} in along the view (k_hip {k_hip:.3f})")
-        hip_delta = ([[1, 0, 0], [0, 1, 0], [0, 0, 1]], [hip_x, 0.0, 0.0])
+        hip_t = [hip_x, 0.0, 0.0]
+        if hb_info and hb_info.get("mode") == "axis":  # the axis helpers draw the hip camera's squash themselves
+            hip_t = [0.0, 0.0, 0.0]
+        elif hb_info:  # the bake scaled about the eye along the aim axis: back by (1 - k) of the eye's depth along it
+            cd = sum(proj_c[i] * proj_d[i] for i in range(3))
+            hip_t = [-(1.0 - proj_k) * cd * proj_d[i] for i in range(3)]
+            print(f"   hip (helper bones): rig moved {[round(c, 2) for c in hip_t]} in")
+        hip_delta = ([[1, 0, 0], [0, 1, 0], [0, 0, 1]], hip_t)
 
     def write_anim(aname, frames_poses, fps, notes=()):
         parts = [{"name": n} for n in part_names]
@@ -726,11 +783,18 @@ def build(cfg: dict) -> dict:
     for spec in cfg["anims"] + optic_specs:
         aname, src = spec["name"], spec.get("clip")
         ads_d = spec.get("_ads_delta") or ads_delta  # a sight/scope mod's own ADS move, else the gun's
+        if hb_info and ads_d and hb_info.get("mode") != "axis":  # the depth scale's constant part rides on tag_torso
+            ads_d = helper_bones.ads_plus(hb_info, ads_d, mv3)
         if spec.get("type") == "ads_blend":  # 2-part ADS transition like stock
             n = max(2, int(spec.get("frames", 9)))
-            a = {"parts": [{"name": "tag_view"}, {"name": "tag_torso"}], "framerate": 30, "frames": [], "notetracks": []}
+            a = {"parts": [{"name": "tag_view"}, {"name": "tag_torso"}] + [{"name": n_} for n_, _ in hb_parts(0.0)],
+                 "framerate": 30, "frames": [], "notetracks": []}
             t0 = compose(hip_delta, ap9_pose0["tag_torso"]) if hip_delta else ap9_pose0["tag_torso"]
             t1 = compose(ads_d, ap9_pose0["tag_torso"]) if ads_d else ap9_pose0["tag_torso"]
+            if hb_info and hb_info.get("mode") == "axis" and ads_d:
+                sk_ = {b_["name"]: pose_mat(b_) for b_ in sk_bones}
+                ex_ = helper_bones.axis_blend_parts(hb_info, bones, sk_, ads_d, 1.0, tw_pose[0])[1]
+                t1 = compose((ads_d[0], [ads_d[1][i] + ex_[i] for i in range(3)]), ap9_pose0["tag_torso"])
             ident = ([[1, 0, 0], [0, 1, 0], [0, 0, 1]], [0.0, 0.0, 0.0])
             for i in range(n):
                 k = i / (n - 1)
@@ -743,7 +807,10 @@ def build(cfg: dict) -> dict:
                     # on its local axes, blended with the ADS fraction.
                     ts = spec["torso_scale"]
                     tp["scale"] = tuple(1.0 + k * (float(ts[j]) - 1.0) for j in range(3))
-                a["frames"].append({"index": i, "parts": {0: pose_from(*ident), 1: tp}})
+                fp = {0: pose_from(*ident), 1: tp}
+                for j, (_, hp) in enumerate(hb_parts(k)):
+                    fp[2 + j] = pose_from(*hp)
+                a["frames"].append({"index": i, "parts": fp})
             xbin.write_xanim_bin(a, out / f"{aname}.xanim_bin", comment=f"bo3-rust {aname}")
             report["anims"][aname] = {"frames": n, "fps": 30, "length": n / 30}
             continue
@@ -819,9 +886,9 @@ def build(cfg: dict) -> dict:
                 if spec["blend_ads"] == "out":
                     k = 1 - k
                 k = k * k * (3 - 2 * k)  # smoothstep
-                poses.append(frame_parts(rw, blend(d0, d1, k)))
+                poses.append(frame_parts(rw, blend(d0, d1, k), k))
         else:
-            poses = [frame_parts(rw, delta) for rw in rws]
+            poses = [frame_parts(rw, delta, 1.0 if spec.get("ads") else 0.0) for rw in rws]
         notes = [] if spec.get("reverse") else [(int(round(t * fps / step)), n) for t, n in evs]
         write_anim(aname, poses, fps / step, notes)
         report["events"][aname] = [(t / step, n) for t, n in evs] if not spec.get("reverse") else []
