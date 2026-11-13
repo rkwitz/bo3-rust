@@ -439,14 +439,22 @@ def build(cfg: dict, w: dict, stage: Path, mod_name: str, xdir: Path, mgdt: dict
     return out_fields
 
 
+# Zombies looks for "<attachment>_zm" versions of some attachments, and the Mod Tools ship without extclip_zm. With it
+# missing, every au_<gun>_extclip is dropped silently (gscode wiki "common pitfalls"; Ryan's 2026-11-12 log: no gun
+# lists extclip in its supported attachments). So we add it, derived from the stock extclip and unchanged.
+ZM_ATTACHMENTS = {"extclip_zm": "extclip"}
+
+
 def write_gdt(stage: Path, gdt_text) -> None:
-    if not ENTRIES:
-        return
     d = stage / "source_data"
     d.mkdir(parents=True, exist_ok=True)
-    (d / "rust_attachments.gdt").write_text(gdt_text(list(ENTRIES.values())), encoding="latin-1", newline="")
-    print(f"   source_data/rust_attachments.gdt: {len(ENTRIES)} entries (attachment models, images, materials)")
-
+    text = gdt_text(list(ENTRIES.values())).rstrip("\r\n")
+    assert text.endswith("}")
+    derived = "".join(f'\t"{name}" [ "{base}" ]\r\n\t{{\r\n\t}}\r\n' for name, base in ZM_ATTACHMENTS.items())
+    text = text[:-1] + derived + "}\r\n"
+    (d / "rust_attachments.gdt").write_text(text, encoding="latin-1", newline="")
+    print(f"   source_data/rust_attachments.gdt: {len(ENTRIES)} entries (attachment models, images, materials)"
+          f" + {', '.join(ZM_ATTACHMENTS)}")
 
 # ---------------------------------------------------------------- preview (check placement without the game)
 COLORS = [(230, 60, 60), (60, 160, 230), (240, 190, 40), (90, 200, 90), (200, 90, 220), (250, 130, 40),
