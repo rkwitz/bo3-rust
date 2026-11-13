@@ -228,7 +228,9 @@ def draft(name: str, wmap: dict, template: dict) -> tuple[dict, list[str]]:
     vbases = sorted({base_mesh(m) for m in vmeshes})
     if not vbases:
         notes.append(f"BLOCKER no viewmodel meshes in meshes/**/{vname}/")
-    usable = {k: v for k, v in mt.items() if "_MainTex" in v and v["_MainTex"].endswith("_bc")}
+    # _MainTex "<prefix>_bc", or the long Unity name "<prefix>_Albedo" (Salvaged Cleaver); build.py reads both
+    usable = {k: dict(v, _MainTex=re.sub(r"_Albedo$", "_bc", v["_MainTex"])) for k, v in mt.items()
+              if "_MainTex" in v and re.search(r"(_bc|_Albedo)$", v["_MainTex"])}
     vm_mats, textures = {}, {}
     for b in vbases:
         if not usable:

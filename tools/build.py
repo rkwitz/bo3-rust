@@ -148,12 +148,20 @@ def convert_textures(w: dict, ref: Path, out: Path) -> dict[str, dict[str, str]]
     for key, prefix in w["textures"].items():
         if key.startswith("_"):
             continue
+        # Rust's usual suffixes, then the long Unity names some newer items use (Salvaged Cleaver: _Albedo, _Normal,
+        # _AO, _Metallic = metallic R + smoothness A, the same layout as _mg)
+        long_names = {"bc": ["Albedo", "albedo"], "nrm": ["Normal", "normal"], "ao": ["AO", "Occlusion"],
+                      "mg": ["Metallic", "metallic"]}
+
         def find(suffix):
             # "texture_from": other Rust weapons whose textures this one shares (e.g. the shotgun shell)
             for d in [tex_dir] + [ref.parent / x / "textures" for x in w.get("texture_from", [])]:
-                hits = sorted(d.glob(f"{prefix}_{suffix} @*.png")) or sorted(d.glob(f"{prefix}_{suffix}*.png"))
-                if hits:
-                    return hits[0]
+                for sfx in [suffix] + long_names.get(suffix, []):
+                    hits = sorted(d.glob(f"{prefix}_{sfx} @*.png")) or sorted(d.glob(f"{prefix}_{sfx}.png"))
+                    if sfx == suffix and not hits:
+                        hits = sorted(d.glob(f"{prefix}_{sfx}*.png"))
+                    if hits:
+                        return hits[0]
             return None
         bc, nrm, sg, ao = find("bc"), find("nrm"), find("sg"), find("ao")
         mg = None if sg else find("mg")
