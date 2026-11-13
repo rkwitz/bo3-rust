@@ -17,7 +17,8 @@
 // reference/rust/_mods when extracted).
 //
 // Dvars (console at any time):
-//   bo3_rust_box_attach         "0" = box guns come plain; default on
+//   bo3_rust_box_attach         "1" = box guns get random Rust attachments; default off (plain guns, Ryan 2026-11-13:
+//                               "remove all attachments for now from the mystery box")
 //   bo3_rust_attach_chance      chance per slot that a box gun gets a mod there (default 0.6; at least one is
 //                               always given while testing)
 //   bo3_rust_attach_give        "random" = reroll your current gun's attachments now; or a list of BO3 attachment
@@ -231,7 +232,7 @@ function box_weapon_spawned( weapon )
 		self thread [[ level.bo3_rust_prev_box_spawned ]]( weapon );
 	}
 	bo3_rust_log::log( "box: rolled " + weapon.name + " (takes Rust attachments: " + takes_attachments( weapon ) + ")" );
-	if ( GetDvarString( "bo3_rust_box_attach" ) == "0" || !takes_attachments( weapon ) )
+	if ( GetDvarString( "bo3_rust_box_attach" ) != "1" || !takes_attachments( weapon ) )
 	{
 		return;
 	}
