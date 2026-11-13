@@ -302,9 +302,15 @@
     "explode": {
       "fx": "explosions/fx_exp_generic_aerial_lg",
       "sound": "rust_rocket_explode_npc",
-      "damage": 1312,
-      "_fx": "Stock BO3 airburst; its .efx ships in share/raw/fx/explosions and share/zone_source/modtools_fx.zone lists it, so it can be zoned from a mod."
+      "damage": 675,
+      "_fx": "Stock BO3 airburst; its .efx ships in share/raw/fx/explosions and share/zone_source/modtools_fx.zone lists it, so it can be zoned from a mod.",
+      "radius_m": 3.5,
+      "min_radius_m": 1.0
     },
-    "_explode": "damage = Rust 350 x 3.75, the same scale every Rust gun's bullet damage uses. Radius and fuse come from weapon_data (3.8 m, 1 m full, 8-10 s). explode.fx left empty: needs a real BO3 explosion fx name (e.g. the projExplosionEffect of a stock BO3 launcher GDT); a wrong name breaks the build, an empty one just draws no flash."
+    "_explode": "HV: damage = Rust 180 to a player (30 explosion + 150 bullet; its 300 anti-vehicle doesn't hurt players) x 3.75. Radius 3.5 m, full damage inside 1 m, fuse 8-10 s.",
+    "speed_mps": 40.0,
+    "gravity_modifier": 0.05,
+    "drag": 0.0,
+    "_hv": "Rust HV rocket (rocket_hv.prefab ServerProjectile, read from the Rust server bundle): 40 m/s, gravity 0.05. The basic rocket is 18 m/s, gravity 0.25. apply_hv_rocket12.py."
   }
 }
