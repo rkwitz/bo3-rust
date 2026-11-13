@@ -641,7 +641,10 @@ def projectile_gdt_fields(proj: dict) -> dict:
 
 # held Rust melee weapons: no reload, no damage of their own (the script deals Rust's), ammo refilled by the script
 MELEE_GDT_FIELDS = {"damage": "0", "damage2": "0", "damage3": "0", "damage4": "0", "damage5": "0", "minDamage": "0",
-                    "reloadTime": "0.1", "reloadEmptyTime": "0.1", "isScavengable": "0", "noHitMarker": "1"}
+                    "reloadTime": "0.1", "reloadEmptyTime": "0.1", "isScavengable": "0", "noHitMarker": "1",
+                    # deffiles/projectileweapon.awi: "unlimitedAmmo" (this weapon does not use ammo), ammoCounterClip
+                    # "None" (no ammo counter on the HUD), aimDownSight off (no ADS; Rust's right click is throw)
+                    "unlimitedAmmo": "1", "ammoCounterClip": "None", "aimDownSight": "0"}
 
 
 def melee_values(w: dict, data: dict, report: dict | None) -> list:
@@ -660,9 +663,12 @@ def melee_values(w: dict, data: dict, report: dict | None) -> list:
         print(f"   melee: no {mel.get('strike_event', 'Strike')} event in {fire}; strike at {strike:.2f} s")
     dmg = float(s["damage"]) * float(mel.get("damage_scale", 3.75))
     print(f"   melee: {dmg:.0f} dmg, range {s['range_m']} m, radius {s['attack_radius_m']} m, strike {strike:.2f} s")
-    # M_DAMAGE, M_RANGE (in), M_RADIUS (in), M_STRIKE (s after the swing starts), M_CLIP (ammo the script refills)
+    # Rust's strike sound (sounds.simple.strike -> alias <name>_strike_npc), played by the script where a swing hits
+    hit_alias = f"{w['name']}_strike_npc" if ((w.get("sounds") or {}).get("simple") or {}).get("strike") else ""
+    # M_DAMAGE, M_RANGE (in), M_RADIUS (in), M_STRIKE (s after the swing starts), M_CLIP (ammo the script refills),
+    # M_HIT_SOUND
     return [dmg, float(s["range_m"]) * IN_PER_M, float(s["attack_radius_m"]) * IN_PER_M, strike,
-            float(w["fields"].get("clipSize", 30))]
+            float(w["fields"].get("clipSize", 30)), hit_alias]
 
 
 def projectile_values(proj: dict, wf: dict, data: dict) -> list:

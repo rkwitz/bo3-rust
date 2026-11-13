@@ -27,6 +27,7 @@
 #define M_RADIUS	2	// in, Rust attackRadius
 #define M_STRIKE	3	// s from the swing start to the Strike event
 #define M_CLIP		4	// clip the script keeps full
+#define M_HIT_SOUND	5	// Rust strike sound alias played where a swing hits ("" = none)
 
 #define BO3R_MELEE_HEAD_RADIUS	7.0
 #define BO3R_MELEE_BODY_RADIUS	10.0
@@ -163,6 +164,10 @@ function swing( m, weapon )
 	if ( isdefined( hit ) )
 	{
 		hit DoDamage( Int( m[ M_DAMAGE ] + 0.5 ), eye, self, self, loc, "MOD_MELEE", 0, weapon );
+		if ( m[ M_HIT_SOUND ] != "" )
+		{
+			PlaySoundAtPosition( m[ M_HIT_SOUND ], at );
+		}
 		if ( bo3_rust_hitsounds::enabled() )
 		{
 			bo3_rust_hitsounds::play( self, "bo3_rust_hit_marker", false );

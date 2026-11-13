@@ -45,7 +45,8 @@ def write_gsh(built: list[str], out: Path, m: dict | None = None) -> dict:
     m = m or load()
     guns, bo3 = m["rust_guns"], m["bo3_weapons"]
     built_set = set(built)
-    unknown = sorted(built_set - set(guns))
+    melee = {k: v for k, v in m.get("rust_melee", {}).items() if not k.startswith("_")}
+    unknown = sorted(built_set - set(guns) - set(melee))
     if unknown:
         print(f"   weapon_map: built weapons not in mod/weapon_map.json (left out of box/walls): {unknown}")
     # Every wall shows a Rust gun (Ryan, 2026-11-11: "fill up the walls with all the guns from Rust"): a BO3 gun whose
@@ -75,6 +76,7 @@ def write_gsh(built: list[str], out: Path, m: dict | None = None) -> dict:
         print(f"   weapon_map: walls borrowing a built Rust gun until their own is built: {borrowed}")
     wall = {k: g for k, g in counterpart.items() if bo3[k].get("wall") is not False}
     box = [g for g in guns if g in built_set and guns[g].get("in_box", True)]
+    box += [g for g in melee if g in built_set and melee[g].get("in_box")]  # Rust melee weapons (_bo3_rust_melee.gsc)
     start = bo3.get("pistol_standard", {}).get("rust")
     start = start if start in built_set else ""
 
