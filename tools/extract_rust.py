@@ -95,7 +95,7 @@ KNOWN = {
     "longsword": {"folder": "sword big", "prefab": "longsword"},
     "mace": {"folder": "mace", "prefab": "mace"},
     "bone_club": {"folder": "bone club", "prefab": "bone_club"},
-    "machete": {"folder": "machete", "prefab": "machete"},
+    "machete": {"folder": "machete", "prefab": "machete", "suffix_entity": "weapon"},  # held entity is machete.weapon.prefab
     "baseball_bat": {"folder": "halloween/baseballbat", "prefab": "mace.baseballbat"},
     "krieg_chainsword": {"folder": "warhammer/krieg chainsword", "prefab": "krieg_chainsword"},
     "chainsaw": {"folder": "chainsaw", "prefab": "chainsaw"},
@@ -975,11 +975,13 @@ def main() -> int:
     kinds = ("entity", "viewmodel", "worldmodel", "item")
     # a few prefabs are named apart from the rest (MGL: mgl.entity but grenadelauncher.viewmodel)
     names = {k: (known.get(k) or prefab).lower() for k in kinds}
-    scene_rows = studio.asset_list(scenes, work, ",".join(f"{names[k]}.{k}.prefab" for k in kinds))
+    # and a few use another suffix (machete: the held entity is machete.weapon.prefab, per the item's ItemModEntity)
+    suffix = {k: known.get(f"suffix_{k}", k) for k in kinds}
+    scene_rows = studio.asset_list(scenes, work, ",".join(f"{names[k]}.{suffix[k]}.prefab" for k in kinds))
     roots = {}
     for r in scene_rows:
         for k in kinds:
-            if r["Type"] == "GameObject" and r["Name"].lower().endswith(f"/{names[k]}.{k}.prefab"):
+            if r["Type"] == "GameObject" and r["Name"].lower().endswith(f"/{names[k]}.{suffix[k]}.prefab"):
                 roots[k] = (r["SourceName"], int(r["PathID"]))
     gos = studio.json_dump(scenes, work, [p for _, p in roots.values()])
     comp_ids = {}
