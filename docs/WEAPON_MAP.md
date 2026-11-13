@@ -16,11 +16,11 @@ launcher), then fire rate and feel. A Rust gun only shows up in game once it's b
 | Bloodhound | `pistol_revolver38` | box only | Revolver (`rust_revolver`) | yes | Revolver for revolver |
 | Rift E9 | `pistol_energy` | box only | High Caliber Revolver (`rust_hcrevolver`) | not yet | Hard-hitting special pistol |
 | M1911 | `pistol_m1911` (unverified) | start weapon | Semi-Automatic Pistol (`rust_sap`) | yes | Chronicles start pistol |
-| Mauser C96 | `pistol_c96` (unverified) | box only | Prototype 17 (`rust_p17`) | not yet | Fast semi pistol |
+| Mauser C96 | `pistol_c96` (unverified) | box only | Prototype 17 (`rust_p17`) | yes | Fast semi pistol |
 | Kuda | `smg_standard` | yes | Custom SMG (`rust_csmg`) | yes | Starter SMG |
 | VMP | `smg_versatile` | yes | Thompson (`rust_thompson`) | yes | Compact fast SMG (Uzi dropped: hidden Rust item) |
 | Vesper | `smg_fastfire` | yes | MP5A4 (`rust_mp5`) | yes | Highest fire rate SMG |
-| Pharo | `smg_burst` | box only | Prototype 17 (`rust_p17`) | not yet | Fast handgun-class, closest burst feel |
+| Pharo | `smg_burst` | box only | Prototype 17 (`rust_p17`) | yes | Fast handgun-class, closest burst feel |
 | Weevil | `smg_capacity` | box only | Custom SMG (`rust_csmg`) | yes | Big-mag SMG |
 | Bootlegger | `smg_sten` | yes | T1 SMG (`rust_t1smg`) | yes | Crude, slower SMG |
 | M1927 | `smg_thompson` | yes | Thompson (`rust_thompson`) | yes | Direct match |
@@ -31,7 +31,7 @@ launcher), then fire rate and feel. A Rust gun only shows up in game once it's b
 | M8A7 | `ar_longburst` | yes | M39 Rifle (`rust_m39`) | yes | Burst-ish precision rifle |
 | KN-44 | `ar_standard` | yes | Assault Rifle (`rust_ak`) | yes | Standard AR |
 | ICR-1 | `ar_accurate` | yes | LR-300 Assault Rifle (`rust_lr300`) | yes | Accurate, low-recoil AR |
-| HVK-30 | `ar_cqb` | yes | HMLMG (`rust_hmlmg`) | not yet | Fast full-auto |
+| HVK-30 | `ar_cqb` | yes | HMLMG (`rust_hmlmg`) | yes | Fast full-auto |
 | Man-O-War | `ar_damage` | box only | Assault Rifle (`rust_ak`) | yes | Heavy-hitting AR |
 | Peacekeeper MK2 | `ar_peacekeeper` | box only | LR-300 Assault Rifle (`rust_lr300`) | yes | AR/SMG hybrid |
 | FFAR | `ar_famas` | box only | LR-300 Assault Rifle (`rust_lr300`) | yes | Fast-firing AR |
@@ -42,18 +42,18 @@ launcher), then fire rate and feel. A Rust gun only shows up in game once it's b
 | KRM-262 | `shotgun_pump` | yes | Pump Shotgun (`rust_pump`) | yes | Direct match |
 | Argus | `shotgun_precision` | box only | Double Barrel Shotgun (`rust_db`) | yes | Slow, hard-hitting shotgun |
 | 205 Brecci | `shotgun_semiauto` | box only | Spas-12 Shotgun (`rust_spas12`) | yes | Semi-auto shotgun |
-| Haymaker 12 | `shotgun_fullauto` | box only | M4 Shotgun (`rust_m4`) | not yet | Fastest shotgun |
+| Haymaker 12 | `shotgun_fullauto` | box only | M4 Shotgun (`rust_m4`) | yes | Fastest shotgun |
 | Banshii | `shotgun_energy` | box only | Double Barrel Shotgun (`rust_db`) | yes | Odd single-shot special |
 | Olympia | `shotgun_olympia` (unverified) | yes | Double Barrel Shotgun (`rust_db`) | yes | Double barrel for double barrel |
 | Dingo | `lmg_light` | box only | M249 (`rust_m249`) | yes | Light LMG |
-| Dredge | `lmg_cqb` | box only | HMLMG (`rust_hmlmg`) | not yet | Mobile LMG |
+| Dredge | `lmg_cqb` | box only | HMLMG (`rust_hmlmg`) | yes | Mobile LMG |
 | BRM | `lmg_heavy` | box only | M249 (`rust_m249`) | yes | Heavy LMG |
-| 48 Dredge | `lmg_slowfire` | box only | Minigun (`rust_minigun`) | not yet | Big LMG |
+| 48 Dredge | `lmg_slowfire` | box only | Minigun (`rust_minigun`) | yes | Big LMG |
 | Locus | `sniper_fastbolt` | box only | Bolt Action Rifle (`rust_bolt`) | yes | Bolt sniper |
 | Drakon | `sniper_fastsemi` | box only | SKS (`rust_sks`) | yes | Semi-auto sniper |
 | SVG-100 | `sniper_powerbolt` | box only | L96 Rifle (`rust_l96`) | yes | Heavy bolt sniper |
-| XM-53 | `launcher_standard` | box only | Rocket Launcher (`rust_rocket`) | not yet | Rocket launcher |
-| L4 Siege | `launcher_multi` | box only | Multiple Grenade Launcher (`rust_mgl`) | not yet | Multi-shot launcher |
+| XM-53 | `launcher_standard` | box only | Rocket Launcher (`rust_rocket`) | yes | Rocket launcher |
+| L4 Siege | `launcher_multi` | box only | Multiple Grenade Launcher (`rust_mgl`) | yes | Multi-shot launcher |
 | NX ShadowClaw | `special_crossbow_dw` | box only | Crossbow (`rust_crossbow`) | yes | Crossbow |
 
 ## Mystery box
@@ -67,7 +67,7 @@ the box picks up a change within a second).
 | `both` | Rust guns and the map's normal BO3 box |
 | `bo3` | The map's normal BO3 box |
 
-Rust guns in the box (when built): Revolver, Python Revolver, M92 Pistol, Prototype 17, High Caliber Revolver, Custom SMG, Thompson, MP5A4, Pump Shotgun, Double Barrel Shotgun, Waterpipe Shotgun, Spas-12 Shotgun, M4 Shotgun, Semi-Automatic Rifle, SKS, M39 Rifle, Assault Rifle, LR-300 Assault Rifle, HMLMG, M249, Bolt Action Rifle, L96 Rifle, Crossbow, Nailgun, Multiple Grenade Launcher, Rocket Launcher, Minigun, T1 SMG, Krieg Shotgun, Mini Crossbow, Speargun, Blowpipe, Homing Missile Launcher.
+Rust guns in the box (when built): Revolver, Python Revolver, M92 Pistol, Prototype 17, High Caliber Revolver, Custom SMG, Thompson, MP5A4, Pump Shotgun, Double Barrel Shotgun, Waterpipe Shotgun, Spas-12 Shotgun, M4 Shotgun, Semi-Automatic Rifle, SKS, M39 Rifle, Assault Rifle, LR-300 Assault Rifle, HMLMG, M249, Bolt Action Rifle, L96 Rifle, Crossbow, Nailgun, Multiple Grenade Launcher, Rocket Launcher, Minigun, T1 SMG, Mini Crossbow, Speargun, Blowpipe, Homing Missile Launcher.
 
 The Semi-Automatic Pistol is the starting pistol, so it isn't in the box.
 

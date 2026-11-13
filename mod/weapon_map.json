@@ -31,7 +31,6 @@
     "rust_rocket":    { "display": "Rocket Launcher",        "rust_ref": "rocket_launcher",  "class": "launcher","in_box": true },
     "rust_minigun":   { "display": "Minigun",                "rust_ref": "minigun",          "class": "mg",      "in_box": true },
     "rust_t1smg":     { "display": "T1 SMG",                 "rust_ref": "t1_smg",           "class": "smg",     "in_box": true },
-    "rust_kriegshotgun":{ "display": "Krieg Shotgun",        "rust_ref": "krieg_shotgun",    "class": "shotgun", "in_box": true },
     "rust_minicrossbow":{ "display": "Mini Crossbow",        "rust_ref": "mini_crossbow",    "class": "special", "in_box": true, "projectile": "bolt" },
     "rust_speargun":  { "display": "Speargun",               "rust_ref": "speargun",         "class": "special", "in_box": true, "projectile": "spear" },
     "rust_blowpipe":  { "display": "Blowpipe",               "rust_ref": "blowpipe",         "class": "special", "in_box": true, "projectile": "dart" },
@@ -62,13 +61,8 @@
     "rust_woodspear":   { "display": "Wooden Spear",        "rust_ref": "wooden_spear",    "in_box": true },
     "rust_stonespear":  { "display": "Stone Spear",         "rust_ref": "stone_spear",     "in_box": true },
     "rust_paddle":      { "display": "Paddle",              "rust_ref": "paddle",          "in_box": true },
-    "rust_bat":         { "display": "Baseball Bat",        "rust_ref": "baseball_bat",    "in_box": true },
-    "rust_butcherknife":{ "display": "Butcher Knife",       "rust_ref": "butcher_knife",   "in_box": true },
-    "rust_pitchfork":   { "display": "Pitchfork",           "rust_ref": "pitchfork",       "in_box": true },
-    "rust_sickle":      { "display": "Sickle",              "rust_ref": "sickle",          "in_box": true },
     "rust_chainsaw":    { "display": "Chainsaw",            "rust_ref": "chainsaw",        "in_box": true },
-    "rust_jackhammer":  { "display": "Jackhammer",          "rust_ref": "jackhammer",      "in_box": true },
-    "rust_chainsword":  { "display": "Krieg Chainsword",    "rust_ref": "krieg_chainsword","in_box": true }
+    "rust_jackhammer":  { "display": "Jackhammer",          "rust_ref": "jackhammer",      "in_box": true }
   },
 
   "rust_throwables": {
@@ -99,7 +93,13 @@
     "legacybow": "Legacy Bow: Ryan removed it for now (2026-11-12 21:26)",
     "flamer": "Flame Thrower: Ryan removed it for now (2026-11-12 21:26)",
     "milflamer": "Military Flamethrower: Ryan removed it for now (2026-11-12 21:26)",
-    "blunderbuss": "Blunderbuss: Ryan removed it for now (2026-11-12 21:26)"
+    "blunderbuss": "Blunderbuss: Ryan removed it for now (2026-11-12 21:26)",
+    "kriegshotgun": "Krieg Shotgun: Warhammer DLC only (Ryan 2026-11-13: no paid-DLC or seasonal items)",
+    "chainsword": "Krieg Chainsword: Warhammer DLC only (Ryan 2026-11-13)",
+    "bat": "Baseball Bat: Halloween event only (Ryan 2026-11-13)",
+    "butcherknife": "Butcher Knife: Halloween event only (Ryan 2026-11-13)",
+    "pitchfork": "Pitchfork: Halloween event only (Ryan 2026-11-13)",
+    "sickle": "Sickle: Halloween event only (Ryan 2026-11-13)"
   },
 
   "_bo3_comment": "Every BO3 zombies gun (stock maps and DLC) -> closest Rust gun, by role first (pistol, SMG, AR, DMR, shotgun, LMG, sniper, launcher), then fire rate and feel. 'wall' = known wall buy on at least one stock map (from memory of the maps, to be confirmed in game: the mod logs any wall buy it has no Rust gun for). Box-only guns are mapped too so 'counterpart' lookups work for anything (e.g. a map that puts one on a wall). Names marked 'unverified' are internal names we haven't seen in the Mod Tools tables yet. Wonder weapons, equipment and melee are not guns and stay BO3.",
