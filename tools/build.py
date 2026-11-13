@@ -409,7 +409,7 @@ def build_rust_viewmodel(w: dict, ra: dict, ref: Path, bo3: Path, xdir: Path, bl
     if not cam:
         raise SystemExit(f"no camera_offset for {name}: set it in the weapon json or re-run tools/extract_rust.py")
     # Rust projection bake (mod/rust_projection.json): k from the gun's Rust FOV offset and depth squash
-    proj_k = None
+    proj_k = proj_k_hip = None
     pj_path = REPO / "mod" / "rust_projection.json"
     pj = json.loads(pj_path.read_text()) if pj_path.exists() else {}
     wd = json.loads((ref / "weapon_data.json").read_text())
@@ -424,6 +424,10 @@ def build_rust_viewmodel(w: dict, ra: dict, ref: Path, bo3: Path, xdir: Path, bl
         fb = 2 * math.atan(math.tan(math.radians(float(pj["bo3_ads_vm_hfov"])) / 2) / float(pj.get("aspect", 16 / 9)))
         proj_k = squash * math.tan(fr / 2) / math.tan(fb / 2)
         print(f"   projection: squash {squash:.3f}, Rust ADS vfov {math.degrees(fr):.1f}, k {proj_k:.3f}")
+        if pj.get("bo3_hip_vm_hfov"):
+            fbh = 2 * math.atan(math.tan(math.radians(float(pj["bo3_hip_vm_hfov"])) / 2) / float(pj.get("aspect", 16 / 9)))
+            proj_k_hip = squash * math.tan(math.radians(float(pj["rust_vm_vfov"])) / 2) / math.tan(fbh / 2)
+            print(f"   projection hip: k {proj_k_hip:.3f} (hip/ADS size ratio {proj_k_hip / proj_k:.2f})")
     cfg = {"dump": str(dump), "hands_avatar": one(ra["hands_avatar"]), "gun_avatar": one(ra["gun_avatar"]), "clips": clips,
            "camera_offset": cam, "aim_point": aim,
            # the Rust clip behind the "idle" anim (Crossbow: idle_loaded)
@@ -442,7 +446,7 @@ def build_rust_viewmodel(w: dict, ra: dict, ref: Path, bo3: Path, xdir: Path, bl
            "slot_names": mesh_slots(ref, "view"),
            "hands_material": f"mtl_{name}_hands", "out_dir": str(xdir),
            "anims": [dict(a, name=f"vm_{name}_{a['name']}") for a in ra["anims"]],
-           "projection_k": proj_k}
+           "projection_k": proj_k, "projection_k_hip": proj_k_hip}
     report = rust_viewmodel.build(cfg)
     for an, info in report["anims"].items():
         print(f"   {an}: {info['frames']} frames, {info['length']:.2f} s")

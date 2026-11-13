@@ -1,9 +1,11 @@
 {
   "_comment": "Rust viewmodel projection bake (tools/rust_viewmodel.py projection_k). Rust draws the gun with its own camera: vertical FOV = rust_vm_vfov + the gun's ironsights.fieldOfViewOffset in ADS, on a rig squashed in view depth by weapon_data viewmodel_rig.depth_scale. A zoom is the same picture as a depth scale about the eye, so each gun is baked with k = squash * tan(Rust ADS vfov / 2) / tan(BO3 ADS viewmodel vfov / 2) and needs no hand-tuned ads_offset / hip_offset. One set of numbers for every gun.",
-  "enabled": false,
+  "enabled": true,
   "rust_vm_vfov": 69.3,
   "_rust_vm_vfov": "Fitted 2026-11-12 on Ryan's Rust ADS screenshots (Rust FOV 90): one value matches the AK, SAR, MP5, Revolver, Python, Pump and Bolt outlines.",
-  "bo3_ads_vm_hfov": null,
-  "_bo3_ads_vm_hfov": "Horizontal FOV (16:9) BO3 draws the viewmodel with while aiming, at Ryan's FOV 80. To be measured from in-game ADS screenshots; the bake stays off until it is set.",
-  "aspect": 1.7778
+  "bo3_ads_vm_hfov": 67.0,
+  "_bo3_ads_vm_hfov": "Horizontal FOV (16:9) BO3 draws the viewmodel with: 67 aiming, 75 at hip, the same for every gun (fitted on Ryan's 21:58 hip/ADS videos at his FOV 80).",
+  "aspect": 1.7778,
+  "bo3_hip_vm_hfov": 75.0,
+  "_hip": "BO3 has no per-weapon viewmodel FOV (no GDT field or dvar), so only one camera can match: ADS exact (k), and at hip the rig is pushed back so the gun's mean depth projects at Rust's hip size (k_hip). Ryan chose this 2026-11-12 22:58."
 }

@@ -458,6 +458,7 @@ def build(cfg: dict) -> dict:
     # (reload hands) keep the squash of the reference orientation: Rust squashes them along the view instead.
     proj_k = float(cfg.get("projection_k") or 0.0)
     proj_c = proj_tgt = None
+    proj_xref = 0.0
     def P(t):
         return [proj_c[0] + proj_k * (t[0] - proj_c[0]), t[1], t[2]]
     if proj_k:
@@ -477,11 +478,18 @@ def build(cfg: dict) -> dict:
                 ref.append(compose(ref[pi], compose(invert(rest[pi]), rest[i])))
         deltas = [compose(ref[i], invert(rest[i])) for i in range(len(bones))]
         vrot = []
-        for v in model["verts"]:
+        # gun vertices (not the arms): their mean view depth at the reference pose, before the bake, is where the hip
+        # pose is matched to Rust (see hip_delta)
+        hands_mi = next((i for i, m in enumerate(model["materials"]) if m["name"] == cfg.get("hands_material")), -1)
+        gun_v = {c["vert"] for f in model["faces"] if f["material"] != hands_mi for c in f["corners"]}
+        gun_x = []
+        for vi, v in enumerate(model["verts"]):
             acc = [0.0, 0.0, 0.0]
             for bi, w in v["weights"]:
                 q = mv3(deltas[bi][0], v["offset"])
                 acc = [acc[j] + w * (q[j] + deltas[bi][1][j]) for j in range(3)]
+            if vi in gun_v:
+                gun_x.append(acc[0])
             v["offset"] = tuple(P(acc))
             vrot.append(deltas[max(v["weights"], key=lambda x: x[1])[0]][0])
         for f in model["faces"]:
@@ -495,7 +503,9 @@ def build(cfg: dict) -> dict:
         _rust_world = rust_world
         def rust_world(frame):
             return {k: (r, P(t)) for k, (r, t) in _rust_world(frame).items()}
-        print(f"   Rust projection: depth x{proj_k:.3f} about the eye at {[round(c, 2) for c in proj_c]}")
+        proj_xref = sum(gun_x) / len(gun_x) if gun_x else proj_c[0]
+        print(f"   Rust projection: depth x{proj_k:.3f} about the eye at {[round(c, 2) for c in proj_c]}, "
+              f"gun mean depth {proj_xref:.2f} in")
 
     errs = xbin.check_xmodel(model)
     if errs:
@@ -625,7 +635,15 @@ def build(cfg: dict) -> dict:
     if proj_k:
         # hip = Rust's hip view at the same zoom: the bake scaled depth about the eye point, not the camera, so move
         # the rig back by (1 - k) of the eye's depth. Hand-tuned hip_offset is ignored.
-        hip_delta = ([[1, 0, 0], [0, 1, 0], [0, 0, 1]], [-(1.0 - proj_k) * proj_c[0], 0.0, 0.0])
+        hip_x = -(1.0 - proj_k) * proj_c[0]
+        # projection_k_hip: Rust's hip zoom over BO3's hip viewmodel FOV. The bake can only match one camera (ADS),
+        # so at hip the rig is pushed back until the gun's mean depth projects at Rust's hip size (Ryan 2026-11-12:
+        # ADS exact, hip by formula). Parts nearer than that (hands) come out a little smaller than Rust's.
+        k_hip = float(cfg.get("projection_k_hip") or 0.0)
+        if k_hip:
+            hip_x += (k_hip - proj_k) * proj_xref
+        print(f"   hip: rig moved {hip_x:+.2f} in along the view (k_hip {k_hip:.3f})")
+        hip_delta = ([[1, 0, 0], [0, 1, 0], [0, 0, 1]], [hip_x, 0.0, 0.0])
 
     def write_anim(aname, frames_poses, fps, notes=()):
         parts = [{"name": n} for n in part_names]
