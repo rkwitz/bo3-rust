@@ -439,7 +439,9 @@ def _reticle_material(mid, stage, mod_name, clone, gdt_path) -> str | None:
         import doctor
         from build import parse_gdt
         bo3 = doctor.find_game(doctor.load_env(), "BO3_DIR", "Call of Duty Black Ops III", "BlackOps3.exe")
-        sgdt = parse_gdt(bo3 / "source_data" / STOCK_RETICLE[0])
+        where = [bo3 / "model_export" / STOCK_RETICLE[0], bo3 / "source_data" / STOCK_RETICLE[0]]
+        where += sorted(q for q in bo3.rglob(STOCK_RETICLE[0]) if "mods" not in [x.lower() for x in q.relative_to(bo3).parts[:1]])
+        sgdt = parse_gdt(next(q for q in where if q.exists()))  # it lives in model_export\ (2026-11-13)
     except Exception as e:  # noqa: BLE001
         REPORT.append(f"   {mid}: reticle skipped (stock {STOCK_RETICLE[0]} not readable: {e})")
         return None
