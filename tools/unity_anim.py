@@ -198,5 +198,14 @@ def world_matrices(frame: dict[str, tuple]) -> dict[str, list]:
     return out
 
 
-def events(clip: dict) -> list[tuple[float, str]]:
-    return [(float(e["time"]), e.get("data") or e.get("functionName", "")) for e in clip.get("m_Events", [])]
+def events(clip: dict, sound_defs: dict | None = None) -> list[tuple[float, str]]:
+    """(time, name) per clip event. A PlaySoundFirstPerson event with no data string is named after the first WAV
+    stem of its SoundDefinition (sound_defs.json: {pathid: [stems]}, extract_rust.py --sound-defs)."""
+    out = []
+    for e in clip.get("m_Events", []):
+        name = (e.get("data") or "").strip()
+        if not name and sound_defs and e.get("functionName") == "PlaySoundFirstPerson":
+            stems = sound_defs.get(str((e.get("objectReferenceParameter") or {}).get("m_PathID")))
+            name = stems[0] if stems else ""
+        out.append((float(e["time"]), name or e.get("functionName", "")))
+    return out

@@ -405,12 +405,16 @@ def build(cfg: dict) -> dict:
 
     clips, report = {}, {"anims": {}, "events": {}}
     animated = {}  # clip -> gun bone paths it animates
+    sdefs = {}  # reference/rust/<gun>/sound_defs.json next to anims/: names the PlaySoundFirstPerson events
     for cname, path in cfg["clips"].items():
+        sd = Path(path).parent.parent / "sound_defs.json"
+        if sd.exists() and sd not in sdefs:
+            sdefs[sd] = json.loads(sd.read_text(encoding="utf-8"))
         clip = U.load_clip(path)
         frames, fps = U.sample(clip, gav)
         frames_h, _ = U.sample(clip, hav)
         frames = [(f, frames_h[i] if i < len(frames_h) else None) for i, f in enumerate(frames)]
-        clips[cname] = (frames, fps, U.events(clip))
+        clips[cname] = (frames, fps, U.events(clip, sdefs.get(Path(path).parent.parent / "sound_defs.json")))
         gnames = U.tos(gav)
         animated[cname] = {gnames[h] for h, _, _ in U.bindings_layout(clip) if h in gnames}
 
