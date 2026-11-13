@@ -22,7 +22,7 @@
     "simplesight":   {"rust": "weapon.mod.simplesight",            "name": "Simple Handmade Sight",     "slot": "scope",       "bo3": "reflex",     "match": "simplesight",         "effects": {"damage": 1.0,  "recoil": 1.0}},
     "holosight":     {"rust": "weapon.mod.holosight",              "name": "Holosight",                 "slot": "scope",       "bo3": "holo",       "match": "holosight",           "effects": {"damage": 1.0,  "recoil": 1.0}},
     "smallscope":    {"rust": "weapon.mod.small.scope",            "name": "4x Zoom Scope",             "slot": "scope",       "bo3": "acog",       "match": "small",               "effects": {"damage": 1.0,  "recoil": 1.0}},
-    "scope8x":       {"rust": "weapon.mod.8x.scope",               "name": "8x Zoom Scope",             "slot": "scope",       "bo3": "dualoptic",  "match": "8x",                  "effects": {"damage": 1.0,  "recoil": 1.0}},
+    "scope8x":       {"rust": "weapon.mod.8x.scope",               "name": "8x Zoom Scope",             "slot": "scope",       "bo3": "reddot",     "match": "8x",                  "effects": {"damage": 1.0,  "recoil": 1.0}},
     "flashlight":    {"rust": "weapon.mod.flashlight",             "name": "Weapon Flashlight",         "slot": "underbarrel", "bo3": "gmod6",      "match": "flashlight",          "effects": {"damage": 1.0,  "recoil": 1.0}, "light": true},
     "lasersight":    {"rust": "weapon.mod.lasersight",             "name": "Weapon Lasersight",         "slot": "underbarrel", "bo3": "steadyaim",  "match": "lasersight",          "effects": {"damage": 1.0,  "recoil": 1.0}, "laser": true},
     "targeting":     {"rust": "weapon.mod.targetingattachment",    "name": "Targeting Attachment",      "slot": "targeting",   "bo3": "gmod7",      "match": "targeting",           "effects": {"damage": 1.0,  "recoil": 1.0}},
@@ -38,6 +38,7 @@
     "rf":         {"*": "rf", "sniper": "rf_fastbolt", "spread": "rf_rechamber"},
     "acog":       {"*": "acog", "sniper": "acog_sniper"},
     "reflex":     {"*": "reflex", "pistol": "reflex_pistol"},
+    "reddot":     {"*": "reddot_rust8x"},
     "dualoptic":  {"*": "dualoptic", "sniper": "dualoptic_sniper"}
   },
   "allowed": {

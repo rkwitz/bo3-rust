@@ -48,12 +48,29 @@ def load() -> dict:
     cfg["_weapons_json"] = _read(MODS / "weapons.json") or {}
     cfg["_items_json"] = _read(MODS / "items.json") or {}
     cfg["_assets"] = _attachment_assets()
+    if cfg["_assets"]:
+        cfg["_assets"] = cfg["_assets"] | set(CUSTOM_ATTACHMENTS)  # ours, written to rust_attachments.gdt
     return cfg
 
 
 # ------------------------------------------------------------------ attachment assets the Mod Tools have
 _ASSET_CACHE: set | None = None
 _GDT_ENTRY = re.compile(r'^\t"([^"]+)" ([(\[]) "([^"]+)" [)\]]')
+
+
+# Attachment assets we add (source_data/rust_attachments.gdt, written by attachment_models.write_gdt), each derived
+# from a stock one: name -> (stock base, field overrides).
+#  extclip_zm: zombies wants it and the Mod Tools don't ship it, so every au_<gun>_extclip was dropped silently
+#    (gscode wiki pitfall; 2026-11-12 logs: no gun listed extclip).
+#  reddot_rust8x: Rust's 8x scope. It was BO3's dualoptic, whose alt weapon (dualoptic_<gun>_zm) kept the new guns'
+#    maps from loading ("could not find altWeapon ... on weapon 'none'", 2026-11-12/13). Rust's 8x is a plain
+#    high-zoom scope, so it now takes the unused reddot slot with twice the 4x (acog, 29.6) focal length and no alt
+#    weapon at all.
+CUSTOM_ATTACHMENTS = {
+    "extclip_zm": ("extclip", {}),
+    "reddot_rust8x": ("reddot", {"adsZoom1_focalLength": "59.2", "adsZoom2_focalLength": "59.2",
+                                 "adsZoom3_focalLength": "59.2"}),
+}
 
 
 def _attachment_assets() -> set:
