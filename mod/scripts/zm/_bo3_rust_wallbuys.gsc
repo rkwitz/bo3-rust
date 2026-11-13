@@ -21,6 +21,7 @@
 #using scripts\zm\_bo3_rust_projectile;
 #using scripts\zm\_bo3_rust_hitsounds;
 #using scripts\zm\_bo3_rust_tracers;
+#using scripts\zm\_bo3_rust_melee;
 #using scripts\zm\_bo3_rust_crosshair;
 #using scripts\zm\_bo3_rust_log;
 #using scripts\zm\_bo3_rust_box;
@@ -91,6 +92,7 @@ function init_all_modules()
 	bo3_rust_projectile::start();
 	bo3_rust_hitsounds::__main__();
 	bo3_rust_tracers::start();
+	bo3_rust_melee::start();
 	bo3_rust_crosshair::__init__();
 	bo3_rust_box::start();
 	bo3_rust_attach::start();
