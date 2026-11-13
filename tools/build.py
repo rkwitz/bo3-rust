@@ -354,6 +354,11 @@ def build_weapon(w: dict, bo3: Path, mod_name: str, stage: Path, blender: Path) 
         gdf = "projectileweapon.gdf"
         if (proj.get("explode") or {}).get("fx"):  # explosion fx PlayFX'd by the script: must be in the zone
             ATT_ZONE.append(f"fx,{proj['explode']['fx']}")
+    mel = w.get("melee")
+    if mel:  # Rust melee (_bo3_rust_melee.gsc): the engine fires a tag_origin projectile the script deletes
+        fields.update(projectile_gdt_fields({}))
+        fields.update(MELEE_GDT_FIELDS)
+        gdf = "projectileweapon.gdf"
     wf = clone(wgdt, base["weapon_entry"], fields, "weapon")
     out_entries.append((w["asset"], gdf, wf))
     import attachment_models  # Rust mod meshes on the gun's mount points
@@ -383,7 +388,8 @@ def build_weapon(w: dict, bo3: Path, mod_name: str, stage: Path, blender: Path) 
     return {"name": name, "zm": w.get("zm", {}), "recoil": recoil_values(data["recoil"]),
             "recoil_new": recoil_values(data.get("recoil_new_override") or data["recoil"]),
             "recoil_pattern": recoil_pattern(data["recoil"]),
-            "projectile": projectile_values(proj, wf, data) if proj else None}
+            "projectile": projectile_values(proj, wf, data) if proj else None,
+            "melee": melee_values(w, data, rust_report) if mel else None}
 
 
 def build_rust_viewmodel(w: dict, ra: dict, ref: Path, bo3: Path, xdir: Path, blender: Path, stage: Path) -> dict:
@@ -633,6 +639,32 @@ def projectile_gdt_fields(proj: dict) -> dict:
             "shotCount": "1"}
 
 
+# held Rust melee weapons: no reload, no damage of their own (the script deals Rust's), ammo refilled by the script
+MELEE_GDT_FIELDS = {"damage": "0", "damage2": "0", "damage3": "0", "damage4": "0", "damage5": "0", "minDamage": "0",
+                    "reloadTime": "0.1", "reloadEmptyTime": "0.1", "isScavengable": "0", "noHitMarker": "1"}
+
+
+def melee_values(w: dict, data: dict, report: dict | None) -> list:
+    """Rust BaseMelee -> the row _bo3_rust_melee.gsc reads. Order must match the M_* defines there.
+    The strike time is the fire clip's Rust anim event (combat knife slash-1: "Strike" at 0.13 s)."""
+    mel, s = w["melee"], data["summary"]
+    fire = f"vm_{w['name']}_{(w.get('rust_anims') or {}).get('gdt_anims', {}).get('fireAnim', 'fire')}"
+    strike = None
+    for t, ev in ((report or {}).get("events") or {}).get(fire, []):
+        if ev == mel.get("strike_event", "Strike"):
+            strike = float(t)
+            break
+    if strike is None:
+        length = (((report or {}).get("anims") or {}).get(fire) or {}).get("length") or float(s["repeatDelay_s"])
+        strike = float(length) * float(mel.get("strike_fallback", 0.4))
+        print(f"   melee: no {mel.get('strike_event', 'Strike')} event in {fire}; strike at {strike:.2f} s")
+    dmg = float(s["damage"]) * float(mel.get("damage_scale", 3.75))
+    print(f"   melee: {dmg:.0f} dmg, range {s['range_m']} m, radius {s['attack_radius_m']} m, strike {strike:.2f} s")
+    # M_DAMAGE, M_RANGE (in), M_RADIUS (in), M_STRIKE (s after the swing starts), M_CLIP (ammo the script refills)
+    return [dmg, float(s["range_m"]) * IN_PER_M, float(s["attack_radius_m"]) * IN_PER_M, strike,
+            float(w["fields"].get("clipSize", 30))]
+
+
 def projectile_values(proj: dict, wf: dict, data: dict) -> list:
     """Rust projectile physics -> the row _bo3_rust_projectile.gsc reads (BO3 inches, seconds, degrees).
     Order must match the P_* defines in _bo3_rust_projectile.gsc."""
@@ -787,6 +819,10 @@ def write_data_gsh(weapons: list[dict], out: Path) -> None:
     for w in weapons:
         if w.get("projectile"):
             L.append(f'\tt["{w["name"]}"] = array( ' + ", ".join(gsc_value(v) for v in w["projectile"]) + " );")
+    L += ["\treturn t;", "}", "", "function get_rust_melee_table()", "{", "\tt = [];"]
+    for w in weapons:
+        if w.get("melee"):
+            L.append(f'\tt["{w["name"]}"] = array( ' + ", ".join(gsc_value(v) for v in w["melee"]) + " );")
     L += ["\treturn t;", "}", ""]
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text("\r\n".join(L), encoding="latin-1", newline="")

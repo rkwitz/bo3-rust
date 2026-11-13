@@ -220,6 +220,8 @@ def gun_allowed(cfg: dict, w: dict) -> list[str]:
     """allowed() for one of our guns, minus mods whose attachment asset the Mod Tools don't have."""
     cls = w.get("fields", {}).get("weaponClass", "rifle")
     skip = set(w.get("attachments_exclude") or [])  # per-gun opt-out in mod/weapons/<gun>.json
+    if "*" in skip:  # no attachments at all (melee weapons)
+        return []
     return [m for m in allowed(cfg, w["rust_weapon"]) if m not in skip and variant(cfg, cfg["mods"][m]["bo3"], cls)]
 
 
