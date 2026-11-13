@@ -415,6 +415,17 @@ def build_rust_viewmodel(w: dict, ra: dict, ref: Path, bo3: Path, xdir: Path, bl
     rig = json.loads((ref / "weapon_data.json").read_text()).get("viewmodel_rig") or {}
     cam = ra.get("camera_offset") if isinstance(ra.get("camera_offset"), list) else rig.get("camera_offset")
     aim = ra.get("aim_point") if isinstance(ra.get("aim_point"), dict) else rig.get("aim_point")
+    if aim and not aim.get("rot"):
+        # the aimPoint node's rotation from the prefab tree: Rust's IronSights aims along its +Z
+        import attachment_models
+        vm_tree = ((ATT_CFG.get("_weapons_json") or {}).get(w["rust_weapon"]) or {}).get("viewmodel")
+        leaf = (rig.get("chain") or [None])[0]
+        node = next((p[-1] for p in attachment_models._paths(vm_tree, {leaf}) if len(p) > 1 and p[-2]["name"] == aim["bone"]),
+                    None) if vm_tree and leaf else None
+        if node:
+            aim = dict(aim, rot=list(node.get("rot", [0.0, 0.0, 0.0, 1.0])))
+        else:
+            print(f"   aim point: no {leaf} under {aim['bone']} in the prefab tree; aiming at the extracted target")
     if not cam:
         raise SystemExit(f"no camera_offset for {name}: set it in the weapon json or re-run tools/extract_rust.py")
     # Rust projection bake (mod/rust_projection.json): k from the gun's Rust FOV offset and depth squash

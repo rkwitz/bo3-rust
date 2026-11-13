@@ -454,7 +454,13 @@ def build(cfg: dict) -> dict:
         def to_world(v):
             lb = [c * INCH for c in mv3(M, v)]
             return [t[i] + mv3(r, lb)[i] for i in range(3)]
-        return to_world(aim_cfg["pos"]), to_world(aim_cfg["target"])
+        tgt_local = aim_cfg["target"]
+        if aim_cfg.get("rot"):
+            # Rust's IronSights aims along the aimPoint node's own +Z; the extracted "target" is local to its own
+            # parent, which isn't always the aim bone (M92: 47 deg off)
+            ra_ = mat_from_quat(aim_cfg["rot"])
+            tgt_local = [aim_cfg["pos"][i] + 0.5 * ra_[i][2] for i in range(3)]
+        return to_world(aim_cfg["pos"]), to_world(tgt_local)
 
     # ---------------------------------------------------------------- Rust projection bake
     # Rust draws the viewmodel with its own camera (a base FOV, narrowed in ADS by each gun's
@@ -468,14 +474,25 @@ def build(cfg: dict) -> dict:
     proj_k = float(cfg.get("projection_k") or 0.0)
     proj_c = proj_tgt = None
     proj_xref = 0.0
+    proj_d = [1.0, 0.0, 0.0]  # squash axis: the gun's aim axis at the reference pose (set below)
     def P(t):
-        return [proj_c[0] + proj_k * (t[0] - proj_c[0]), t[1], t[2]]
+        # depth scale by k about the eye along the aim axis: keeps that axis's direction, so the ADS rotation
+        # measured after the bake is Rust's own and lands the squash exactly along the view axis
+        v = [t[i] - proj_c[i] for i in range(3)]
+        s = sum(v[i] * proj_d[i] for i in range(3))
+        return [t[i] + (proj_k - 1.0) * s * proj_d[i] for i in range(3)]
     if proj_k:
         rw_ref = rust_world(clips[cfg.get("ads_clip") or cfg.get("idle_clip", "idle")][0][0])
         at = aim_target(rw_ref)
         if at is None:
             raise SystemExit(f"{name}: projection_k needs the ironsight aim point")
         proj_c, proj_tgt = at
+        dd = [proj_tgt[i] - proj_c[i] for i in range(3)]
+        dn = math.sqrt(sum(x * x for x in dd)) or 1.0
+        dd = [x / dn for x in dd]
+        if dd[0] >= math.cos(math.radians(30.0)):  # same 30 deg sanity test as the ADS aim
+            proj_d = dd
+        print(f"   projection axis {math.degrees(math.acos(max(-1.0, min(1.0, proj_d[0])))):.1f} deg off the view axis")
         rest = [pose_mat(b) for b in bones]
         ref = [rest[0]]
         for i, b in enumerate(bones[1:], 1):
@@ -503,7 +520,9 @@ def build(cfg: dict) -> dict:
             vrot.append(deltas[max(v["weights"], key=lambda x: x[1])[0]][0])
         for f in model["faces"]:
             for c in f["corners"]:
-                n = mv3(vrot[c["vert"]], c["normal"]); n = [n[0] / proj_k, n[1], n[2]]
+                n = mv3(vrot[c["vert"]], c["normal"])
+                sn = sum(n[i] * proj_d[i] for i in range(3))
+                n = [n[i] + (1.0 / proj_k - 1.0) * sn * proj_d[i] for i in range(3)]
                 ln = math.sqrt(sum(x * x for x in n)) or 1.0
                 c["normal"] = tuple(x / ln for x in n)
         for i, b in enumerate(bones[1:], 1):
