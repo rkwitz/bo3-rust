@@ -276,6 +276,39 @@ def optic_aims(cfg: dict, w: dict) -> dict:
     return out
 
 
+def _sight_line(prefab):
+    """(ironsight, target) prefab-local transforms of a sight/scope mod, None for other mods."""
+    sight = next((c for c in prefab.get("children", []) if c.get("name") == "ironsight"), None)
+    tnode = next((c for c in (sight or {}).get("children", []) if c.get("name") == "target"), None)
+    return (_trs(sight), _compose(_trs(sight), _trs(tnode))) if sight and tnode else None
+
+
+def _line_angle(bone_pose, mount_x, sl):
+    """Degrees between the mod's sight line, carried by this BO3 bone's bind frame, and the view axis (+X)."""
+    rb = [[bone_pose["x"][i], bone_pose["y"][i], bone_pose["z"][i]] for i in range(3)]
+    a = _compose(mount_x, sl[0])[1]
+    t = _compose(mount_x, sl[1])[1]
+    d = _mv(rb, _u2b([t[i] - a[i] for i in range(3)]))
+    n = math.sqrt(sum(c * c for c in d)) or 1.0
+    return math.degrees(math.acos(max(-1.0, min(1.0, d[0] / n))))
+
+
+def _mount_by_sight(vm_tree, mname, bones, sl, limit=30.0):
+    """Like _mount, but the first BO3-bone ancestor (nearest first) whose bind frame puts the sight line within
+    limit deg of the view axis: the same test rust_viewmodel uses for the ADS aim. None if none passes."""
+    for path in _paths(vm_tree, {mname}):
+        for i in range(len(path) - 2, -1, -1):
+            key = "rs_" + path[i]["name"].lower()
+            if key in bones:
+                x = IDENT
+                for n in path[i + 1:]:
+                    x = _compose(x, _trs(n))
+                if _line_angle(bones[key], x, sl) <= limit:
+                    return mname, bones[key], x
+        break
+    return None
+
+
 def _mesh_nodes(prefab, spec):
     """[(node, prefab-local transform without the root, material list)] for the mesh children spec names."""
     out = []
@@ -414,6 +447,13 @@ def build(cfg: dict, w: dict, stage: Path, mod_name: str, xdir: Path, mgdt: dict
             REPORT.append(f"   {mid}: {name} has none of the mounts {names}")
             continue
         mname, bone, mount_x = m
+        sl = _sight_line(prefab)
+        if sl:
+            off = _line_angle(bone, mount_x, sl)
+            alt = _mount_by_sight(vm_tree, mname, bones, sl) if off > 30.0 else None
+            if alt:
+                REPORT.append(f"   {mid}: on {alt[1]['name']}, not {bone['name']} (its frame tips the sight {off:.0f} deg)")
+                bone, mount_x = alt[1], alt[2]
         fallback = "mtl_{}_{}".format(name, next(k for k in w["textures"] if not k.startswith("_")))
         material = _material_entries(mid, spec, stage, mod_name, mgdt, w["base"], clone, gdt_path, tuning, fallback)
         xname = f"{name}_att_{mid}_view"

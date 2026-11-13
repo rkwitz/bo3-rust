@@ -592,11 +592,23 @@ def build(cfg: dict) -> dict:
             # reference pose as the gun's and moved by the same bake. Rust aims through the mod, not the irons.
             raw = _rust_world(ref_clip) if proj_k else rust_world(ref_clip)
             keys = {k.lower(): k for k in raw}
-            cand = next((dict(c, bone=keys[c["bone"].lower()]) for c in optic if c["bone"].lower() in keys), None)
-            if cand is None:
+            # nearest bone first; skip bones whose posed frame tips the sight line > 30 deg off the view axis (M249
+            # topcover/joint23 were 65 deg off: their Avatar pose doesn't match the prefab's frame)
+            found = []
+            for c in optic:
+                if c["bone"].lower() not in keys:
+                    continue
+                c = dict(c, bone=keys[c["bone"].lower()])
+                a_, t_ = aim_target(raw, c)
+                d_ = [t_[i] - a_[i] for i in range(3)]
+                n_ = math.sqrt(sum(x * x for x in d_)) or 1.0
+                found.append((d_[0] / n_ >= math.cos(math.radians(30.0)), c, a_, t_))
+            if not found:
                 print(f"   optic aim: none of {[c['bone'] for c in optic]} in the Avatar; keeps the iron-sight ADS")
                 return None
-            aim, tgt = aim_target(raw, cand)
+            ok_, cand, aim, tgt = next((f for f in found if f[0]), found[0])
+            if cand["bone"] != found[0][1]["bone"]:
+                print(f"   optic aim: measured from {cand['bone']} ({found[0][1]['bone']} tips the sight line off the view)")
             if proj_k:
                 aim, tgt = P(aim), P(tgt)
         elif proj_k:  # measured before the bake: the eye is the bake's fixed point, the target moves with it
