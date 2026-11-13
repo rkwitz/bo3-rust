@@ -373,6 +373,8 @@ def axis_blend_parts(info, bones, sk, ads_delta, k, tw_rot):
             out.append((bones[hs[j]]["name"], (Rb, [bb[i] + o[i] for i in range(3)])))
     for gi, ni in info["near"].items():
         n_ = bones[ni]["name"]
+        if ni in info.get("solo", {}):  # written (hidden) by the solo loop below: one part per bone
+            continue
         if n_ in sk:
             h = _mv(tw_rot, [-1000.0 * x for x in info["dir"]]) if k >= info["near_from"] else (0.0, 0.0, 0.0)
             out.append((n_, (sk[n_][0], [sk[n_][1][i] + h[i] for i in range(3)])))
@@ -390,6 +392,9 @@ def axis_blend_parts(info, bones, sk, ads_delta, k, tw_rot):
         dh, da = Dh(cen), Da(cen)
         lin = [(da[i] - sa0[i]) - (dh[i] - sh0[i]) for i in range(3)]
         o = _mv(tw_rot, [dh[i] - ps[i] + k * lin[i] for i in range(3)])
+        if gi in set(info["near"].values()) and k >= info["near_from"]:  # a near bone: out of view in ADS
+            back = _mv(tw_rot, [-1000.0 * x for x in info["dir"]])
+            o = [o[i] + back[i] for i in range(3)]
         out.append((g, (Rb, [bb[i] + o[i] for i in range(3)])))
     extra = [0.0, 0.0, 0.0]
     if sh is not None:
