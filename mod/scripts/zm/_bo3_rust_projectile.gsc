@@ -57,6 +57,12 @@
 #define P_MODEL			17	// xmodel of the flying arrow
 #define P_LIFE			18	// s before an arrow that hit nothing is removed
 #define P_DRAW_LEAD		19	// s of draw anim before the string bonus starts (Compound Bow: drawarrow)
+#define P_EXPLODE_RADIUS	20	// in, 0 = an arrow/nail (sticks); > 0 = rocket/grenade (explodes)
+#define P_EXPLODE_MIN		21	// in, full damage inside this (Rust minExplosionRadius)
+#define P_EXPLODE_DAMAGE	22	// at the centre, falling linearly to 0 at P_EXPLODE_RADIUS
+#define P_EXPLODE_FX		23	// fx name ("" = none), #precache'd by _bo3_rust_projectile_models.gsh
+#define P_EXPLODE_SOUND		24	// sound alias ("" = none)
+#define P_FUSE_MIN			25	// s, the fuse is random in [P_FUSE_MIN, P_LIFE] (Rust timerAmountMin/Max)
 #define BO3R_LOG_SHOTS		12	// shots per session written to the bo3-rust log
 
 #define BO3R_STEP			0.03125		// Rust's projectile step, 1/32 s
@@ -259,7 +265,12 @@ function fly( p, weapon, muzzle, missile )
 	travelled = 0.0;
 	t = 0.0;
 	frame_end = 0.0;
-	while ( t < p[ P_LIFE ] )
+	life = p[ P_LIFE ];
+	if ( p[ P_FUSE_MIN ] > 0 && p[ P_FUSE_MIN ] < life )
+	{
+		life = RandomFloatRange( p[ P_FUSE_MIN ], life );
+	}
+	while ( t < life )
 	{
 		frame_end += BO3R_FRAME;
 		while ( t < frame_end )
@@ -281,7 +292,13 @@ function fly( p, weapon, muzzle, missile )
 							what = "zombie";
 						}
 					}
-					bo3_rust_log::log( "arrow " + shot + " hit " + what + " at " + Int( ( travelled + Distance( pos, tr[ "position" ] ) ) / 39.37 ) + " m after " + t + " s, arrow at " + arrow.origin );
+					bo3_rust_log::log( "arrow " + shot + " hit " + what + " at " + Int( travelled / 39.37 ) + " m after " + t + " s, arrow at " + arrow.origin );
+				}
+				if ( p[ P_EXPLODE_RADIUS ] > 0 )
+				{
+					// a little back along the flight, so the blast isn't inside the wall it hit
+					self thread explode( p, weapon, arrow, tr[ "position" ] - VectorNormalize( vel ) * 4 );
+					return;
 				}
 				self thread impact( p, weapon, arrow, tr, pos, vel, travelled, draw );
 				return;
@@ -303,7 +320,12 @@ function fly( p, weapon, muzzle, missile )
 	}
 	if ( shot <= BO3R_LOG_SHOTS )
 	{
-		bo3_rust_log::log( "arrow " + shot + " hit nothing in " + p[ P_LIFE ] + " s (" + Int( travelled / 39.37 ) + " m)" );
+		bo3_rust_log::log( "arrow " + shot + " hit nothing in " + life + " s (" + Int( travelled / 39.37 ) + " m)" );
+	}
+	if ( p[ P_EXPLODE_RADIUS ] > 0 )
+	{
+		self explode( p, weapon, arrow, pos );	// Rust: the fuse ran out in the air
+		return;
 	}
 	arrow Delete();
 }
@@ -345,6 +367,56 @@ function impact( p, weapon, arrow, tr, from, vel, travelled, draw )
 		return;
 	}
 	stick( arrow, p[ P_STICK_TIME ], undefined );
+}
+
+// Rust TimedExplosive.Explode + DamageUtil.RadiusDamage: full damage inside the min radius, falling linearly to 0
+// at the explosion radius, and nothing behind world geometry. Zombies only.
+function explode( p, weapon, arrow, at )
+{
+	if ( isdefined( arrow ) )
+	{
+		arrow Delete();
+	}
+	if ( p[ P_EXPLODE_FX ] != "" )
+	{
+		PlayFX( p[ P_EXPLODE_FX ], at );
+	}
+	if ( p[ P_EXPLODE_SOUND ] != "" )
+	{
+		PlaySoundAtPosition( p[ P_EXPLODE_SOUND ], at );
+	}
+	r = p[ P_EXPLODE_RADIUS ];
+	rmin = p[ P_EXPLODE_MIN ];
+	hits = 0;
+	zombies = GetAITeamArray( "axis" );
+	foreach ( z in zombies )
+	{
+		if ( !isdefined( z ) || !IsAlive( z ) )
+		{
+			continue;
+		}
+		target = z.origin + ( 0, 0, 36 );
+		d = Distance( at, target );
+		if ( d > r || !BulletTracePassed( at, target, false, z ) )
+		{
+			continue;
+		}
+		f = 1.0;
+		if ( d > rmin && r > rmin )
+		{
+			f = 1.0 - ( d - rmin ) / ( r - rmin );
+		}
+		dmg = Int( p[ P_EXPLODE_DAMAGE ] * f + 0.5 );
+		if ( dmg > 0 )
+		{
+			z DoDamage( dmg, at, self, self, "none", "MOD_PROJECTILE_SPLASH", 0, weapon );
+			hits++;
+		}
+	}
+	if ( isdefined( level.bo3_rust_shots ) && level.bo3_rust_shots <= BO3R_LOG_SHOTS )
+	{
+		bo3_rust_log::log( "explosion at " + at + ": " + hits + " zombies hit" );
+	}
 }
 
 function is_enemy( ent )

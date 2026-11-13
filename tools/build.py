@@ -352,6 +352,8 @@ def build_weapon(w: dict, bo3: Path, mod_name: str, stage: Path, blender: Path) 
     if proj:  # Rust projectile flight (_bo3_rust_projectile.gsc)
         fields.update(projectile_gdt_fields(proj))
         gdf = "projectileweapon.gdf"
+        if (proj.get("explode") or {}).get("fx"):  # explosion fx PlayFX'd by the script: must be in the zone
+            ATT_ZONE.append(f"fx,{proj['explode']['fx']}")
     wf = clone(wgdt, base["weapon_entry"], fields, "weapon")
     out_entries.append((w["asset"], gdf, wf))
     import attachment_models  # Rust mod meshes on the gun's mount points
@@ -600,6 +602,8 @@ def projectile_values(proj: dict, wf: dict, data: dict) -> list:
     """Rust projectile physics -> the row _bo3_rust_projectile.gsc reads (BO3 inches, seconds, degrees).
     Order must match the P_* defines in _bo3_rust_projectile.gsc."""
     bp, ammo, pr = data["base_projectile"], data.get("ammo_projectile"), data.get("bullet_projectile")
+    if proj.get("explode") is not None:
+        return explosive_values(proj, wf, data)
     if not ammo or not pr:
         raise SystemExit(f"{data['_source']['weapon_folder']}: weapon_data.json has no ammo/bullet projectile data")
     vscale = bp.get("projectileVelocityScale", 1.0) or 1.0
@@ -626,6 +630,50 @@ def projectile_values(proj: dict, wf: dict, data: dict) -> list:
         proj.get("model", "tag_origin"),                     # P_MODEL
         float(proj.get("lifetime", 8)),                      # P_LIFE
         float(proj.get("draw_lead", 0.0)),                   # P_DRAW_LEAD (s of draw anim before the bonus starts)
+        0.0, 0.0, 0.0, "", "", 0.0,                          # P_EXPLODE_* / P_FUSE_MIN: arrows don't explode
+    ]
+
+
+def explosive_values(proj: dict, wf: dict, data: dict) -> list:
+    """Rocket / grenade row: Rust ServerProjectile flight + TimedExplosive blast. Same column order as
+    projectile_values; the arrow-only columns are neutral."""
+    src = data["_source"]["weapon_folder"] if "_source" in data else "?"
+    bp, pr = data["base_projectile"], data.get("bullet_projectile") or {}
+    ex = proj["explode"]
+    sp = next((c for c in (data.get("projectile_components") or [])
+               if isinstance(c, dict) and "gravityModifier" in c and "speed" in c), {})
+    speed = proj.get("speed_mps", sp.get("speed"))
+    grav = proj.get("gravity_modifier", sp.get("gravityModifier"))
+    drag = proj.get("drag", sp.get("drag", 0.0))
+    if speed is None or grav is None:
+        raise SystemExit(f"{src}: no ServerProjectile speed/gravityModifier in weapon_data.json projectile_components; "
+                         "re-extract it (extract_rust.py) or set projectile.speed_mps and gravity_modifier")
+    pdmg = pr.get("playerDamage") or pr.get("damageTypes") or []
+    damage = ex.get("damage", sum(d.get("amount", 0.0) for d in pdmg))
+    radius = ex.get("radius_m", pr.get("explosionRadius"))
+    if not radius or not damage:
+        raise SystemExit(f"{src}: no explosionRadius/damage in bullet_projectile; set projectile.explode.radius_m/damage")
+    fuse_max = float(proj.get("lifetime", pr.get("timerAmountMax", 10.0)))
+    fuse_min = float(proj.get("fuse_min", pr.get("timerAmountMin", fuse_max)))
+    return [
+        float(speed) * IN_PER_M,                              # P_SPEED
+        9.81 * float(grav) * IN_PER_M,                        # P_GRAVITY
+        float(drag),                                          # P_DRAG
+        bp.get("aimCone", 0.0),                               # P_CONE
+        bp.get("hipAimCone", 0.0),                            # P_HIP_CONE
+        float(damage),                                        # P_DAMAGE (unused: the blast does the damage)
+        0.0, 0.0, 1.0, 1.0, 1.0,                              # P_NEAR, P_FAR, P_NEAR_MULT, P_FAR_MULT, P_HEAD
+        0.0, 0.0, 0.0, 0.0,                                   # P_DRAW_*
+        0.0, 0.0,                                             # P_BREAK, P_STICK_TIME
+        proj.get("model", "tag_origin"),                      # P_MODEL
+        fuse_max,                                             # P_LIFE (Rust timerAmountMax: explodes in the air)
+        0.0,                                                  # P_DRAW_LEAD
+        float(radius) * IN_PER_M,                             # P_EXPLODE_RADIUS
+        float(ex.get("min_radius_m", pr.get("minExplosionRadius", 0.0))) * IN_PER_M,  # P_EXPLODE_MIN
+        float(damage),                                        # P_EXPLODE_DAMAGE
+        ex.get("fx", ""),                                     # P_EXPLODE_FX
+        ex.get("sound", ""),                                  # P_EXPLODE_SOUND
+        fuse_min,                                             # P_FUSE_MIN (Rust timerAmountMin)
     ]
 
 
@@ -671,9 +719,11 @@ def write_data_gsh(weapons: list[dict], out: Path) -> None:
     out.write_text("\r\n".join(L), encoding="latin-1", newline="")
     # models _bo3_rust_projectile.gsc SetModels: a script model must be #precache'd (and in the zone) or it draws nothing
     pm = sorted({w["projectile"][17] for w in weapons if w.get("projectile")} - {"tag_origin"})
+    pfx = sorted({w["projectile"][23] for w in weapons if w.get("projectile") and len(w["projectile"]) > 23} - {""})
     (out.parent / "_bo3_rust_projectile_models.gsh").write_text(
         "\r\n".join(["// Generated by tools/build.py: #precache for every projectile model (mod/weapons/*.json projectile.model)."]
-                    + [f'#precache( "model", "{m}" );' for m in pm]) + "\r\n", encoding="latin-1", newline="")
+                    + [f'#precache( "model", "{m}" );' for m in pm]
+                    + [f'#precache( "fx", "{f}" );' for f in pfx]) + "\r\n", encoding="latin-1", newline="")
 
 
 def find_wav(ref: Path, stem: str) -> Path:
