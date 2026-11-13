@@ -28,6 +28,7 @@
 #using scripts\shared\callbacks_shared;
 #using scripts\shared\system_shared;
 #using scripts\zm\_bo3_rust_log;
+#using scripts\zm\_bo3_rust_tracers;
 #using scripts\zm\_bo3_rust_hitsounds;
 
 #insert scripts\shared\shared.gsh;
@@ -316,6 +317,15 @@ function fly( p, weapon, muzzle, missile )
 			if ( tr[ "fraction" ] < 1.0 && !( isdefined( missile ) && isdefined( tr[ "entity" ] ) && tr[ "entity" ] == missile ) )
 			{
 				travelled += Distance( pos, tr[ "position" ] );
+				bo3_rust_tracers::seg( pos, tr[ "position" ], ( 1, 1, 0.2 ) );
+				if ( isdefined( tr[ "entity" ] ) && self is_enemy( tr[ "entity" ] ) )
+				{
+					bo3_rust_tracers::mark( tr[ "position" ], ( 0.15, 1, 0.15 ) );
+				}
+				else
+				{
+					bo3_rust_tracers::mark( tr[ "position" ], ( 1, 0.15, 0.15 ) );
+				}
 				if ( shot <= BO3R_LOG_SHOTS )
 				{
 					what = "world";
@@ -339,6 +349,7 @@ function fly( p, weapon, muzzle, missile )
 				return;
 			}
 			travelled += Distance( pos, next );
+			bo3_rust_tracers::seg( pos, next, ( 1, 1, 0.2 ) );
 			pos = next;
 			if ( step <= BO3R_STEP )
 			{
@@ -446,6 +457,15 @@ function fly_bullet( p, weapon, pos, vel, missile, shot, pellet )
 			{
 				travelled += Distance( pos, tr[ "position" ] );
 				ent = tr[ "entity" ];
+				bo3_rust_tracers::seg( pos, tr[ "position" ], ( 1, 1, 0.2 ) );
+				if ( isdefined( ent ) && self is_enemy( ent ) )
+				{
+					bo3_rust_tracers::mark( tr[ "position" ], ( 0.15, 1, 0.15 ) );
+				}
+				else
+				{
+					bo3_rust_tracers::mark( tr[ "position" ], ( 1, 0.15, 0.15 ) );
+				}
 				what = "world";
 				if ( isdefined( ent ) )
 				{
@@ -478,6 +498,7 @@ function fly_bullet( p, weapon, pos, vel, missile, shot, pellet )
 				return;
 			}
 			travelled += Distance( pos, next );
+			bo3_rust_tracers::seg( pos, next, ( 1, 1, 0.2 ) );
 			pos = next;
 			vel = vel + gravity * BO3R_STEP;
 			vel = vel - vel * ( drag * BO3R_STEP );
