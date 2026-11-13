@@ -156,16 +156,21 @@ function with_attachments( weapon, atts )
 	// GetWeapon() with an attachment the gun doesn't support is a script error that kills this thread, so
 	// keep only the ones the game says the gun takes
 	ok = [];
+	bad = [];
 	foreach ( a in atts )
 	{
 		if ( IsInArray( weapon.rootweapon.supportedattachments, a ) )
 		{
 			ok[ ok.size ] = a;
 		}
+		else
+		{
+			bad[ bad.size ] = a;
+		}
 	}
 	if ( ok.size < atts.size )
 	{
-		bo3_rust_log::log( "attachments: " + weapon.rootweapon.name + " doesn't support " + att_list( atts ) + " (supports "
+		bo3_rust_log::log( "attachments: " + weapon.rootweapon.name + " doesn't support " + att_list( bad ) + ", keeping " + att_list( ok ) + " (supports "
 			+ weapon.rootweapon.supportedattachments.size + ")" );
 	}
 	if ( ok.size == 0 )
