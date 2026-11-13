@@ -320,7 +320,11 @@
     "_ads_offset_2026_11_12": "Ryan: hand in the way in ADS. Pushed 2 -> 4 in away (smaller right hand/arm) and 0.5 in up so the rear notch sits on the sight line (it was 0.5 in low; front post ~1 in low).",
     "_ads_2026_11_12_revert": "Ryan 21:08: sights worse after the evening ADS pass; back to [4.0, 0.0, 0.5] (the pass had moved it to 0.3 to put the front sight under the centre dot instead of keeping Rust's own sight line).",
     "_drop": "Ryan 22:48: switching away from the AK showed its cocking sped up (drop was the deploy clip reversed at 2x). Now the same 8-frame swing-down as the SAP; Rust has no holster anim.",
-    "_helper_bones": "2026-11-13: off. With helper bones the skeleton model the xanims are converted against went over BO3's limit: \"Too many bones in model. Numbones (including bone controllers & bone stabilizers, but excluding cosmetic bones) cannot exceed 255\" (AK 205 view bones + arms, SPAS 272, SKS 212). Re-enable as {\"mode\": \"axis\", \"weights\": 5, \"near_clip\": \"rust\"} once it fits 255."
+    "helper_bones": {
+      "mode": "axis",
+      "weights": 5,
+      "near_clip": "rust"
+    }
   },
   "_draft": [
     "PIPELINE 4 Rust materials on 1 mesh(es): per-face '@' material entries added (needs the batch 3 patch)",

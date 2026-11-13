@@ -546,6 +546,9 @@ def build(cfg: dict) -> dict:
     if hb:
         import helper_bones
         if hb.get("mode") == "axis":  # per-frame view squash (spinning guns: SPAS deploy)
+            # BO3: a skeleton (our bones + the AP9 bones kept) can't exceed 255 bones
+            n_ap9 = len(helper_bones.ap9_skeleton_keep(xbin.read_xmodel(cfg["ap9_skeleton"]), hb.get("prune_ap9", True)))
+            hb = dict(hb, bone_budget=int(hb.get("max_skeleton_bones", 255)) - n_ap9 + 1)
             hb_info = helper_bones.add_axis(model, bones, bind, proj_c, proj_d, proj_k, proj_k_ads, hb)
         else:
             hb_info = helper_bones.add(model, bones, bind, proj_c, proj_d, proj_k_ads / proj_k, hb)
@@ -571,6 +574,8 @@ def build(cfg: dict) -> dict:
             i = ap9["bones"][i]["parent"]
         return False
     keep = [i for i, b in enumerate(ap9["bones"]) if i == tw or not under_weapon(i)]
+    if hb_info and hb_info.get("mode") == "axis" and hb.get("prune_ap9", True):
+        keep = helper_bones.ap9_skeleton_keep(ap9)  # 255-bone budget: AP9 tags + arm roots only
     remap = {old: new for new, old in enumerate(keep)}
     sk_bones = []
     for old in keep:

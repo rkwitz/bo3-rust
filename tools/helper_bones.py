@@ -195,6 +195,29 @@ def add_axis(model, bones, bind, c, d, k_hip, k_ads, opts):
         nr = split_near(model, bones, bind, c, d, float(opts["near_clip"]))
         near, nsplit = nr["near_bones"], nr["split"]
     verts = model["verts"]
+    # BO3 caps a SKELETON (view bones + AP9 bones the anims convert against) at 255 bones: 3 helpers per bone while
+    # they fit; the rest (leaf bones with the fewest vertices first: finger tips) get one rigid shift instead
+    nvert = {}
+    for v in verts:
+        for bi, w in v["weights"]:
+            nvert[bi] = nvert.get(bi, 0.0) + w
+    budget = opts.get("bone_budget")
+    helped = set(nvert)
+    solo = {}
+    if budget is not None:
+        room = (int(budget) - len(model["bones"])) // 3
+        if room < len(nvert):
+            kids = {}
+            for b in model["bones"]:
+                kids.setdefault(b["parent"], []).append(b["index"])
+            leaves = sorted((bi for bi in nvert if not kids.get(bi)), key=lambda bi: nvert[bi])
+            drop = leaves[:len(nvert) - max(room, 0)]
+            helped -= set(drop)
+            for bi in drop:
+                pts = [v["offset"] for v in verts if any(b_ == bi for b_, _ in v["weights"])]
+                solo[bi] = [sum(p_[j] for p_ in pts) / len(pts) for j in range(3)]
+            if len(nvert) - len(drop) > max(room, 0):
+                print(f"   helper bones: WARNING {len(nvert) - len(drop) - room} bones over the 255-bone skeleton budget")
     lo = [min(v["offset"][j] for v in verts) for j in range(3)]
     hi = [max(v["offset"][j] for v in verts) for j in range(3)]
     span = [(hi[j] - lo[j]) or 1.0 for j in range(3)]
@@ -206,8 +229,11 @@ def add_axis(model, bones, bind, c, d, k_hip, k_ads, opts):
         U = sum(u)
         ws = v["weights"]
         cap = int(opts.get("weights", 8))
-        dom = [(max(ws, key=lambda t: t[1])[0], 1.0)]
-        if cap >= 8:
+        hw = [t for t in ws if t[0] in helped]
+        dom = [(max(hw, key=lambda t: t[1])[0], 1.0)] if hw else []
+        if not hw:
+            split, U = [], 0.0
+        elif cap >= 8:
             split = ws if len(ws) <= 2 else dom
         elif len(ws) <= 2:  # BO3 links 5 weights per vertex (6+ are clipped): G + 3 helpers, or 2 bones + the dominant's
             split = ws if len(ws) == 1 else dom
@@ -226,7 +252,7 @@ def add_axis(model, bones, bind, c, d, k_hip, k_ads, opts):
         v["weights"] = [(bi, wt / t) for bi, wt in nw]
         mw = max(mw, len(v["weights"]))
     return {"mode": "axis", "c": list(c), "dir": list(d), "k_hip": k_hip, "k_ads": k_ads, "lo": lo, "span": span,
-            "axes": axes, "max_weights": mw, "far": {}, "near": near, "split": nsplit, "r": k_ads / k_hip,
+            "axes": axes, "solo": solo, "max_weights": mw, "far": {}, "near": near, "split": nsplit, "r": k_ads / k_hip,
             "near_from": float(opts.get("near_from", 0.5)),
             "dmin": 0.0, "dmax": 0.0, "far_amount": 0.0, "torso": 0.0}
 
@@ -303,6 +329,17 @@ def pose_axis(info, bones, bind, poses, torso_delta, ads, tags=(), hide=(-1000.0
         for j in range(3):
             o = _mv(rt, tj[j])
             poses[bones[hs[j]]["name"]] = (rw, [tw[i] + ws[i] + o[i] for i in range(3)])
+    for gi, cen in info.get("solo", {}).items():  # over the bone budget: one rigid shift, exact at the centroid
+        g = bones[gi]["name"]
+        if g not in poses or g not in bind:
+            continue
+        rw, tw = poses[g]
+        R = _mm(rtt, rw)
+        tb = _mv(rtt, [tw[i] - tt[i] for i in range(3)])
+        D = _delta_fn(info, R, tb, bind[g][0], bind[g][1], k, X, e)
+        body_D[g] = D
+        ws = _mv(rt, D(cen))
+        poses[g] = (rw, [tw[i] + ws[i] for i in range(3)])
     for tag, src in tags:  # muzzle flash / brass: the body bone's correction at the tag's bind point
         if tag in poses and src in body_D and tag in bind:
             q = _mv(rt, body_D[src](bind[tag][1]))
@@ -339,7 +376,51 @@ def axis_blend_parts(info, bones, sk, ads_delta, k, tw_rot):
         if n_ in sk:
             h = _mv(tw_rot, [-1000.0 * x for x in info["dir"]]) if k >= info["near_from"] else (0.0, 0.0, 0.0)
             out.append((n_, (sk[n_][0], [sk[n_][1][i] + h[i] for i in range(3)])))
+    I3, Z3 = [[1, 0, 0], [0, 1, 0], [0, 0, 1]], [0.0, 0.0, 0.0]
+    Dh = _delta_fn(info, I3, Z3, I3, Z3, info["k_hip"], Xh, eh)
+    Da = _delta_fn(info, I3, Z3, I3, Z3, info["k_ads"], Xa, ea)
+    sh0, sa0 = Dh(info["lo"]), Da(info["lo"])
+    for gi, cen in info.get("solo", {}).items():  # leaf bone: its ADS linear part, frozen on its parent in ADS
+        g = bones[gi]["name"]
+        if g not in sk:
+            continue
+        Rb, bb = sk[g]
+        par = bones[gi]["parent"]
+        ps = sh0 if par in info["axes"] else Z3
+        dh, da = Dh(cen), Da(cen)
+        lin = [(da[i] - sa0[i]) - (dh[i] - sh0[i]) for i in range(3)]
+        o = _mv(tw_rot, [dh[i] - ps[i] + k * lin[i] for i in range(3)])
+        out.append((g, (Rb, [bb[i] + o[i] for i in range(3)])))
     extra = [0.0, 0.0, 0.0]
     if sh is not None:
         extra = _mv(ra, [sa[i] - sh[i] for i in range(3)])
     return out, extra
+
+
+def ap9_keep(ap9, keep):
+    """BO3 skeleton budget: of AP9's bones keep the tags and the arm roots (J_ bones whose parent isn't J_, plus
+    every ancestor of a kept bone). The BO3 arms are hidden from the shoulders; their other bones follow."""
+    bs = ap9["bones"]
+    is_j = lambda i: bs[i]["name"].upper().startswith("J_")
+    need = {i for i in keep if not is_j(i) or bs[i]["parent"] < 0 or not is_j(bs[i]["parent"])}
+    for i in list(need):
+        p = bs[i]["parent"]
+        while p >= 0 and p not in need:
+            need.add(p); p = bs[p]["parent"]
+    return [i for i in keep if i in need]
+
+
+def ap9_skeleton_keep(ap9, prune=True):
+    """the AP9 bones rust_viewmodel's skeleton keeps: tag_weapon and everything not under it (its gun tags go),
+    pruned to tags + arm roots for the bone budget"""
+    bs = ap9["bones"]
+    tw = [b["name"] for b in bs].index("tag_weapon")
+
+    def under_weapon(i):
+        while i >= 0:
+            if i == tw:
+                return True
+            i = bs[i]["parent"]
+        return False
+    keep = [i for i in range(len(bs)) if i == tw or not under_weapon(i)]
+    return ap9_keep(ap9, keep) if prune else keep
