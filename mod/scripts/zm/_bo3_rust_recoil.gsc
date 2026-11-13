@@ -126,8 +126,8 @@ function kick( r, pattern, shot, weapon )
 	}
 	else
 	{
-		pitch = RandomFloatRange( r[ R_PITCH_MIN ], r[ R_PITCH_MAX ] );
-		yaw = RandomFloatRange( r[ R_YAW_MIN ], r[ R_YAW_MAX ] );
+		pitch = rr( r[ R_PITCH_MIN ], r[ R_PITCH_MAX ] );
+		yaw = rr( r[ R_YAW_MIN ], r[ R_YAW_MAX ] );
 	}
 
 	scale = bo3_rust_attach::recoil_scale( weapon );	// Rust attachments (muzzle brake, ...)
@@ -164,4 +164,14 @@ function kick( r, pattern, shot, weapon )
 			wait BO3R_FRAME;
 		}
 	}
+}
+
+// RandomFloatRange throws when max <= min (Rust recoil rows with min == max, e.g. the Minigun)
+function rr( lo, hi )
+{
+	if ( hi > lo )
+	{
+		return RandomFloatRange( lo, hi );
+	}
+	return lo;
 }
