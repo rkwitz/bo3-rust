@@ -70,13 +70,14 @@
 #define P_SPEED_SPREAD		28	// in/s, Rust projectileVelocitySpread (+-)
 #define P_PELLET_SCALES		29	// array: Rust spreadScalar curve at pellet index / numProjectiles
 #define P_BULLET			30	// 1 = a gun bullet: no model, hurts on arrival, gone on any hit
-#define BO3R_LOG_SHOTS		12	// shots per session written to the bo3-rust log
+#define BO3R_LOG_SHOTS		40	// shots per session written to the bo3-rust log
 
 #define BO3R_STEP			0.03125		// Rust's projectile step, 1/32 s
 #define BO3R_FRAME			0.05
 #define BO3R_SERVER_STEP	0.0625		// Rust server FixedUpdate (rockets, grenades: ServerProjectile)
 #define BO3R_VISUAL_BLEND	0.2			// s for the drawn arrow to move from the muzzle onto the eye-line path
 #define BO3R_HEAD_RADIUS	7.0
+#define BO3R_BODY_RADIUS	10.0		// in, zombie body capsule (feet to neck) for script hits
 #define BO3R_MAX_STUCK		32
 
 REGISTER_SYSTEM( "bo3_rust_projectile", &__init__, undefined )
@@ -312,7 +313,7 @@ function fly( p, weapon, muzzle, missile )
 				vel = vel + gravity * step;
 			}
 			next = pos + vel * step;
-			tr = BulletTrace( pos, next, true, self );
+			tr = self trace_step( pos, next, missile );
 			// the engine projectile is still at the muzzle for a frame: never hit it
 			if ( tr[ "fraction" ] < 1.0 && !( isdefined( missile ) && isdefined( tr[ "entity" ] ) && tr[ "entity" ] == missile ) )
 			{
@@ -442,6 +443,8 @@ function fly_bullet( p, weapon, pos, vel, missile, shot, pellet )
 		drag = 0.0;
 	}
 	from = pos;
+	near = undefined;	// closest pass to a zombie head (for the shot log)
+	near_dz = 0.0;
 	travelled = 0.0;
 	t = 0.0;
 	frame_end = 0.0;
@@ -452,7 +455,12 @@ function fly_bullet( p, weapon, pos, vel, missile, shot, pellet )
 		while ( t < frame_end )
 		{
 			next = pos + vel * BO3R_STEP;
-			tr = BulletTrace( pos, next, true, self );
+			tr = self trace_step( pos, next, missile );
+			if ( isdefined( tr[ "bo3_rust_near" ] ) && ( !isdefined( near ) || tr[ "bo3_rust_near" ] < near ) )
+			{
+				near = tr[ "bo3_rust_near" ];
+				near_dz = tr[ "bo3_rust_near_dz" ];
+			}
 			if ( tr[ "fraction" ] < 1.0 && !( isdefined( missile ) && isdefined( tr[ "entity" ] ) && tr[ "entity" ] == missile ) )
 			{
 				travelled += Distance( pos, tr[ "position" ] );
@@ -474,7 +482,7 @@ function fly_bullet( p, weapon, pos, vel, missile, shot, pellet )
 				if ( isdefined( ent ) && self is_enemy( ent ) )
 				{
 					what = "enemy " + what;
-					loc = hit_location( ent, tr[ "position" ] );
+					loc = hit_loc( tr, ent );
 					dmg = damage_at( p, travelled, 0.0 );
 					if ( loc == "head" )
 					{
@@ -493,7 +501,7 @@ function fly_bullet( p, weapon, pos, vel, missile, shot, pellet )
 				}
 				if ( shot <= BO3R_LOG_SHOTS && pellet < 3 )
 				{
-					bo3_rust_log::log( "bullet " + shot + "." + pellet + " hit " + what + " at " + Int( travelled / 39.37 ) + " m after " + ( t + tr[ "fraction" ] * BO3R_STEP ) + " s" );
+					bo3_rust_log::log( "bullet " + shot + "." + pellet + " hit " + what + " at " + Int( travelled / 39.37 ) + " m after " + ( t + tr[ "fraction" ] * BO3R_STEP ) + " s" + miss_text( near, near_dz ) );
 				}
 				return;
 			}
@@ -507,8 +515,162 @@ function fly_bullet( p, weapon, pos, vel, missile, shot, pellet )
 	}
 	if ( shot <= BO3R_LOG_SHOTS && pellet < 3 )
 	{
-		bo3_rust_log::log( "bullet " + shot + "." + pellet + " hit nothing in " + p[ P_LIFE ] + " s (" + Int( travelled / 39.37 ) + " m)" );
+		bo3_rust_log::log( "bullet " + shot + "." + pellet + " hit nothing in " + p[ P_LIFE ] + " s (" + Int( travelled / 39.37 ) + " m)" + miss_text( near, near_dz ) );
 	}
+}
+
+// One flight step a -> b. BulletTrace for the world; zombies are tested here as a capsule (feet to neck) plus a
+// head sphere, because at the test dummies BulletTrace returned a dead, classless entity ("noclass ... hp 0")
+// instead of the zombie and AK bullets flew straight through. Returns a BulletTrace-style array, plus
+// "bo3_rust_loc" ("head" / "torso_upper") on a zombie hit and "bo3_rust_near" / "bo3_rust_near_dz" (in) for the
+// closest pass to a zombie head (shot log).
+function trace_step( a, b, missile )
+{
+	tr = BulletTrace( a, b, false, self );
+	if ( tr[ "fraction" ] < 1.0 && isdefined( tr[ "entity" ] ) )
+	{
+		e = tr[ "entity" ];
+		if ( ( isdefined( missile ) && e == missile ) || ( !IsPlayer( e ) && isdefined( e.team ) && !( self is_enemy( e ) ) ) )
+		{
+			tr[ "fraction" ] = 1.0;
+			tr[ "position" ] = b;
+			tr[ "entity" ] = undefined;
+		}
+	}
+	seg = b - a;
+	len = Length( seg );
+	if ( len <= 0 )
+	{
+		return tr;
+	}
+	mid = a + seg * 0.5;
+	best = tr[ "fraction" ];
+	hit = undefined;
+	loc = undefined;
+	team = "axis";
+	if ( isdefined( level.zombie_team ) )
+	{
+		team = level.zombie_team;
+	}
+	foreach ( z in GetAITeamArray( team ) )
+	{
+		if ( !isdefined( z ) || !IsAlive( z ) || Distance( mid, z.origin ) > len * 0.5 + 120 )
+		{
+			continue;
+		}
+		head = z GetTagOrigin( "j_head" );
+		if ( !isdefined( head ) )
+		{
+			head = z.origin + ( 0, 0, 64 );
+		}
+		s = clamp01( VectorDot( head - a, seg ) / ( len * len ) );
+		closest = a + seg * s;
+		d = Distance( closest, head );
+		if ( !isdefined( tr[ "bo3_rust_near" ] ) || d < tr[ "bo3_rust_near" ] )
+		{
+			tr[ "bo3_rust_near" ] = d;
+			tr[ "bo3_rust_near_dz" ] = closest[2] - head[2];
+		}
+		if ( d <= BO3R_HEAD_RADIUS && s < best )
+		{
+			best = s;
+			hit = z;
+			loc = "head";
+		}
+		foot = z.origin + ( 0, 0, 4 );
+		neck = head - ( 0, 0, 8 );
+		s = seg_capsule( a, seg, foot, neck - foot, BO3R_BODY_RADIUS );
+		if ( s >= 0 && s < best )
+		{
+			best = s;
+			hit = z;
+			loc = "torso_upper";
+		}
+	}
+	if ( isdefined( hit ) )
+	{
+		tr[ "fraction" ] = best;
+		tr[ "position" ] = a + seg * best;
+		tr[ "entity" ] = hit;
+		tr[ "bo3_rust_loc" ] = loc;
+	}
+	return tr;
+}
+
+// Fraction along segment p1 + d1 * s where it passes within radius of segment p2 + d2 * t, or -1 (closest points
+// of two segments, Ericson, Real-Time Collision Detection 5.1.9).
+function seg_capsule( p1, d1, p2, d2, radius )
+{
+	r = p1 - p2;
+	aa = VectorDot( d1, d1 );
+	e = VectorDot( d2, d2 );
+	f = VectorDot( d2, r );
+	c = VectorDot( d1, r );
+	b = VectorDot( d1, d2 );
+	if ( aa <= 0.0001 || e <= 0.0001 )
+	{
+		return -1;
+	}
+	denom = aa * e - b * b;
+	s = 0.0;
+	if ( denom > 0.0001 )
+	{
+		s = clamp01( ( b * f - c * e ) / denom );
+	}
+	t = ( b * s + f ) / e;
+	if ( t < 0 )
+	{
+		t = 0.0;
+		s = clamp01( ( 0 - c ) / aa );
+	}
+	else if ( t > 1 )
+	{
+		t = 1.0;
+		s = clamp01( ( b - c ) / aa );
+	}
+	if ( Distance( p1 + d1 * s, p2 + d2 * t ) > radius )
+	{
+		return -1;
+	}
+	return s;
+}
+
+function clamp01( v )
+{
+	if ( v < 0 )
+	{
+		return 0.0;
+	}
+	if ( v > 1 )
+	{
+		return 1.0;
+	}
+	return v;
+}
+
+function hit_loc( tr, ent )
+{
+	if ( isdefined( tr[ "bo3_rust_loc" ] ) )
+	{
+		return tr[ "bo3_rust_loc" ];
+	}
+	return hit_location( ent, tr[ "position" ] );
+}
+
+// ", closest zombie head 12 cm away, 10 cm above it" for the shot log
+function miss_text( near, near_dz )
+{
+	if ( !isdefined( near ) )
+	{
+		return "";
+	}
+	where = "above";
+	if ( near_dz < 0 )
+	{
+		where = "below";
+		near_dz = 0 - near_dz;
+	}
+	return ", closest zombie head " + Int( near * 2.54 ) + " cm away, " + Int( near_dz * 2.54 ) + " cm " + where + " it";
 }
 
 function impact( p, weapon, arrow, tr, from, vel, travelled, draw )
@@ -520,7 +682,7 @@ function impact( p, weapon, arrow, tr, from, vel, travelled, draw )
 
 	if ( isdefined( ent ) && self is_enemy( ent ) )
 	{
-		loc = hit_location( ent, hit );
+		loc = hit_loc( tr, ent );
 		dmg = damage_at( p, travelled, draw );
 		if ( loc == "head" )
 		{
@@ -618,6 +780,10 @@ function explode( p, weapon, arrow, at )
 			z DoDamage( dmg, at, self, self, "none", "MOD_PROJECTILE_SPLASH", 0, weapon );
 			hits++;
 		}
+	}
+	if ( hits > 0 && bo3_rust_hitsounds::enabled() )
+	{
+		bo3_rust_hitsounds::play( self, "bo3_rust_hit_marker", false );
 	}
 	if ( isdefined( level.bo3_rust_shots ) && level.bo3_rust_shots <= BO3R_LOG_SHOTS )
 	{
