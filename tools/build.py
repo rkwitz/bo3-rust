@@ -543,6 +543,38 @@ def mesh_slots(ref: Path, kind: str) -> dict:
     return (data.get("materials_by_mesh") or {}).get(kind) or {}
 
 
+def write_2d_materials(stage: Path, mod_name: str, items: list[tuple[str, Path]], gdt_name: str = "rust_ui") -> list[str]:
+    """Generic HUD/2D materials (no callers yet; kept for Rust scope overlays). items: [(name, png)] -> images/ui/<name>.tif,
+    source_data/<gdt_name>.gdt with mtl_<name> (materialType "2d_blend": a material type names a techsetdef in
+    share/raw/techsetdefs_stable/2d, plain "2d" does not exist) + i_<name>. Returns the zone lines."""
+    from PIL import Image
+    img_dir = stage / "images" / "ui"
+    img_dir.mkdir(parents=True, exist_ok=True)
+    entries, zone = [], []
+    for name, png in items:
+        Image.open(png).convert("RGBA").save(img_dir / f"{name}.tif", compression="tiff_lzw")
+        image = {"arabicUnsafe": "0", "baseImage": f"mods\\\\{mod_name}\\\\images\\\\ui\\\\{name}.tif",
+                 "clampU": "1", "clampV": "1", "colorSRGB": "0", "compressionMethod": "uncompressed",
+                 "coreSemantic": "sRGB3chAlpha", "doNotResize": "1", "forceStreaming": "0", "fromAlpha": "0",
+                 "germanUnsafe": "0", "glossVarianceScale": "1", "himipStreaming": "0", "imageType": "Texture",
+                 "japaneseUnsafe": "0", "legallyApproved": "0", "matureContent": "0", "mipBase": "1", "mipMask": "",
+                 "mipMode": "Average", "mipNorm": "0", "noMipMaps": "1", "noPicMip": "1", "premulAlpha": "0",
+                 "semantic": "2d", "streamable": "0", "textureAtlasColumnCount": "1", "textureAtlasRowCount": "1",
+                 "type": "image", "compositeType": ""}
+        for k in ("compositeChannel", "compositeImage", "compositeSample"):
+            for i in range(1, 5):
+                image[f"{k}{i}"] = ""
+        material = {"materialCategory": "2D", "materialType": "2d_blend", "template": "material.template",
+                    "colorMap": f"i_{name}", "usage": "<not in editor>", "surfaceType": "<none>", "type": "material"}
+        entries += [(f"mtl_{name}", "material.gdf", material), (f"i_{name}", "image.gdf", image)]
+        zone.append(f"material,mtl_{name}")
+    if entries:
+        gdir = stage / "source_data"
+        gdir.mkdir(parents=True, exist_ok=True)
+        (gdir / f"{gdt_name}.gdt").write_text(gdt_text(entries), encoding="latin-1", newline="")
+    return zone
+
+
 def recoil_values(r: dict) -> list[float]:
     """One Rust RecoilProperties -> [pitch_min, pitch_max, yaw_min, yaw_max, time_to_take, ads_scale, movement_penalty].
     Rust degrees: negative pitch is up, positive yaw is right. A gun with no RecoilProperties (Eoka) kicks 0."""
