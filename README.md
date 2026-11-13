@@ -26,7 +26,7 @@ Separate from the pack, each behind its own toggle ([SETUP.md](SETUP.md#toggles)
 | Extra | Toggle |
 | --- | --- |
 | No Gobblegums: every gum machine is switched off and hidden ([docs/BO2_FEEL.md](docs/BO2_FEEL.md)) | `bo3_rust_gums 1` keeps them |
-| Rust centre-dot crosshair instead of BO3's | `bo3_rust_crosshair 0` turns it off |
+| No crosshair (Rust has none); BO3's is hidden | - |
 | Hold right mouse to aim, like Rust | set by the mod's `zm_mod.cfg` |
 | Test map `zm_rust_test`: every Rust gun on a wall, the box, stationary target zombies ([testmap/](testmap/README.md)) | built separately |
 

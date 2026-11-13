@@ -22,11 +22,8 @@ function rust_wall_map()
 
 function remap( spawns )
 {
-	// Rust crosshair everywhere: hide BO3's own (the server script draws Rust's dot)
-	if ( GetDvarString( "bo3_rust_crosshair" ) != "0" )
-	{
-		SetDvar( "cg_drawCrosshair", "0" );
-	}
+	// no crosshair, like Rust: hide BO3's own
+	SetDvar( "cg_drawCrosshair", "0" );
 	spawns = drop_unbuilt( spawns );
 	if ( ToLower( GetDvarString( "bo3_rust_walls" ) ) == "bo3" )
 	{

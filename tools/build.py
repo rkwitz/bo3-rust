@@ -521,44 +521,6 @@ def mesh_slots(ref: Path, kind: str) -> dict:
     return (data.get("materials_by_mesh") or {}).get(kind) or {}
 
 
-def build_ui(stage: Path, mod_name: str) -> list[str]:
-    """Rust's default crosshair (assets/content/ui/gameui/crosshairs/default.png, exported to
-    reference/rust/ui/crosshair_default.png) as a 2D material for the HUD dot. Without the export a plain round dot
-    is drawn instead, so the build never needs the game file. Returns the zone lines."""
-    from PIL import Image, ImageDraw
-    src = REPO / "reference" / "rust" / "ui" / "crosshair_default.png"
-    if src.exists():
-        im = Image.open(src).convert("RGBA")
-        print(f"   {src.relative_to(REPO)} ({im.size[0]}x{im.size[1]})")
-    else:
-        im = Image.new("RGBA", (32, 32), (255, 255, 255, 0))
-        ImageDraw.Draw(im).ellipse((2, 2, 29, 29), fill=(255, 255, 255, 255))
-        print("   reference/rust/ui/crosshair_default.png missing: using a drawn round dot")
-    img_dir = stage / "images" / "ui"; img_dir.mkdir(parents=True, exist_ok=True)
-    im.save(img_dir / "rust_crosshair_dot.tif", compression="tiff_lzw")
-    image = {"arabicUnsafe": "0", "baseImage": f"mods\\\\{mod_name}\\\\images\\\\ui\\\\rust_crosshair_dot.tif",
-             "clampU": "1", "clampV": "1", "colorSRGB": "0", "compressionMethod": "uncompressed",
-             "coreSemantic": "sRGB3chAlpha", "doNotResize": "1", "forceStreaming": "0", "fromAlpha": "0",
-             "germanUnsafe": "0", "glossVarianceScale": "1", "himipStreaming": "0", "imageType": "Texture",
-             "japaneseUnsafe": "0", "legallyApproved": "0", "matureContent": "0", "mipBase": "1", "mipMask": "",
-             "mipMode": "Average", "mipNorm": "0", "noMipMaps": "1", "noPicMip": "1", "premulAlpha": "0",
-             "semantic": "2d", "streamable": "0", "textureAtlasColumnCount": "1", "textureAtlasRowCount": "1",
-             "type": "image"}
-    for k in ("compositeChannel", "compositeImage", "compositeSample"):
-        for i in range(1, 5):
-            image[f"{k}{i}"] = ""
-    image["compositeType"] = ""
-    material = {"materialCategory": "2D", "materialType": "2d_blend", "template": "material.template",
-                "colorMap": "i_rust_crosshair_dot", "usage": "<not in editor>", "surfaceType": "<none>",
-                "type": "material"}
-    gdir = stage / "source_data"; gdir.mkdir(parents=True, exist_ok=True)
-    (gdir / "rust_ui.gdt").write_text(gdt_text([("mtl_rust_crosshair_dot", "material.gdf", material),
-                                                ("i_rust_crosshair_dot", "image.gdf", image)]),
-                                      encoding="latin-1", newline="")
-    return ["material,mtl_rust_crosshair_dot"]
-
-
-
 def recoil_values(r: dict) -> list[float]:
     """One Rust RecoilProperties -> [pitch_min, pitch_max, yaw_min, yaw_max, time_to_take, ads_scale, movement_penalty].
     Rust degrees: negative pitch is up, positive yaw is right. A gun with no RecoilProperties (Eoka) kicks 0."""
@@ -1045,16 +1007,9 @@ def main() -> int:
     print("\n[sounds] Rust hit marker / headshot")
     build_fx_sounds(bo3, stage, mod_name)
 
-    print("\n[ui] Rust crosshair")
-    ui_zone = build_ui(stage, mod_name)
-
     for sub in ("zone_source", "scripts", "gamedata", "sound", "english"):
         if (MOD_SRC / sub).is_dir():
             shutil.copytree(MOD_SRC / sub, stage / sub, dirs_exist_ok=True)
-    zm_zone = stage / "zone_source" / "zm_mod.zone"
-    if zm_zone.exists() and ui_zone:
-        zm_zone.write_text(zm_zone.read_text(encoding="latin-1").rstrip("\r\n") + "\n" + "\n".join(ui_zone) + "\n",
-                           encoding="latin-1", newline="")
     for cfg in MOD_SRC.glob("*.cfg"):  # e.g. zm_mod.cfg: packed into core_mod and run when the mod loads
         shutil.copy2(cfg, stage / cfg.name)
 

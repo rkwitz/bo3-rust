@@ -135,7 +135,6 @@ Set them on the launch line (`+set <dvar> <value>`) or in the console (`~`) whil
 | Dvar | Values (default first) | What it does | When it applies |
 | --- | --- | --- | --- |
 | `bo3_rust_gums` | empty / `1` | Gobblegum machines are switched off and hidden; `1` keeps them (stock BO3) | at map load |
-| `bo3_rust_crosshair` | `1` / `0` | Rust centre-dot crosshair (BO3's own crosshair is off) | live |
 
 The mod's `zm_mod.cfg` also binds right mouse to hold-to-aim, like Rust.
 
