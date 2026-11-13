@@ -138,6 +138,13 @@ def base_mesh(n: str) -> str:
     return re.sub(r"_(LOD\d+|HIGH)$", "", n)
 
 
+def gun_root_bone(paths: list[str]) -> str:
+    """The gun/tool's own root bone in a viewmodel Avatar: a top-level bone with children that isn't the arm rig
+    (pelvis). Meshes (boneknife_mesh) are top level too, but have no children."""
+    tops = [p for p in paths if "/" not in p and p != "pelvis" and any(q.startswith(p + "/") for q in paths)]
+    return tops[0] if tops else "joint14"
+
+
 def pick_clip(ref: Path, clips: list[dict], vname: str, *names: str) -> str | None:
     """First of `names` that exists for this gun's own viewmodel FBX. Returns the clip name, or 'name @pathid' when
     several clips share the name (skins), so the build loads the right file."""
@@ -206,6 +213,12 @@ def draft(name: str, wmap: dict, template: dict) -> tuple[dict, list[str]]:
     body_bone = (rig.get("aim_point") or {}).get("bone") or "joint14"
     bone_paths = avatar_bones(ref, vname)
     bones = sorted({p.split("/")[-1] for p in bone_paths})
+    if bones and body_bone not in bones:
+        # the aim point hangs off a prefab node that isn't an armature bone (Combat Knife: v_boneknife); the gun body
+        # is then the rig's own root bone (_Root_Boneknife, axe_bone, machete_root)
+        root = gun_root_bone(bone_paths)
+        notes.append(f"CHECK aim point node {body_bone} isn't a bone; gun_body_bone = rig root {root}")
+        body_bone = root
     if not bones:
         notes.append(f"BLOCKER no {vname}Avatar in anims/ (the Rust anims can't be retargeted)")
 
