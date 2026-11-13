@@ -20,7 +20,6 @@ REPO = Path(__file__).resolve().parent.parent
 MODS = REPO / "reference" / "rust" / "_mods"
 RUST_TO_MOD = {"smallscope": "smallscope", "8xscope": "scope8x"}  # scope_materials.json key -> our mod id
 MAX_H = 1024
-ASPECT = 16 / 9  # the overlay is square, so it's padded with black to the screen shape BO3 stretches it over
 
 
 def _overlays() -> dict[str, str]:
@@ -56,7 +55,7 @@ def au_fields(mid: str) -> dict:
 
 
 def items(stage: Path) -> list[tuple[str, Path]]:
-    """[(name, padded png)] for write_2d_materials: the Rust overlay centred on a 16:9 black frame."""
+    """[(name, png)] for write_2d_materials: Rust's overlay as is (square, alpha kept), at most MAX_H tall."""
     from PIL import Image
     out = []
     for mid, tex in sorted(_overlays().items()):
@@ -65,12 +64,13 @@ def items(stage: Path) -> list[tuple[str, Path]]:
             print(f"   scope overlay {tex} ({mid}): PNG not found under {MODS / 'textures'}; skipped")
             continue
         im = Image.open(src).convert("RGBA")
-        if im.height > MAX_H:  # the 2D image is uncompressed: 2048 tall would be ~30 MB at 16:9
+        if im.height > MAX_H:  # the 2D image is uncompressed: 2048x2048 RGBA is 16 MB
             im = im.resize((round(im.width * MAX_H / im.height), MAX_H), Image.LANCZOS)
-        h = im.height
-        w = int(round(h * ASPECT))
-        frame = Image.new("RGBA", (w, h), (0, 0, 0, 255))
-        frame.alpha_composite(im, ((w - im.width) // 2, 0))
+        # Square, transparent centre kept as is. (2026-11-13: padding it to 16:9 by compositing onto black made the
+        # whole picture opaque, so the screen went black, and BO3 draws the overlay square, so the 16:9 frame came
+        # out squeezed and "too tall".)
+        frame = im
+        w, h = im.size
         dst = stage / "images" / "_rustatt_src" / f"rust_{tex}.png"
         dst.parent.mkdir(parents=True, exist_ok=True)
         frame.save(dst)
