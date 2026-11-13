@@ -469,7 +469,42 @@ def _reticle_material(mid, stage, mod_name, clone, gdt_path) -> str | None:
     return name
 
 
-def _build_model(mid, spec, prefab, mount_x, bone_pose, depth, material, out: Path, xbin, reticle_mtl=None):
+def _body_bone(vm):
+    """The bone carrying most of the gun's (non-hands) skin weight in the BO3 viewmodel: what the gun body follows."""
+    hands = {i for i, m in enumerate(vm["materials"]) if "hands" in m["name"].lower()}
+    used = {c["vert"] for f in vm["faces"] if f["material"] not in hands for c in f["corners"]}
+    verts = {v.get("index", i): v for i, v in enumerate(vm["verts"])}
+    acc = {}
+    for vi in used:
+        for bi, wt in verts[vi]["weights"]:
+            acc[bi] = acc.get(bi, 0.0) + wt
+    return vm["bones"][max(acc, key=acc.get)] if acc else None
+
+
+def _rebase(model, src, dst):
+    """Re-express a rigid model baked in src's bind frame in dst's bind frame (BO3 model space, inches)."""
+    rs = [[src["x"][i], src["y"][i], src["z"][i]] for i in range(3)]
+    rd = [[dst["x"][i], dst["y"][i], dst["z"][i]] for i in range(3)]
+    ts, td = list(src["offset"]), list(dst["offset"])
+    def point(q):
+        w = _mv(rs, list(q))
+        return tuple(_mv(_tr(rd), [w[i] + ts[i] - td[i] for i in range(3)]))
+    def vec(d):
+        return tuple(_mv(_tr(rd), _mv(rs, list(d))))
+    for v in model["verts"]:
+        v["offset"] = point(v["offset"])
+    for f in model["faces"]:
+        for c in f["corners"]:
+            if c.get("normal"):
+                c["normal"] = vec(c["normal"])
+    for b in model["bones"][1:]:
+        b["offset"] = point(b["offset"])
+        for k in ("x", "y", "z"):
+            b[k] = vec(b[k])
+
+
+def _build_model(mid, spec, prefab, mount_x, bone_pose, depth, material, out: Path, xbin, reticle_mtl=None,
+                 body_pose=None):
     """Write the mod's mesh in the BO3 bone frame. Returns (verts, faces, size_cm) or None."""
     nodes = _mesh_nodes(prefab, spec)
     if not nodes:
@@ -546,18 +581,21 @@ def _build_model(mid, spec, prefab, mount_x, bone_pose, depth, material, out: Pa
         vv["index"] = i
     if not model["faces"]:
         return None
+    pre = [v["offset"] for v in model["verts"]]  # mount-frame offsets, for the size/along report below
+    if body_pose and body_pose["name"] != bone_pose["name"]:
+        _rebase(model, bone_pose, body_pose)
     errs = xbin.check_xmodel(model)
     if errs:
         REPORT.append(f"   {mid}: model check failed: {'; '.join(errs)}")
         return None
     out.parent.mkdir(parents=True, exist_ok=True)
-    xbin.write_xmodel_bin(model, out, comment=f"bo3-rust: Rust {spec['prefab']} -> {out.name} tag={bone_pose['name']}")
+    xbin.write_xmodel_bin(model, out, comment=f"bo3-rust: Rust {spec['prefab']} -> {out.name} tag={(body_pose or bone_pose)['name']}")
     ext = [max(p[i] for p in local_pts) - min(p[i] for p in local_pts) for i in range(3)]
     # along the mount's forward axis (Unity +z of the mount = BO3 +x of it): how far the model reaches behind/ahead
     mt = [c * INCH for c in _u2b(mount_x[1])]
     fwd = [c * INCH for c in _u2b(_mv(mount_x[0], [0.0, 0.0, 1.0]))]
     fl = math.sqrt(sum(c * c for c in fwd)) or 1.0
-    along = [sum((v["offset"][i] - mt[i]) * fwd[i] / fl for i in range(3)) for v in model["verts"]]
+    along = [sum((v["offset"][i] - mt[i]) * fwd[i] / fl for i in range(3)) for v in [{"offset": o} for o in pre]]
     return len(model["verts"]), len(model["faces"]), max(ext) * 100.0, (min(along), max(along))
 
 
@@ -576,7 +614,10 @@ def build(cfg: dict, w: dict, stage: Path, mod_name: str, xdir: Path, mgdt: dict
               "no Rust-rigged viewmodel" if not ra else f"{view.name} not built"
         print(f"   attachment models: skipped ({why})")
         return {}
-    bones = {b["name"].lower(): b for b in xbin.read_xmodel(view)["bones"]}
+    vm = xbin.read_xmodel(view)
+    bones = {b["name"].lower(): b for b in vm["bones"]}
+    body = _body_bone(vm)  # fix8: every mod is tagged to the bone the gun body is skinned to
+    print(f"   attachment models: tagged to {body['name'] if body else 'their mount bones'} (gun body bone)")
     # the projection bake (rust_viewmodel projection_k) also scales the gun in view depth about the eye; the mod's
     # bone-local mesh needs the same factor or it comes out 1/k deeper than the gun
     depth = float(ra.get("depth_squash", 1.0)) * float(w.get("_projection_k") or 1.0)
@@ -610,7 +651,7 @@ def build(cfg: dict, w: dict, stage: Path, mod_name: str, xdir: Path, mgdt: dict
         xname = f"{name}_att_{mid}_view"
         xfile = stage / "model_export" / name / f"{xname}.xmodel_bin"
         reticle = _reticle_material(mid, stage, mod_name, clone, gdt_path)
-        got = _build_model(mid, spec, prefab, mount_x, bone, depth, material, xfile, xbin, reticle)
+        got = _build_model(mid, spec, prefab, mount_x, bone, depth, material, xfile, xbin, reticle, body)
         if not got:
             continue
         nv, nf, size, (back, ahead) = got
@@ -619,12 +660,12 @@ def build(cfg: dict, w: dict, stage: Path, mod_name: str, xdir: Path, mgdt: dict
         # (no direction check: some guns' mounts point their axis elsewhere, e.g. the Bolt Action's rifle_ROOT, and the
         # 2026-11-12 previews showed every muzzle mod correctly on the barrel end anyway)
         REPORT.append(f"   {mid}: on {mname} under {bone['name']}, {size:.1f} cm, {back:+.1f} to {ahead:+.1f} in along the "
-                      f"mount, {nv} verts {nf} tris -> {xname}{warn}")
+                      f"mount, {nv} verts {nf} tris -> {xname} on tag {(body or bone)['name']}{warn}")
         rel = f"..\\mods\\{mod_name}\\model_export\\{name}\\{xfile.name}"
         ENTRIES[xname] = (xname, "xmodel.gdf", clone(mgdt, w["base"]["model_entry"],
                                                       {"filename": gdt_path(rel), "type": "rigid"}, "attachment xmodel"))
         out_fields[mid] = {"attachment0_ViewModel_model0": xname, "attachment0_ViewModelADS_model0": xname,
-                           "attachment0_ViewModelTag_model0": bone["name"]}
+                           "attachment0_ViewModelTag_model0": (body or bone)["name"]}
     print(f"   attachment models: {len(out_fields)} of {len(attachments.allowed(cfg, w['rust_weapon']))}")
     for line in REPORT:
         print(line)
