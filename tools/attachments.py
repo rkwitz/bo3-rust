@@ -202,7 +202,7 @@ def variant(cfg: dict, bo3_name: str, weapon_class: str) -> str | None:
 def gun_allowed(cfg: dict, w: dict) -> list[str]:
     """allowed() for one of our guns, minus mods whose attachment asset the Mod Tools don't have."""
     cls = w.get("fields", {}).get("weaponClass", "rifle")
-    skip = set(w.get("attachments_exclude") or [])  # per gun, mod ids (weapon JSON "attachments_exclude")
+    skip = set(w.get("attachments_exclude") or [])  # per-gun opt-out in mod/weapons/<gun>.json
     return [m for m in allowed(cfg, w["rust_weapon"]) if m not in skip and variant(cfg, cfg["mods"][m]["bo3"], cls)]
 
 
@@ -227,7 +227,7 @@ def au_entries(cfg: dict, w: dict, au_none: dict, weapon_fields: dict) -> list[t
         if m.get("laser"):
             f.update(LASER)
         if att == "dualoptic":
-            f["altWeapon"] = f"dualoptic_{name}"  # the linker appends "_zm" here (dualoptic_rust_ak -> dualoptic_rust_ak_zm)
+            f["altWeapon"] = f"dualoptic_{name}"  # short name: the linker appends _zm to an au altWeapon (2026-11-12)
             alt = dict(weapon_fields)
             alt.update({"altWeapon": name, "altWeaponAdsOnly": "1", "altWeaponDisableSwitching": "1",
                         "inventoryType": "altmode", "maxAmmo": "0", "sharedAmmo": "1", "startAmmo": "0"})
@@ -338,12 +338,19 @@ def weaponfull_zone(stage: Path, weapons: list[dict], extra: list[str]) -> None:
         return
     print(f"   weaponfull: {len(cfg['_assets'])} stock attachment assets found in the Mod Tools GDTs")
     assets = {w["asset"] for w in weapons if gun_allowed(cfg, w)}
-    assets |= {ln.split(",", 1)[1] for ln in extra if ln.startswith("weapon,")}  # dualoptic_* alt weapons
+    # dualoptic_* alt weapons get NO zone line of their own. Stock does it this way (smg_standard.gdt: the au says
+    # altWeapon "dualoptic_smg_standard", the alt says altWeapon "smg_standard", both short): the linker pulls
+    # the alt in through the au and adds the _zm suffix. Zoning the alt directly made the linker look up its
+    # altWeapon raw ("rust_m4" not in gdtdb, 2026-11-12). Its full name instead broke the game at load: "could not
+    # find altWeapon 'dualoptic_rust_m4_zm' for attachment 'au_rust_m4_dualoptic' on weapon 'none'".
+    alts = {ln.split(",", 1)[1].strip() for ln in extra if ln.startswith("weapon,dualoptic_")}
     for z in sorted((stage / "zone_source").glob("*.zone")):
         raw = z.read_bytes().decode("latin-1")  # keep the zone's own line endings
         nl = "\r\n" if "\r\n" in raw else "\n"
         lines = raw.split(nl)
-        n = 0
+        dropped = [ln for ln in lines if ln.strip().split(",", 1)[-1].strip() in alts and ln.strip().startswith(("weapon,", "weaponfull,"))]
+        lines = [ln for ln in lines if ln not in dropped]
+        n = len(dropped)
         for i, ln in enumerate(lines):
             s = ln.strip()
             if s.startswith("weapon,") and s.split(",", 1)[1].strip() in assets:
@@ -351,7 +358,8 @@ def weaponfull_zone(stage: Path, weapons: list[dict], extra: list[str]) -> None:
                 n += 1
         if n:
             z.write_text(nl.join(lines), encoding="latin-1", newline="")
-            print(f"   {z.name}: {n} gun lines -> weaponfull (attachment variants)")
+            print(f"   {z.name}: {n - len(dropped)} gun lines -> weaponfull (attachment variants), "
+                  f"{len(dropped)} dualoptic alt lines removed (pulled in through their au)")
 
 
 def main() -> int:
