@@ -198,8 +198,7 @@
   "_draft": [
     "CHECK aim point node v_sword isn't a bone; gun_body_bone = rig root _ROOT_sword",
     "PIPELINE one-piece gun: barrel_mesh 'auto' (front slice of the gun; needs the batch 2 patch)",
-    "PIPELINE no 'trigger' bone: alignment needs another anchor",
-    "CHECK no world model FBX; the gun will use the AP9 world model"
+    "PIPELINE no 'trigger' bone: alignment needs another anchor"
   ],
   "melee": {
     "_comment": "build.py: Rust BaseMelee stats -> the row _bo3_rust_melee.gsc reads. strike_event: the fire clip's Rust anim event when the swing lands (fallback strike_fallback x the clip length).",
@@ -234,5 +233,42 @@
         "sword-deploy-3p"
       ]
     }
+  },
+  "worldmodel": {
+    "xmodel": "rust_salvsword_world",
+    "scale": 1.0,
+    "barrel_mesh": "auto",
+    "model_entry": "wpn_t7_smg_ap9_world",
+    "align_to": {
+      "model": "model_export/weapons_t7/ap9_gremlin/wpn_t7_smg_ap9_lod0.XMODEL_BIN",
+      "barrel_material": "mtl_wpn_t7_smg_ap9_barrel",
+      "grip_material": "mtl_wpn_t7_smg_ap9_grip"
+    },
+    "mesh_include": "_LOD0",
+    "objs": [
+      "w_melee_set_wp_6_LOD0"
+    ],
+    "obj_rotate": [
+      [
+        0,
+        1,
+        0
+      ],
+      [
+        1,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        -1
+      ]
+    ],
+    "grip_at_origin": true,
+    "materials": {
+      "w_melee_set_wp_6": "v_melee_set_wp_6"
+    },
+    "_objs": "Rust world mesh (OBJ, metres). obj_rotate rows = BO3 X/Y/Z in OBJ axes: X along the tool's length toward the head, Z along its second-longest extent; checked on side renders (_claude_scratch/melee_pilot/objrot_side.png). grip_at_origin: the OBJ origin (Rust's hold point) goes on the AP9 world model's grip."
   }
 }

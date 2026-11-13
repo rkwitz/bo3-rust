@@ -245,6 +245,9 @@ def build_weapon(w: dict, bo3: Path, mod_name: str, stage: Path, blender: Path) 
         print(f"[{name}] world model -> xmodel_bin (Blender)")
         wref = xbin.read_xmodel(bo3 / wm["align_to"]["model"])
         _, wbmn, wbmx = material_stats(wref, wm["align_to"]["barrel_material"])
+        # melee (Rust OBJ, origin = the grip): put the origin on the stock gun's grip, where the hand holds it
+        wgrip = material_stats(wref, wm["align_to"].get("grip_material", "mtl_wpn_t7_smg_ap9_grip"))[0] \
+            if wm.get("grip_at_origin") else None
         scale = float(wm.get("scale", 0.9))
         wout = xdir / f"{wm['xmodel']}.xmodel_bin"
         wobjs = [str(o) for pat in wm.get("objs", []) for o in sorted(ref.glob(f"meshes/**/{pat} @*.obj"))]
@@ -255,7 +258,8 @@ def build_weapon(w: dict, bo3: Path, mod_name: str, stage: Path, blender: Path) 
                 "out": str(wout), "report": str(xdir / f"{wm['xmodel']}.json"),
                 # OBJ meshes are in metres (39.37 in), the Rust FBXs in Blender units of 1/100 of that
                 "units_per_blender_unit": (39.3701 if wobjs else vm.get("units_per_blender_unit", 3937.0)) * scale,
-                "align": {"muzzle_x": view_report["bones"]["tag_flash"][0] * scale, "bore_z": (wbmn[2] + wbmx[2]) / 2},
+                "align": ({"grip": list(wgrip), "bore_z": wgrip[2]} if wm.get("grip_at_origin") else
+                          {"muzzle_x": view_report["bones"]["tag_flash"][0] * scale, "bore_z": (wbmn[2] + wbmx[2]) / 2}),
                 "mesh_include": wm.get("mesh_include", ".*"), "bone_groups": {}, "fixed_bones": {},
                 "barrel_mesh": wm.get("barrel_mesh", "barrel"), "forward": wm.get("forward"),
                 "materials": {k: f"mtl_{name}_{v}" for k, v in wm["materials"].items()},

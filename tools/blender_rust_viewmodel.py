@@ -175,7 +175,9 @@ def main():
     bmax = [max(p[i] for p in barrel) for i in range(3)]
     bore_y, bore_z = (bmin[1] + bmax[1]) / 2, (bmin[2] + bmax[2]) / 2
     tc = None
-    if "muzzle_x" in al:  # world models: no trigger bone, so place the muzzle
+    if "grip" in al:  # melee world models: the Rust OBJ's origin is where the hand holds it -> the stock grip
+        t = tuple(al["grip"])
+    elif "muzzle_x" in al:  # world models: no trigger bone, so place the muzzle
         t = (al["muzzle_x"] - bmax[0], -bore_y, al["bore_z"] - bore_z)
     else:
         trig = [v["pos"] for p in parts for v in p["verts"] if v["group"] == cfg.get("trigger_group", "trigger")]
