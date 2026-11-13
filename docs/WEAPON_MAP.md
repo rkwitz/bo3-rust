@@ -22,7 +22,7 @@ launcher), then fire rate and feel. A Rust gun only shows up in game once it's b
 | Vesper | `smg_fastfire` | yes | MP5A4 (`rust_mp5`) | yes | Highest fire rate SMG |
 | Pharo | `smg_burst` | box only | Prototype 17 (`rust_p17`) | yes | Fast handgun-class, closest burst feel |
 | Weevil | `smg_capacity` | box only | Custom SMG (`rust_csmg`) | yes | Big-mag SMG |
-| Bootlegger | `smg_sten` | yes | T1 SMG (`rust_t1smg`) | yes | Crude, slower SMG |
+| Bootlegger | `smg_sten` | yes | Thompson (`rust_thompson`) | yes | Crude, slower SMG (T1 SMG removed by Ryan 2026-11-13) |
 | M1927 | `smg_thompson` | yes | Thompson (`rust_thompson`) | yes | Direct match |
 | MP40 | `smg_mp40` | yes | MP5A4 (`rust_mp5`) | yes | German SMG for German SMG |
 | PPSh-41 | `smg_ppsh` | box only | MP5A4 (`rust_mp5`) | yes | Very fast SMG |
@@ -67,7 +67,7 @@ the box picks up a change within a second).
 | `both` | Rust guns and the map's normal BO3 box |
 | `bo3` | The map's normal BO3 box |
 
-Rust guns in the box (when built): Revolver, Python Revolver, M92 Pistol, Prototype 17, High Caliber Revolver, Custom SMG, Thompson, MP5A4, Pump Shotgun, Double Barrel Shotgun, Waterpipe Shotgun, Spas-12 Shotgun, M4 Shotgun, Semi-Automatic Rifle, SKS, M39 Rifle, Assault Rifle, LR-300 Assault Rifle, HMLMG, M249, Bolt Action Rifle, L96 Rifle, Crossbow, Nailgun, Multiple Grenade Launcher, Rocket Launcher, Minigun, T1 SMG, Mini Crossbow, Speargun, Blowpipe.
+Rust guns in the box (when built): Revolver, Python Revolver, M92 Pistol, Prototype 17, High Caliber Revolver, Custom SMG, Thompson, MP5A4, Pump Shotgun, Double Barrel Shotgun, Waterpipe Shotgun, Spas-12 Shotgun, M4 Shotgun, Semi-Automatic Rifle, SKS, M39 Rifle, Assault Rifle, LR-300 Assault Rifle, HMLMG, M249, Bolt Action Rifle, L96 Rifle, Crossbow, Nailgun, Multiple Grenade Launcher, Rocket Launcher, Minigun, Speargun. (Ryan removed the T1 SMG, Mini Crossbow, Blowpipe and all melee, 2026-11-13.)
 
 The Semi-Automatic Pistol is the starting pistol, so it isn't in the box.
 
