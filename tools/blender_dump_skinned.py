@@ -45,11 +45,24 @@ def main():
                     root = root.parent
                 mw = root.matrix_world; nmat = mw.to_3x3().inverted().transposed()
                 gname = {g.index: g.name for g in o.vertex_groups}
+                # rigid part (no vertex groups: the Mini Crossbow's loaded arrows): its vertices are in its own
+                # space, so place it with its own world matrix and weight it fully to the bone it hangs from
+                rigid = None
+                if not o.vertex_groups:
+                    mw = o.matrix_world; nmat = mw.to_3x3().inverted().transposed()
+                    p_ = o
+                    while p_ is not None and rigid is None:
+                        if p_.parent is not None and p_.parent_type == "BONE" and p_.parent_bone:
+                            rigid = p_.parent_bone
+                        p_ = p_.parent
+                    print("RIGID_PART", o.name, "on bone", rigid)
                 verts = []
                 for v in me.vertices:
                     ws = sorted(((gname[g.group], g.weight) for g in v.groups if g.group in gname and g.weight > 1e-4),
                                 key=lambda x: -x[1])[:4]
                     tot = sum(w for _, w in ws) or 1.0
+                    if rigid is not None:
+                        ws, tot = [(rigid, 1.0)], 1.0
                     verts.append({"p": list(mw @ v.co), "w": [[n, w / tot] for n, w in ws]})
                 uvl = me.uv_layers.active.data if me.uv_layers.active else None
                 cn = me.corner_normals
