@@ -259,13 +259,15 @@ def viewmodel_rig(studio: "Studio", scenes: Path, work: Path, src: str, root_go:
         return got.get(got[tid]["m_GameObject"]["m_PathID"], {}).get("m_Name", "")
     def vec(d, k):
         v = d[k]; return [v["x"], v["y"], v["z"]]
-    if len(chain) < 3 or target_id not in got:
+    if len(chain) < 3:
         return None
     root, skel_root = chain[-1], chain[-2]
+    # no IronSights targetPoint (Paddle): Rust's usual melee target, the one nearly every melee viewmodel carries
+    target = vec(got[target_id], "m_LocalPosition") if target_id in got else [0.175, -0.21, 1.0]
     return {"camera_offset": vec(got[skel_root], "m_LocalPosition"),
             "depth_scale": [got[root]["m_LocalScale"]["z"], got[skel_root]["m_LocalScale"]["z"]],
-            "aim_point": {"bone": name(chain[1]), "pos": vec(got[tr_id], "m_LocalPosition"),
-                          "target": vec(got[target_id], "m_LocalPosition")},
+            "aim_point": {"bone": name(chain[1]), "pos": vec(got[tr_id], "m_LocalPosition"), "target": target,
+                          **({} if target_id in got else {"target_default": True})},
             "chain": [name(c) for c in chain]}
 
 
