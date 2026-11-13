@@ -210,14 +210,16 @@ def add_axis(model, bones, bind, c, d, k_hip, k_ads, opts):
             kids = {}
             for b in model["bones"]:
                 kids.setdefault(b["parent"], []).append(b["index"])
-            leaves = sorted((bi for bi in nvert if not kids.get(bi)), key=lambda bi: nvert[bi])
+            # leaves first (finger tips), then the smallest inner bones: those get the rigid shift at hip only
+            leaves = sorted(nvert, key=lambda bi: (bool(kids.get(bi)), nvert[bi]))
             drop = leaves[:len(nvert) - max(room, 0)]
             helped -= set(drop)
             for bi in drop:
                 pts = [v["offset"] for v in verts if any(b_ == bi for b_, _ in v["weights"])]
                 solo[bi] = [sum(p_[j] for p_ in pts) / len(pts) for j in range(3)]
-            if len(nvert) - len(drop) > max(room, 0):
-                print(f"   helper bones: WARNING {len(nvert) - len(drop) - room} bones over the 255-bone skeleton budget")
+            inner = [bi for bi in drop if kids.get(bi)]
+            if inner:
+                print(f"   helper bones: {len(inner)} inner bones over the 255-bone skeleton budget (rigid shift at hip only)")
     lo = [min(v["offset"][j] for v in verts) for j in range(3)]
     hi = [max(v["offset"][j] for v in verts) for j in range(3)]
     span = [(hi[j] - lo[j]) or 1.0 for j in range(3)]
@@ -252,7 +254,8 @@ def add_axis(model, bones, bind, c, d, k_hip, k_ads, opts):
         v["weights"] = [(bi, wt / t) for bi, wt in nw]
         mw = max(mw, len(v["weights"]))
     return {"mode": "axis", "c": list(c), "dir": list(d), "k_hip": k_hip, "k_ads": k_ads, "lo": lo, "span": span,
-            "axes": axes, "solo": solo, "max_weights": mw, "far": {}, "near": near, "split": nsplit, "r": k_ads / k_hip,
+            "axes": axes, "solo": solo, "solo_inner": sorted(bi for bi in solo if any(b_["parent"] == bi for b_ in model["bones"])),
+            "max_weights": mw, "far": {}, "near": near, "split": nsplit, "r": k_ads / k_hip,
             "near_from": float(opts.get("near_from", 0.5)),
             "dmin": 0.0, "dmax": 0.0, "far_amount": 0.0, "torso": 0.0}
 
@@ -384,7 +387,7 @@ def axis_blend_parts(info, bones, sk, ads_delta, k, tw_rot):
     sh0, sa0 = Dh(info["lo"]), Da(info["lo"])
     for gi, cen in info.get("solo", {}).items():  # leaf bone: its ADS linear part, frozen on its parent in ADS
         g = bones[gi]["name"]
-        if g not in sk:
+        if g not in sk or gi in info.get("solo_inner", ()):  # inner bone: writing it would drag its children
             continue
         Rb, bb = sk[g]
         par = bones[gi]["parent"]

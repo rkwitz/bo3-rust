@@ -330,8 +330,10 @@
     "helper_bones": {
       "mode": "axis",
       "weights": 5,
-      "near_clip": "rust"
-    }
+      "near_clip": "rust",
+      "prune_ap9": false
+    },
+    "_helper_bones": "2026-11-13 diagnostic: prune_ap9 false (full AP9 arm skeleton); Ryan saw deformed arms with the pruned v2 skeleton."
   },
   "_draft": [
     "PIPELINE clips pinned as 'name @pathid' (Rust skins reuse the names): build.py's one() must accept an exact file stem",
