@@ -202,7 +202,8 @@ def variant(cfg: dict, bo3_name: str, weapon_class: str) -> str | None:
 def gun_allowed(cfg: dict, w: dict) -> list[str]:
     """allowed() for one of our guns, minus mods whose attachment asset the Mod Tools don't have."""
     cls = w.get("fields", {}).get("weaponClass", "rifle")
-    return [m for m in allowed(cfg, w["rust_weapon"]) if variant(cfg, cfg["mods"][m]["bo3"], cls)]
+    skip = set(w.get("attachments_exclude") or [])  # per gun, mod ids (weapon JSON "attachments_exclude")
+    return [m for m in allowed(cfg, w["rust_weapon"]) if m not in skip and variant(cfg, cfg["mods"][m]["bo3"], cls)]
 
 
 def au_entries(cfg: dict, w: dict, au_none: dict, weapon_fields: dict) -> list[tuple[str, str, dict]]:
@@ -228,9 +229,7 @@ def au_entries(cfg: dict, w: dict, au_none: dict, weapon_fields: dict) -> list[t
         if att == "dualoptic":
             f["altWeapon"] = f"dualoptic_{name}"  # the linker appends "_zm" here (dualoptic_rust_ak -> dualoptic_rust_ak_zm)
             alt = dict(weapon_fields)
-            # the alt weapon's altWeapon is looked up as written: the gun's asset (rust_m4_zm). "rust_m4" only resolved
-            # for old guns through stale gdtdb entries; new guns failed ("Unable to load weapon 'rust_m4'")
-            alt.update({"altWeapon": w["asset"], "altWeaponAdsOnly": "1", "altWeaponDisableSwitching": "1",
+            alt.update({"altWeapon": name, "altWeaponAdsOnly": "1", "altWeaponDisableSwitching": "1",
                         "inventoryType": "altmode", "maxAmmo": "0", "sharedAmmo": "1", "startAmmo": "0"})
             out.append((f"dualoptic_{w['asset']}", "_weapon_", alt))  # gdf filled in by build.py (same as the gun)
         out.append((f"au_{name}_{att}", "attachmentunique.gdf", f))

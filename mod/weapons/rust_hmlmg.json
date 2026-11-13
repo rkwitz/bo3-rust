@@ -321,5 +321,9 @@
   "texture_from": [
     "minigun"
   ],
-  "_texture_from": "The 'HMLMG Ammo' material (LMGAmmo textures) only ships with the minigun's extraction."
+  "_texture_from": "The 'HMLMG Ammo' material (LMGAmmo textures) only ships with the minigun's extraction.",
+  "attachments_exclude": [
+    "scope8x"
+  ],
+  "_attachments_exclude": "2026-11-12: no 8x scope (dualoptic) for now: the 18:38 map failed to load with \"could not find altWeapon 'dualoptic_rust_hmlmg_zm' for attachment 'au_rust_hmlmg_dualoptic'\"; the dualoptic alt weapon only works for the older guns."
 }

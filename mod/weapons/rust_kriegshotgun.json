@@ -334,5 +334,9 @@
   "_draft": [
     "CHECK rack split point 0.25 s (GunFired event is at 0.13 s)",
     "PIPELINE _mg textures + 'stem@delay' sounds: need the BATCH8 pipeline patch"
-  ]
+  ],
+  "attachments_exclude": [
+    "scope8x"
+  ],
+  "_attachments_exclude": "2026-11-12: no 8x scope (dualoptic) for now: the 18:38 map failed to load with \"could not find altWeapon 'dualoptic_rust_kriegshotgun_zm' for attachment 'au_rust_kriegshotgun_dualoptic'\"; the dualoptic alt weapon only works for the older guns."
 }

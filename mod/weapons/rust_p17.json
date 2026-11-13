@@ -354,5 +354,9 @@
     "CHECK inspect uses admire_uMotion (v_admire_uMotion rig, not the v_semi_pistol Avatar); if the build rejects it or it looks broken, drop the inspect anim",
     "CHECK world model OBJ orientation (muzzle +X, upright) in rust_p17_worldmodel_blender.log",
     "PIPELINE textures are _mg (metallic/smoothness), needs the BATCH8 mg patch for spec/gloss"
-  ]
+  ],
+  "attachments_exclude": [
+    "scope8x"
+  ],
+  "_attachments_exclude": "2026-11-12: no 8x scope (dualoptic) for now: the 18:38 map failed to load with \"could not find altWeapon 'dualoptic_rust_p17_zm' for attachment 'au_rust_p17_dualoptic'\"; the dualoptic alt weapon only works for the older guns."
 }
