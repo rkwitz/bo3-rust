@@ -28,6 +28,7 @@
 #using scripts\shared\callbacks_shared;
 #using scripts\shared\system_shared;
 #using scripts\zm\_bo3_rust_log;
+#using scripts\zm\_bo3_rust_hitsounds;
 
 #insert scripts\shared\shared.gsh;
 
@@ -286,10 +287,10 @@ function fly( p, weapon, muzzle, missile )
 					what = "world";
 					if ( isdefined( tr[ "entity" ] ) )
 					{
-						what = tr[ "entity" ].classname;
+						what = describe( tr[ "entity" ] );
 						if ( self is_enemy( tr[ "entity" ] ) )
 						{
-							what = "zombie";
+							what = "enemy " + what;
 						}
 					}
 					bo3_rust_log::log( "arrow " + shot + " hit " + what + " at " + Int( travelled / 39.37 ) + " m after " + t + " s, arrow at " + arrow.origin );
@@ -346,6 +347,16 @@ function impact( p, weapon, arrow, tr, from, vel, travelled, draw )
 			dmg *= p[ P_HEAD ];
 		}
 		ent DoDamage( Int( dmg + 0.5 ), from, self, self, loc, "MOD_RIFLE_BULLET", 0, weapon );
+		// Rust hit marker / headshot sound (debounced, so no double if the zombie damage callback played it too)
+		if ( bo3_rust_hitsounds::enabled() )
+		{
+			alias = "bo3_rust_hit_marker";
+			if ( loc == "head" )
+			{
+				alias = "bo3_rust_headshot";
+			}
+			bo3_rust_hitsounds::play( self, alias, false );
+		}
 		wait BO3R_FRAME;
 		if ( isdefined( ent ) && IsAlive( ent ) )
 		{
@@ -360,13 +371,28 @@ function impact( p, weapon, arrow, tr, from, vel, travelled, draw )
 		return;
 	}
 
-	if ( isdefined( ent ) || RandomFloat( 1.0 ) < p[ P_BREAK ] )
+	if ( RandomFloat( 1.0 ) < p[ P_BREAK ] )
 	{
 		wait BO3R_FRAME;
 		arrow Delete();
 		return;
 	}
-	stick( arrow, p[ P_STICK_TIME ], undefined );
+	if ( isdefined( ent ) )
+	{
+		// some other entity (a door, a prop): stay stuck in it instead of vanishing
+		wait BO3R_FRAME;
+		if ( isdefined( ent ) && isdefined( arrow ) )
+		{
+			arrow LinkTo( ent );
+			arrow.bo3_rust_on_ent = true;
+			stick( arrow, p[ P_STICK_TIME ], ent );
+			return;
+		}
+	}
+	if ( isdefined( arrow ) )
+	{
+		stick( arrow, p[ P_STICK_TIME ], undefined );
+	}
 }
 
 // Rust TimedExplosive.Explode + DamageUtil.RadiusDamage: full damage inside the min radius, falling linearly to 0
@@ -419,17 +445,47 @@ function explode( p, weapon, arrow, at )
 	}
 }
 
+// Anything alive that can be hurt and isn't us or on our team. (It used to require IsActor; the test dummies
+// came back as "noclass" entities and every arrow that reached them did nothing.)
 function is_enemy( ent )
 {
-	if ( ent == self || !IsAlive( ent ) )
+	if ( !isdefined( ent ) || ent == self || IsPlayer( ent ) )
 	{
 		return false;
 	}
-	if ( !IsActor( ent ) && !IsVehicle( ent ) )
+	if ( !isdefined( ent.health ) || ent.health <= 0 )
 	{
 		return false;
 	}
-	return isdefined( ent.team ) && ent.team != self.team;
+	if ( isdefined( ent.team ) )
+	{
+		return ent.team != self.team;
+	}
+	return IsAlive( ent ) || IsActor( ent ) || IsAI( ent ) || IsVehicle( ent );
+}
+
+// For the shot log: what a trace hit.
+function describe( ent )
+{
+	s = "noclass";
+	if ( isdefined( ent.classname ) )
+	{
+		s = ent.classname;
+	}
+	if ( isdefined( ent.targetname ) )
+	{
+		s += " '" + ent.targetname + "'";
+	}
+	s += " actor " + IsActor( ent ) + " ai " + IsAI( ent ) + " alive " + IsAlive( ent );
+	if ( isdefined( ent.team ) )
+	{
+		s += " team " + ent.team;
+	}
+	if ( isdefined( ent.health ) )
+	{
+		s += " hp " + ent.health;
+	}
+	return s;
 }
 
 function hit_location( ent, hit )
