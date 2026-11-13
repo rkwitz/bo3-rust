@@ -234,9 +234,9 @@
       },
       {
         "name": "drop",
-        "clip": "deploy",
-        "reverse": true,
-        "step": 2
+        "type": "pose_raise",
+        "frames": 8,
+        "reverse": true
       },
       {
         "name": "ads_up",
@@ -290,7 +290,8 @@
     ],
     "_ads_offset": "ADS pose nudge along the view axis (BO3 inches, negative = closer/bigger). Rust narrows its viewmodel FOV by 30 deg in ADS, which BO3 can't do, so the gun is pulled 2 in closer instead.",
     "event_sounds": {},
-    "_anims": "idle pinned to v_minigun_anims (the other 'idle' is a homing launcher's). No Rust reload clip exists, so reload replays the deploy over 3.5 s. Spin-up/spin-down clips exist (0.83 s each) but BO3 has no matching anim slot yet."
+    "_anims": "idle pinned to v_minigun_anims (the other 'idle' is a homing launcher's). No Rust reload clip exists, so reload replays the deploy over 3.5 s. Spin-up/spin-down clips exist (0.83 s each) but BO3 has no matching anim slot yet.",
+    "_drop": "Ryan 22:48: switching away from the AK showed its cocking sped up (drop was the deploy clip reversed at 2x). Now the same 8-frame swing-down as the SAP; Rust has no holster anim."
   },
   "_draft": [
     "CHECK reload = deploy stretched to 3.5 s (Rust has no minigun reload clip)",

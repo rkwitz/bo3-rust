@@ -269,9 +269,9 @@
       },
       {
         "name": "drop",
-        "clip": "deploy",
-        "reverse": true,
-        "step": 2
+        "type": "pose_raise",
+        "frames": 8,
+        "reverse": true
       },
       {
         "name": "ads_up",
@@ -328,9 +328,13 @@
     "event_sounds": {
       "bolt_back": "double-shotgun-bolt-back",
       "dump_shells": "double-shotgun-dump-shells",
-      "open_barrel": "double-shotgun-open-barrel"
+      "open_barrel": "double-shotgun-open-barrel",
+      "insert_shells": "double-shotgun-insert-shell-001",
+      "close_barrel": "double-shotgun-close-back",
+      "bolt_shut": "double-shotgun-bolt-forward"
     },
-    "_ads_2026_11_12_revert": "Back to [-2, 0, 0] (was [-2, 0, 7.95]). That value came from my offline ADS checker, which wrongly posed the gun with its hip_offset (DB hip z -8) still applied; in game the ADS pose doesn't include the hip offset, so it raised the gun instead."
+    "_ads_2026_11_12_revert": "Back to [-2, 0, 0] (was [-2, 0, 7.95]). That value came from my offline ADS checker, which wrongly posed the gun with its hip_offset (DB hip z -8) still applied; in game the ADS pose doesn't include the hip offset, so it raised the gun instead.",
+    "_drop": "Ryan 22:48: switching away from the AK showed its cocking sped up (drop was the deploy clip reversed at 2x). Now the same 8-frame swing-down as the SAP; Rust has no holster anim."
   },
   "_draft": [
     "CHECK mesh shotgun_shell: guessed material sights (weak name match 0.44)",

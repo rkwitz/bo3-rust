@@ -244,9 +244,9 @@
       },
       {
         "name": "drop",
-        "clip": "v_krieg_shotgun_deploy_01",
-        "reverse": true,
-        "step": 2
+        "type": "pose_raise",
+        "frames": 8,
+        "reverse": true
       },
       {
         "name": "ads_up",
@@ -329,7 +329,8 @@
     ],
     "_ads_offset": "ADS pose nudge along the view axis (BO3 inches, negative = closer/bigger). Rust narrows its viewmodel FOV by 30 deg in ADS, which BO3 can't do, so the gun is pulled 2 in closer instead.",
     "event_sounds": {},
-    "_pump_split": "Rust's attack clip (1.03 s) is the shot plus the rack; split at 0.25 s so BO3's rechamber (0.85 s) plays the rack. fireTime + rechamberTime = 1.1 s = Rust's repeatDelay."
+    "_pump_split": "Rust's attack clip (1.03 s) is the shot plus the rack; split at 0.25 s so BO3's rechamber (0.85 s) plays the rack. fireTime + rechamberTime = 1.1 s = Rust's repeatDelay.",
+    "_drop": "Ryan 22:48: switching away from the AK showed its cocking sped up (drop was the deploy clip reversed at 2x). Now the same 8-frame swing-down as the SAP; Rust has no holster anim."
   },
   "_draft": [
     "CHECK rack split point 0.25 s (GunFired event is at 0.13 s)",

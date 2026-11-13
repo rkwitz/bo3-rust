@@ -329,7 +329,10 @@
     ],
     "_ads_offset": "ADS pose nudge along the view axis (BO3 inches, negative = closer/bigger). Rust narrows its viewmodel FOV by 30 deg in ADS, which BO3 can't do, so the gun is pulled 2 in closer instead.",
     "event_sounds": {
-      "bolt_catch": "lr300-bolt-catch"
+      "bolt_catch": "lr300-bolt-catch",
+      "clip_out": "lr300-remove-mag",
+      "clip_in": "lr300-insert-mag",
+      "grab_magazine": "lr300-grab-mag"
     },
     "_raise_clip": "Ryan (2026-11-11/12, twice): hands glitch on switching to the LR-300 'like reloading'. Rust's 'deploy' clip takes the right hand off the grip for ~1 s (frames 22-55) to unfold a folding stock; deploy-2 is the charging-handle draw the other rifles use.",
     "_ads_2026_11_12_revert": "Ryan 21:08: sights worse after the evening ADS pass ([-5, 0, 0.55] -> back to [-2.0, 0.0, 0.0]). That pass raised the gun so the front sight sat under the centre dot, which lifted the eye off Rust's own sight line (aim point -> target), so rear and front no longer lined up."

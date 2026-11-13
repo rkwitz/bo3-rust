@@ -261,30 +261,20 @@
       },
       {
         "name": "drop",
-        "clip": "deploy",
-        "reverse": true,
-        "step": 2
+        "type": "pose_raise",
+        "frames": 8,
+        "reverse": true
       },
       {
         "name": "ads_up",
         "type": "ads_blend",
-        "frames": 10,
-        "torso_scale": [
-          0.5,
-          1.0,
-          1.0
-        ]
+        "frames": 10
       },
       {
         "name": "ads_down",
         "type": "ads_blend",
         "frames": 10,
-        "reverse": true,
-        "torso_scale": [
-          0.5,
-          1.0,
-          1.0
-        ]
+        "reverse": true
       },
       {
         "name": "dryfire",
@@ -329,7 +319,7 @@
     "_ads_offset": "ADS pose nudge along the view axis (BO3 inches, negative = closer/bigger). Rust narrows its viewmodel FOV by 30 deg in ADS, which BO3 can't do, so the gun is pulled 2 in closer instead.",
     "_ads_offset_2026_11_12": "Ryan: hand in the way in ADS. Pushed 2 -> 4 in away (smaller right hand/arm) and 0.5 in up so the rear notch sits on the sight line (it was 0.5 in low; front post ~1 in low).",
     "_ads_2026_11_12_revert": "Ryan 21:08: sights worse after the evening ADS pass; back to [4.0, 0.0, 0.5] (the pass had moved it to 0.3 to put the front sight under the centre dot instead of keeping Rust's own sight line).",
-    "_torso_scale": "EXPERIMENT 2026-11-12 (Ryan's ADS calibration): does BO3 apply an anim bone scale to tag_torso and its children? ADS squashes the SKS to half depth; if it works the gun looks ~2x bigger in ADS with no change at hip. The focal length 24 test showed BO3's per-gun ADS zoom doesn't change the viewmodel (both 67 deg), so it was removed."
+    "_drop": "Ryan 22:48: switching away from the AK showed its cocking sped up (drop was the deploy clip reversed at 2x). Now the same 8-frame swing-down as the SAP; Rust has no holster anim."
   },
   "_draft": [
     "PIPELINE 4 Rust materials on 1 mesh(es): per-face '@' material entries added (needs the batch 3 patch)",

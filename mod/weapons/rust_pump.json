@@ -282,9 +282,9 @@
       },
       {
         "name": "drop",
-        "clip": "deploy",
-        "reverse": true,
-        "step": 2
+        "type": "pose_raise",
+        "frames": 8,
+        "reverse": true
       },
       {
         "name": "ads_up",
@@ -368,11 +368,13 @@
     "_ads_offset": "ADS pose nudge along the view axis (BO3 inches, negative = closer/bigger). Rust narrows its viewmodel FOV by 30 deg in ADS, which BO3 can't do, so the gun is pulled 2 in closer instead.",
     "event_sounds": {
       "insert_shell": "sawnoff-shotgun-insert_shell-1",
-      "reload_start": "sawnoff-shotgun-reload-start"
+      "reload_start": "sawnoff-shotgun-reload-start",
+      "pump_forward": "sawnoff-shotgun-pumpaction"
     },
     "_segmented_reload": "Ryan (2026-11-12): the pump's ammo jumped to full at once. Rust reloads shell by shell (fractionalReload): start 0.9 s, 0.578 s per shell (ammo added at the insert_ammo event, 0.148 s in), end 0.8 s.",
     "_pump_split": "Ryan (2026-11-12): a shot pressed while pumping was saved and fired after. fire-1/fire_ADS are cut into the shot (0-0.25 s) and the pump (0.25-1.15 s, pump action at 0.56 s) and the gun is a BO3 bolt action like the Bolt: fireTime 0.25 + rechamberTime 0.9 = 1.15 s, about Rust's 55 rpm.",
-    "_ads_2026_11_12_revert": "Ryan 21:08: sights worse after the evening ADS pass ([-2, 0, 0.49] -> back to [-2.0, 0.0, 0.0]). That pass raised the gun so the front sight sat under the centre dot, which lifted the eye off Rust's own sight line (aim point -> target), so rear and front no longer lined up."
+    "_ads_2026_11_12_revert": "Ryan 21:08: sights worse after the evening ADS pass ([-2, 0, 0.49] -> back to [-2.0, 0.0, 0.0]). That pass raised the gun so the front sight sat under the centre dot, which lifted the eye off Rust's own sight line (aim point -> target), so rear and front no longer lined up.",
+    "_drop": "Ryan 22:48: switching away from the AK showed its cocking sped up (drop was the deploy clip reversed at 2x). Now the same 8-frame swing-down as the SAP; Rust has no holster anim."
   },
   "_draft": [
     "PIPELINE one-piece gun: barrel_mesh 'auto' (front slice of the gun; needs the batch 2 patch)",
