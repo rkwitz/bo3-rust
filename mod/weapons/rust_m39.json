@@ -296,7 +296,14 @@
       "clip_in": "m39-insert-mag"
     },
     "_ads_2026_11_12_revert": "Ryan 21:08: sights worse after the evening ADS pass ([-2.0, 0.0, 0.33] -> back to [-2.0, 0.0, 0.0]). That pass raised the gun so the front sight sat under the centre dot, which lifted the eye off Rust's own sight line (aim point -> target), so rear and front no longer lined up.",
-    "_drop": "Ryan 22:48: switching away from the AK showed its cocking sped up (drop was the deploy clip reversed at 2x). Now the same 8-frame swing-down as the SAP; Rust has no holster anim."
+    "_drop": "Ryan 22:48: switching away from the AK showed its cocking sped up (drop was the deploy clip reversed at 2x). Now the same 8-frame swing-down as the SAP; Rust has no holster anim.",
+    "helper_bones": {
+      "mode": "axis",
+      "weights": 5,
+      "near_clip": "rust",
+      "prune_ap9": false
+    },
+    "_helper_bones": "2026-11-13: helper bones with the full AP9 arm skeleton (prune_ap9 false), Ryan: guns too stubby with the plain projection bake."
   },
   "_draft": [
     "PIPELINE one-piece gun: barrel_mesh 'auto' (front slice of the gun; needs the batch 2 patch)",
