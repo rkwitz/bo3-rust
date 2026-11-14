@@ -478,7 +478,16 @@ def _body_bone(vm):
     for vi in used:
         for bi, wt in verts[vi]["weights"]:
             acc[bi] = acc.get(bi, 0.0) + wt
-    return vm["bones"][max(acc, key=acc.get)] if acc else None
+    if not acc:
+        return None
+    ok = [bi for bi in acc if _aligned(vm["bones"][bi])]
+    return vm["bones"][max(ok or acc, key=acc.get)]
+
+
+def _aligned(b, deg=5.0):
+    """True when the bone's bind axes match model space (BO3 draws mods tagged to rotated Rust root bones wrong)."""
+    c = math.cos(math.radians(deg))
+    return all(b[k][i] >= c for i, k in enumerate(("x", "y", "z")))
 
 
 def _rebase(model, src, dst):
@@ -617,7 +626,7 @@ def build(cfg: dict, w: dict, stage: Path, mod_name: str, xdir: Path, mgdt: dict
     vm = xbin.read_xmodel(view)
     bones = {b["name"].lower(): b for b in vm["bones"]}
     body = _body_bone(vm)  # fix8: every mod is tagged to the bone the gun body is skinned to
-    print(f"   attachment models: tagged to {body['name'] if body else 'their mount bones'} (gun body bone)")
+    print(f"   attachment models: tagged to {body['name'] if body else 'their mount bones'} (gun body bone{'' if not body or _aligned(body) else ', rotated frame'})")
     # the projection bake (rust_viewmodel projection_k) also scales the gun in view depth about the eye; the mod's
     # bone-local mesh needs the same factor or it comes out 1/k deeper than the gun
     depth = float(ra.get("depth_squash", 1.0)) * float(w.get("_projection_k") or 1.0)
