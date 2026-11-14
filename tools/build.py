@@ -355,6 +355,7 @@ def build_weapon(w: dict, bo3: Path, mod_name: str, stage: Path, blender: Path) 
     au_none = clone(wgdt, base["attachment_entry"], {}, "attachment")
     out_entries.append((f"au_{name}_none", "attachmentunique.gdf", au_none))
     fields = dict(w["fields"])
+    fields.update(NO_SWAY_FIELDS)  # every gun: no BO3 look/idle sway on top of Rust's anims
     fields.update(anim_fields)
     if wout:
         fields["worldModel"] = wm["xmodel"]
@@ -637,6 +638,13 @@ def recoil_pattern(r: dict) -> list[float]:
 
 
 IN_PER_M = 39.37
+
+
+# BO3's procedural gun motion that Rust doesn't have (Ryan: no sway for any weapon). Rust's idle breathing is in its anims.
+NO_SWAY_FIELDS = {f: "0" for f in (
+    "swayMaxAngle", "swayPitchScale", "swayYawScale", "swayHorizScale", "swayVertScale",
+    "adsSwayMaxAngle", "adsSwayPitchScale", "adsSwayYawScale", "adsSwayHorizScale", "adsSwayVertScale",
+    "hipIdleAmount", "adsIdleAmount")}
 
 
 def projectile_gdt_fields(proj: dict) -> dict:
