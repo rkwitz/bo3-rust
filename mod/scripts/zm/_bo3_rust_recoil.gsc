@@ -96,6 +96,10 @@ function on_player_spawned()
 		self.bo3_rust_shot_weapon = name;
 		self.bo3_rust_shots++;
 
+		// the aim before this kick: _bo3_rust_projectile.gsc fires its script projectiles from it, because its
+		// missile_fire handler can run after the kick below has already turned the view this frame
+		self.bo3_rust_kick_time = now;
+		self.bo3_rust_kick_from = self GetPlayerAngles();
 		if ( GetDvarString( "bo3_rust_recoil_style" ) == "new" )
 		{
 			self thread kick( level.bo3_rust_recoil_new[ name ], undefined, 0, weapon );

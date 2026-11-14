@@ -70,6 +70,7 @@
 #define P_SPEED_SPREAD		28	// in/s, Rust projectileVelocitySpread (+-)
 #define P_PELLET_SCALES		29	// array: Rust spreadScalar curve at pellet index / numProjectiles
 #define P_BULLET			30	// 1 = a gun bullet: no model, hurts on arrival, gone on any hit
+#define P_TRAIL_FX			31	// fx played on the flying model's tag_origin ("" = none), weapon JSON projectile.trail_fx
 #define BO3R_LOG_SHOTS		40	// shots per session written to the bo3-rust log
 
 #define BO3R_STEP			0.03125		// Rust's projectile step, 1/32 s
@@ -251,7 +252,7 @@ function fly( p, weapon, muzzle, missile )
 	{
 		cone += p[ P_HIP_CONE ];
 	}
-	dir = cone_dir( self GetPlayerAngles(), cone );
+	dir = cone_dir( self aim_angles(), cone );
 
 	gravity = ( 0, 0, 0 - p[ P_GRAVITY ] );
 	drag = p[ P_DRAG ];
@@ -267,6 +268,10 @@ function fly( p, weapon, muzzle, missile )
 
 	arrow = Spawn( "script_model", muzzle );
 	arrow SetModel( p[ P_MODEL ] );
+	if ( p.size > P_TRAIL_FX && p[ P_TRAIL_FX ] != "" )
+	{
+		arrow thread trail_fx( p[ P_TRAIL_FX ] );
+	}
 	if ( !isdefined( level.bo3_rust_shots ) )
 	{
 		level.bo3_rust_shots = 0;
@@ -383,6 +388,25 @@ function fly( p, weapon, muzzle, missile )
 // Rust guns (weapon JSON projectile.bullet), BaseProjectile.LaunchProjectile: every pellet gets the weapon aim
 // cone, then the ammo projectileSpread times its spreadScalar curve at pellet index / numProjectiles, and a
 // velocity of projectileVelocity +- projectileVelocitySpread.
+// The view angles a shot was fired with. _bo3_rust_recoil.gsc kicks the view on weapon_fired, partly in the same
+// frame and possibly before missile_fire reaches us; it saves the angles from before the kick.
+function aim_angles()
+{
+	if ( isdefined( self.bo3_rust_kick_time ) && self.bo3_rust_kick_time == GetTime() && isdefined( self.bo3_rust_kick_from ) )
+	{
+		return self.bo3_rust_kick_from;
+	}
+	return self GetPlayerAngles();
+}
+
+// self = the flying model. A frame after the spawn so the client has the entity.
+function trail_fx( fx )
+{
+	self endon( "death" );
+	wait BO3R_FRAME;
+	PlayFXOnTag( fx, self, "tag_origin" );
+}
+
 function fire_bullets( p, weapon, missile )
 {
 	cone = p[ P_CONE ];
@@ -390,7 +414,7 @@ function fire_bullets( p, weapon, missile )
 	{
 		cone += p[ P_HIP_CONE ];
 	}
-	angles = self GetPlayerAngles();
+	angles = self aim_angles();
 	pos = self GetEye();
 	if ( !isdefined( level.bo3_rust_bullets ) )
 	{

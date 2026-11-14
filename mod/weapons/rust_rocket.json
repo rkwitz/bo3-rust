@@ -292,6 +292,8 @@
   "projectile": {
     "_comment": "Flown + exploded by _bo3_rust_projectile.gsc (needs the drop thread's apply_explode7.py). Flight speed/gravity/drag come from the rocket's ServerProjectile in weapon_data.json projectile_components, which this gun's extraction lacks: re-extract rocket_launcher with projectile components (the MGL has them).",
     "model": "rust_rocket_rocket",
+    "trail_fx": "smoke/fx_smk_white_md_geotrail",
+    "_trail_fx": "Stock BO3 white smoke geo-trail (share/raw/fx/smoke/fx_smk_white_md_geotrail.efx); the Mod Tools ship no rocket/RPG trail fx.",
     "mesh": {
       "from": "_projectiles/rockets",
       "obj": "w_HVRocket_LOD0",
