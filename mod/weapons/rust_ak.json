@@ -327,15 +327,20 @@
     },
     "_ads_2026_11_12_revert": "Ryan 21:08: sights worse after the evening ADS pass ([-2, 0, 0.23] -> back to [-2.0, 0.0, 0.0]). That pass raised the gun so the front sight sat under the centre dot, which lifted the eye off Rust's own sight line (aim point -> target), so rear and front no longer lined up.",
     "_drop": "Ryan 22:48: switching away from the AK showed its cocking sped up (drop was the deploy clip reversed at 2x). Now the same 8-frame swing-down as the SAP; Rust has no holster anim.",
-    "helper_bones": null,
-    "_helper_bones": "Off (Ryan 2026-11-13: still a mess of arms in game with 4 weights); the block below is kept for when it's fixed.",
+    "helper_bones": {
+      "mode": "axis",
+      "weights": 4,
+      "near_clip": "rust",
+      "prune_ap9": false,
+      "max_skeleton_bones": 229
+    },
+    "_helper_bones": "2026-11-13 test: view model capped at 118 bones (max_skeleton_bones 229); the 140+ bone helper builds broke in game, guns with <= 82 bones render fine.",
     "_helper_bones_off": {
       "mode": "axis",
       "weights": 4,
       "near_clip": "rust",
       "prune_ap9": false
-    },
-    "_helper_bones": "2026-11-13 diagnostic: prune_ap9 false (full AP9 arm skeleton); Ryan saw deformed arms with the pruned v2 skeleton."
+    }
   },
   "_draft": [
     "PIPELINE clips pinned as 'name @pathid' (Rust skins reuse the names): build.py's one() must accept an exact file stem",
