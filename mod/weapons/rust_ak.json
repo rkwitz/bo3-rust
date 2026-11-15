@@ -332,9 +332,9 @@
       "weights": 4,
       "near_clip": "rust",
       "prune_ap9": false,
-      "max_skeleton_bones": 229
+      "max_skeleton_bones": 191
     },
-    "_helper_bones": "2026-11-13 test: view model capped at 118 bones (max_skeleton_bones 229); the 140+ bone helper builds broke in game, guns with <= 82 bones render fine.",
+    "_helper_bones": "2026-11-13 test: view model capped at 82 bones (max_skeleton_bones 191, the SPAS/M4 size); the 118- and 140+ bone helper builds broke in game, guns with <= 82 bones render fine.",
     "_helper_bones_off": {
       "mode": "axis",
       "weights": 4,
