@@ -126,7 +126,9 @@
     "reticleCenter": "",
     "reticleSideSize": "0",
     "reticleCenterSize": "0",
-    "moveSpeedScale": "1.0"
+    "moveSpeedScale": "1.0",
+    "lensMinFocalLength": "29.28",
+    "lensMaxFocalLength": "29.28"
   },
   "worldmodel": {
     "_comment": "Third-person model. BO3 world guns are about 0.9x their viewmodel (AP9: muzzle 12.3 vs 13.7 in), so the SAR is scaled to match and its muzzle placed at 0.9x the viewmodel's tag_flash, bore at the AP9 world model's height.",
@@ -332,5 +334,6 @@
     "_ads_offset": "ADS pose nudge along the view axis (BO3 inches, negative = closer/bigger). Rust narrows its viewmodel FOV by 30 deg in ADS, which BO3 can't do, so the gun is pulled 2 in closer instead.",
     "_ads_2026_11_12_revert": "Ryan 21:08: sights worse after the evening ADS pass ([-2, 0, 0.39] -> back to [-2.0, 0.0, 0.0]). That pass raised the gun so the front sight sat under the centre dot, which lifted the eye off Rust's own sight line (aim point -> target), so rear and front no longer lined up.",
     "_drop": "Ryan 22:48: switching away from the AK showed its cocking sped up (drop was the deploy clip reversed at 2x). Now the same 8-frame swing-down as the SAP; Rust has no holster anim."
-  }
+  },
+  "_lens_test": "2026-11-15 engine gun-camera test (apply_lens_test.py): {\"lensMinFocalLength\": \"29.28\", \"lensMaxFocalLength\": \"29.28\"}"
 }
