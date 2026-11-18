@@ -356,6 +356,8 @@ def build_weapon(w: dict, bo3: Path, mod_name: str, stage: Path, blender: Path) 
     out_entries.append((f"au_{name}_none", "attachmentunique.gdf", au_none))
     fields = dict(w["fields"])
     fields.update(NO_SWAY_FIELDS)  # every gun: no BO3 look/idle sway on top of Rust's anims
+    if (rust_report or {}).get("ads_focal"):  # camera zoom: BO3's ADS camera zooms the gun like Rust's
+        fields.update({f"adsZoom{i}_focalLength": f"{rust_report['ads_focal']:.2f}" for i in (1, 2, 3)})
     fields.update(anim_fields)
     if wout:
         fields["worldModel"] = wm["xmodel"]
@@ -450,7 +452,7 @@ def build_rust_viewmodel(w: dict, ra: dict, ref: Path, bo3: Path, xdir: Path, bl
     if not cam:
         raise SystemExit(f"no camera_offset for {name}: set it in the weapon json or re-run tools/extract_rust.py")
     # Rust projection bake (mod/rust_projection.json): k from the gun's Rust FOV offset and depth squash
-    proj_k = proj_k_hip = None
+    proj_k = proj_k_hip = ads_focal = None
     pj_path = REPO / "mod" / "rust_projection.json"
     pj = json.loads(pj_path.read_text()) if pj_path.exists() else {}
     wd = json.loads((ref / "weapon_data.json").read_text())
@@ -469,6 +471,14 @@ def build_rust_viewmodel(w: dict, ra: dict, ref: Path, bo3: Path, xdir: Path, bl
             fbh = 2 * math.atan(math.tan(math.radians(float(pj["bo3_hip_vm_hfov"])) / 2) / float(pj.get("aspect", 16 / 9)))
             proj_k_hip = squash * math.tan(math.radians(float(pj["rust_vm_vfov"])) / 2) / math.tan(fbh / 2)
             print(f"   projection hip: k {proj_k_hip:.3f} (hip/ADS size ratio {proj_k_hip / proj_k:.2f})")
+            if ra.get("camera_zoom", pj.get("camera_zoom")) and pj.get("bo3_ads_focal_c"):
+                # camera zoom (Rust's method): BO3's ADS gun camera tan(hfov/2) = bo3_ads_focal_c / adsZoom focal;
+                # zoom it by Rust's hip -> ADS gun-camera ratio
+                t_ads = math.tan(math.radians(float(pj["bo3_hip_vm_hfov"])) / 2) * math.tan(fr / 2) \
+                    / math.tan(math.radians(float(pj["rust_vm_vfov"])) / 2)
+                ads_focal = float(pj["bo3_ads_focal_c"]) / t_ads
+                print(f"   camera zoom: bake k_hip {proj_k_hip:.3f}, ADS gun hfov {math.degrees(2 * math.atan(t_ads)):.1f} "
+                      f"-> adsZoom focal {ads_focal:.2f}")
     # helper bones (tools/helper_bones.py): the rig's "helper_bones" block, or mod/rust_projection.json's for all
     # guns. "near_clip": "rust" = Rust's viewmodel camera near plane (rust_projection.json rust_vm_near, metres),
     # in the hip-baked rig: near * k_hip / squash (Rust clips the squashed rig at that depth)
@@ -499,11 +509,15 @@ def build_rust_viewmodel(w: dict, ra: dict, ref: Path, bo3: Path, xdir: Path, bl
            "slot_names": mesh_slots(ref, "view"),
            "hands_material": f"mtl_{name}_hands", "out_dir": str(xdir),
            "anims": [dict(a, name=f"vm_{name}_{a['name']}") for a in ra["anims"]],
-           "projection_k": proj_k, "projection_k_hip": proj_k_hip, "helper_bones": hb}
+           "projection_k": proj_k, "projection_k_hip": proj_k_hip, "helper_bones": hb,
+           "camera_zoom": bool(ads_focal) and not hb}
     import attachment_models  # each sight/scope mod's own aim point -> per-optic ADS anims
     cfg["optic_aims"] = attachment_models.optic_aims(ATT_CFG, w) if aim else {}
     report = rust_viewmodel.build(cfg)
     report["projection_k"] = proj_k  # attachment meshes get the same depth scale
+    if cfg["camera_zoom"]:
+        report["projection_k"] = proj_k_hip
+        report["ads_focal"] = ads_focal
     for an, info in report["anims"].items():
         print(f"   {an}: {info['frames']} frames, {info['length']:.2f} s")
     # arms colour map: Rust picks the skin texture per character at runtime; a flat skin tone for now
@@ -646,7 +660,14 @@ IN_PER_M = 39.37
 NO_SWAY_FIELDS = {f: "0" for f in (
     "swayMaxAngle", "swayPitchScale", "swayYawScale", "swayHorizScale", "swayVertScale",
     "adsSwayMaxAngle", "adsSwayPitchScale", "adsSwayYawScale", "adsSwayHorizScale", "adsSwayVertScale",
-    "hipIdleAmount", "adsIdleAmount")}
+    "hipIdleAmount", "adsIdleAmount",
+    # BO3's own gun offsets/tilts by stance (standRot: 2 deg pitch, -2 deg roll at hip all the time; crouch moves the
+    # gun 1 in back): Rust has none, and they move the hip picture off Rust's
+    "standRotP", "standRotR", "standRotY", "standMoveF", "standMoveR", "standMoveU",
+    "duckedOfsF", "duckedOfsR", "duckedOfsU", "duckedRotP", "duckedRotR", "duckedRotY",
+    "duckedMoveF", "duckedMoveR", "duckedMoveU",
+    "proneOfsF", "proneOfsR", "proneOfsU", "proneRotP", "proneRotR", "proneRotY",
+    "proneMoveF", "proneMoveR", "proneMoveU")}
 
 
 def projectile_gdt_fields(proj: dict) -> dict:

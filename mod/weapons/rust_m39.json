@@ -111,10 +111,7 @@
     "reticleCenter": "",
     "reticleSideSize": "0",
     "reticleCenterSize": "0",
-    "moveSpeedScale": "1.0",
-    "adsZoom1_focalLength": "35.8",
-    "adsZoom2_focalLength": "35.8",
-    "adsZoom3_focalLength": "35.8"
+    "moveSpeedScale": "1.0"
   },
   "sounds": {
     "fire": {
@@ -352,6 +349,5 @@
     },
     "xmodel": "rust_m39_world",
     "_objs": "Rust ships this world model only as plain meshes (no world FBX): OBJs from reference/rust/<gun>/meshes, turned by obj_rotate (rows = BO3 X/Y/Z in OBJ axes; worked out from the mesh's side/front profiles 2026-11-12)."
-  },
-  "_lens_test": "2026-11-15 engine gun-camera test (apply_lens_test.py): {\"adsZoom1_focalLength\": \"35.8\", \"adsZoom2_focalLength\": \"35.8\", \"adsZoom3_focalLength\": \"35.8\"}"
+  }
 }

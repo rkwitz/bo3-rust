@@ -9,5 +9,7 @@
   "bo3_hip_vm_hfov": 75.0,
   "_hip": "BO3 has no per-weapon viewmodel FOV (no GDT field or dvar), so only one camera can match: ADS exact (k), and at hip the rig is pushed back so the gun's mean depth projects at Rust's hip size (k_hip). Ryan chose this 2026-11-12 22:58.",
   "rust_vm_near": 0.05,
-  "_rust_vm_near": "Rust main camera near clip (assets/prefabs/engine/main camera.prefab), metres. With helper_bones \"near_clip\": \"rust\" the triangles in front of it are cut off in ADS, like Rust (SKS hand)."
+  "_rust_vm_near": "Rust main camera near clip (assets/prefabs/engine/main camera.prefab), metres. With helper_bones \"near_clip\": \"rust\" the triangles in front of it are cut off in ADS, like Rust (SKS hand).",
+  "bo3_ads_focal_c": 11.846,
+  "_bo3_ads_focal_c": "BO3's ADS gun camera: tan(hfov / 2) = this / adsZoom focal length (17.9 -> 67 deg; lens test 2026-11-17: 35.8 drew the gun exactly 2.00x). Used by rust_anims \"camera_zoom\"."
 }

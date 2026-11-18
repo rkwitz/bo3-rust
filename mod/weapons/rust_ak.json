@@ -121,9 +121,7 @@
     "reticleCenter": "",
     "reticleSideSize": "0",
     "reticleCenterSize": "0",
-    "moveSpeedScale": "1.0",
-    "lensScaleInitial": "0.5",
-    "lensScaleFinal": "0.5"
+    "moveSpeedScale": "1.0"
   },
   "worldmodel": {
     "fbx": "fbx/FBX_Animator/w_ak47_rigged/w_ak47_rigged.fbx",
@@ -336,7 +334,9 @@
       "weights": 4,
       "near_clip": "rust",
       "prune_ap9": false
-    }
+    },
+    "camera_zoom": true,
+    "_camera_zoom": "2026-11-18: Rust's method, BO3 ADS camera zoom (apply_camera_zoom.py); AK first."
   },
   "_draft": [
     "PIPELINE clips pinned as 'name @pathid' (Rust skins reuse the names): build.py's one() must accept an exact file stem",
@@ -346,6 +346,5 @@
     "_comment": "Rust bullet flight (apply_bullets9.py): _bo3_rust_projectile.gsc flies every bullet/pellet with Rust's speed, drop, drag, aim cone and pellet spread from weapon_data.json; damage and the Rust hit marker land when the bullet arrives, not on the trigger pull.",
     "bullet": true,
     "lifetime": 3
-  },
-  "_lens_test": "2026-11-15 engine gun-camera test (apply_lens_test.py): {\"lensScaleInitial\": \"0.5\", \"lensScaleFinal\": \"0.5\"}"
+  }
 }

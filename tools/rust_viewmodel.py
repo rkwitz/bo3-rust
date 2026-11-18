@@ -482,6 +482,9 @@ def build(cfg: dict) -> dict:
     else:
         hb = {}
     hb_info = None
+    if cfg.get("camera_zoom") and proj_k and cfg.get("projection_k_hip") and not hb:
+        # camera zoom: bake Rust's HIP view; BO3's ADS camera (adsZoom focal, set by build.py) zooms like Rust's
+        proj_k = float(cfg["projection_k_hip"])
     proj_d = [1.0, 0.0, 0.0]  # squash axis: the gun's aim axis at the reference pose (set below)
     def P(t):
         # depth scale by k about the eye along the aim axis: keeps that axis's direction, so the ADS rotation
@@ -769,7 +772,7 @@ def build(cfg: dict) -> dict:
         hip_t = [hip_x, 0.0, 0.0]
         if hb_info and hb_info.get("mode") == "axis":  # the axis helpers draw the hip camera's squash themselves
             hip_t = [0.0, 0.0, 0.0]
-        elif hb_info:  # the bake scaled about the eye along the aim axis: back by (1 - k) of the eye's depth along it
+        elif hb_info or cfg.get("camera_zoom"):  # the bake scaled about the eye along the aim axis: back by (1 - k) of the eye's depth along it
             cd = sum(proj_c[i] * proj_d[i] for i in range(3))
             hip_t = [-(1.0 - proj_k) * cd * proj_d[i] for i in range(3)]
             print(f"   hip (helper bones): rig moved {[round(c, 2) for c in hip_t]} in")
