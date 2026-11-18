@@ -320,7 +320,14 @@
     "_ads_offset_2026_11_12": "Ryan: hand in the way in ADS. Pushed 2 -> 4 in away (smaller right hand/arm) and 0.5 in up so the rear notch sits on the sight line (it was 0.5 in low; front post ~1 in low).",
     "_ads_2026_11_12_revert": "Ryan 21:08: sights worse after the evening ADS pass; back to [4.0, 0.0, 0.5] (the pass had moved it to 0.3 to put the front sight under the centre dot instead of keeping Rust's own sight line).",
     "_drop": "Ryan 22:48: switching away from the AK showed its cocking sped up (drop was the deploy clip reversed at 2x). Now the same 8-frame swing-down as the SAP; Rust has no holster anim.",
-    "_helper_bones": "2026-11-13: off (Ryan: deformed arms / broken with helper_bones v2). Re-enable after the AK diagnostic."
+    "_helper_bones": "2026-11-18: only Rust's near clip (0.05 m camera near plane), hidden in ADS; the zoom is the camera-zoom method (apply_near_clip.py).",
+    "helper_bones": {
+      "mode": "near",
+      "near_clip": "rust",
+      "near_from": 0.5
+    },
+    "camera_zoom": true,
+    "_camera_zoom": "2026-11-18: Rust's method, BO3 ADS camera zoom (apply_camera_zoom.py); AK + SKS test."
   },
   "_draft": [
     "PIPELINE 4 Rust materials on 1 mesh(es): per-face '@' material entries added (needs the batch 3 patch)",

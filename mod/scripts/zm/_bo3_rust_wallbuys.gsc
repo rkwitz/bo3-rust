@@ -27,6 +27,7 @@
 #using scripts\zm\_bo3_rust_box;
 #using scripts\zm\_bo3_rust_attach;
 #using scripts\zm\_bo3_rust_bo2;
+#using scripts\zm\_bo3_rust_draw;
 #using scripts\shared\flag_shared;
 
 #insert scripts\shared\shared.gsh;
@@ -97,6 +98,7 @@ function init_all_modules()
 	bo3_rust_box::start();
 	bo3_rust_attach::start();
 	bo3_rust_bo2::start();
+	bo3_rust_draw::start();  // DRAW_COPY: Rust's whole draw (AK test)
 	bo3_rust_log::log( "modules started (walls " + GetDvarString( "bo3_rust_walls" ) + ")" );
 }
 

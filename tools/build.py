@@ -378,6 +378,13 @@ def build_weapon(w: dict, bo3: Path, mod_name: str, stage: Path, blender: Path) 
         gdf = "projectileweapon.gdf"
     wf = clone(wgdt, base["weapon_entry"], fields, "weapon")
     out_entries.append((w["asset"], gdf, wf))
+    dc = (ra or {}).get("draw_copy")
+    if dc and w["asset"].endswith("_zm"):  # DRAW_COPY: Rust's whole draw with Rust's fire delay (_bo3_rust_draw.gsc)
+        tail = f"vm_{name}_{dc['idle']}"
+        dname = w["asset"][:-3] + "_draw_zm"
+        out_entries.append((dname, gdf, clone(wgdt, base["weapon_entry"], dict(fields, idleAnim=tail, emptyIdleAnim=tail), "weapon")))
+        ATT_ZONE.append(f"weapon,{dname}")
+        print(f"   draw copy {dname}: raise {fields.get('raiseTime')} s, then idle {tail}")
     import attachment_models  # Rust mod meshes on the gun's mount points
     w = dict(w, attachment_models=attachment_models.build(
         ATT_CFG, dict(w, _projection_k=(rust_report or {}).get("projection_k")), stage, mod_name, xdir, mgdt, clone, gdt_path))
@@ -510,7 +517,7 @@ def build_rust_viewmodel(w: dict, ra: dict, ref: Path, bo3: Path, xdir: Path, bl
            "hands_material": f"mtl_{name}_hands", "out_dir": str(xdir),
            "anims": [dict(a, name=f"vm_{name}_{a['name']}") for a in ra["anims"]],
            "projection_k": proj_k, "projection_k_hip": proj_k_hip, "helper_bones": hb,
-           "camera_zoom": bool(ads_focal) and not hb}
+           "camera_zoom": bool(ads_focal) and (not hb or hb.get("mode") == "near")}  # NEAR_MODE
     import attachment_models  # each sight/scope mod's own aim point -> per-optic ADS anims
     cfg["optic_aims"] = attachment_models.optic_aims(ATT_CFG, w) if aim else {}
     report = rust_viewmodel.build(cfg)

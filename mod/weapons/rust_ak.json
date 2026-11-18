@@ -285,6 +285,18 @@
       {
         "name": "inspect",
         "clip": "admire @-5288834810993940369"
+      },
+      {
+        "name": "drawtail",
+        "sequence": [
+          {
+            "clip": "deploy @-3776439779460318240",
+            "start": 1.0
+          },
+          {
+            "clip": "idle"
+          }
+        ]
       }
     ],
     "gdt_anims": {
@@ -327,8 +339,12 @@
     },
     "_ads_2026_11_12_revert": "Ryan 21:08: sights worse after the evening ADS pass ([-2, 0, 0.23] -> back to [-2.0, 0.0, 0.0]). That pass raised the gun so the front sight sat under the centre dot, which lifted the eye off Rust's own sight line (aim point -> target), so rear and front no longer lined up.",
     "_drop": "Ryan 22:48: switching away from the AK showed its cocking sped up (drop was the deploy clip reversed at 2x). Now the same 8-frame swing-down as the SAP; Rust has no holster anim.",
-    "helper_bones": null,
-    "_helper_bones": "2026-11-13 test: view model capped at 82 bones (max_skeleton_bones 191, the SPAS/M4 size); the 118- and 140+ bone helper builds broke in game, guns with <= 82 bones render fine.",
+    "helper_bones": {
+      "mode": "near",
+      "near_clip": "rust",
+      "near_from": 0.5
+    },
+    "_helper_bones": "2026-11-18: only Rust's near clip (0.05 m camera near plane), hidden in ADS; the zoom is the camera-zoom method (apply_near_clip.py).",
     "_helper_bones_off": {
       "mode": "axis",
       "weights": 4,
@@ -336,7 +352,11 @@
       "prune_ap9": false
     },
     "camera_zoom": true,
-    "_camera_zoom": "2026-11-18: Rust's method, BO3 ADS camera zoom (apply_camera_zoom.py); AK first."
+    "_camera_zoom": "2026-11-18: Rust's method, BO3 ADS camera zoom (apply_camera_zoom.py); AK + SKS test.",
+    "draw_copy": {
+      "idle": "drawtail"
+    },
+    "_draw_copy": "2026-11-18 test: Rust's whole deploy with Rust's fire delay. raiseTime = deployDelay (1.0 s); the draw copy's idle = the deploy from 1.0 s on, then Rust's idle (_bo3_rust_draw.gsc)."
   },
   "_draft": [
     "PIPELINE clips pinned as 'name @pathid' (Rust skins reuse the names): build.py's one() must accept an exact file stem",

@@ -117,6 +117,11 @@ def add(model, bones, bind, c, d, r, opts):
     verts = model["verts"]
     s = [_depth(v["offset"], c, d) for v in verts]
     fv = [i for i in range(len(verts)) if i not in near_verts]
+    if opts.get("mode") == "near":  # NEAR_ONLY: Rust's near clip alone (camera zoom does the ADS zoom)
+        info.update(r=1.0, dmin=min(s[i] for i in fv), dmax=max(s[i] for i in fv), far_amount=0.0, torso=0.0,
+                    max_weights=max(len(v["weights"]) for v in verts), near_from=float(opts.get("near_from", 0.5)),
+                    c=list(c))
+        return info
     dmin, dmax = min(s[i] for i in fv), max(s[i] for i in fv)
     span = (dmax - dmin) or 1.0
     mode = int(opts.get("weights", 8))

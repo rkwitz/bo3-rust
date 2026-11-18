@@ -482,7 +482,7 @@ def build(cfg: dict) -> dict:
     else:
         hb = {}
     hb_info = None
-    if cfg.get("camera_zoom") and proj_k and cfg.get("projection_k_hip") and not hb:
+    if cfg.get("camera_zoom") and proj_k and cfg.get("projection_k_hip") and (not hb or hb.get("mode") == "near"):
         # camera zoom: bake Rust's HIP view; BO3's ADS camera (adsZoom focal, set by build.py) zooms like Rust's
         proj_k = float(cfg["projection_k_hip"])
     proj_d = [1.0, 0.0, 0.0]  # squash axis: the gun's aim axis at the reference pose (set below)
@@ -554,7 +554,8 @@ def build(cfg: dict) -> dict:
             hb = dict(hb, bone_budget=int(hb.get("max_skeleton_bones", 255)) - n_ap9 + 1)
             hb_info = helper_bones.add_axis(model, bones, bind, proj_c, proj_d, proj_k, proj_k_ads, hb)
         else:
-            hb_info = helper_bones.add(model, bones, bind, proj_c, proj_d, proj_k_ads / proj_k, hb)
+            hb_info = helper_bones.add(model, bones, bind, proj_c, proj_d,
+                                       1.0 if hb.get("mode") == "near" else proj_k_ads / proj_k, hb)  # NEAR_MODE
         report["helper_bones"] = {k: hb_info[k] for k in ("r", "dmin", "dmax", "far_amount", "torso", "max_weights", "split")}
         nc_ = "off" if hb.get("near_clip") is None else "%.2f in" % float(hb["near_clip"])
         print(f"   helper bones: baked hip k {proj_k:.3f}, ADS x{hb_info['r']:.3f} by {len(hb_info['far'])} far bones "
@@ -845,8 +846,12 @@ def build(cfg: dict) -> dict:
             # several Rust clips back to back, each optionally looped/cut to "seconds" (Compound Bow full draw)
             frames, fps, evs = [], None, []
             for s in spec["sequence"]:
-                f, sfps, _ = clips[s["clip"]]
+                f, sfps, sev = clips[s["clip"]]
                 fps = fps or sfps
+                if s.get("start"):  # DRAW_TAIL: the clip from "start" seconds on, with its events (Rust's deploy
+                    i0 = int(round(float(s["start"]) * sfps))  # after deployDelay: the draw copy's idle)
+                    evs += [(len(frames) / fps + t - i0 / sfps, n_) for t, n_ in sev if t >= i0 / sfps - 1e-6]
+                    f = f[i0:]
                 if s.get("stretch"):
                     # the whole clip slowed to "stretch" seconds (Compound Bow: drawarrow_boost over Rust's 3 s hold)
                     n = max(1, int(round(s["stretch"] * sfps)))

@@ -55,6 +55,10 @@ function table_name( weapon )
 		return undefined;
 	}
 	name = weapon.rootweapon.name;
+	if ( StrEndsWith( name, "_draw_zm" ) )  // DRAW_COPY: a gun's draw copy is that gun (_bo3_rust_draw.gsc)
+	{
+		name = GetSubStr( name, 0, name.size - 8 ) + "_zm";
+	}
 	if ( StrEndsWith( name, "_zm" ) )
 	{
 		name = GetSubStr( name, 0, name.size - 3 );
