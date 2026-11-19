@@ -313,9 +313,9 @@
       "adsLastShotAnim": "fire_ads",
       "reloadAnim": "reload",
       "reloadEmptyAnim": "reload",
-      "raiseAnim": "drawhead",
-      "firstRaiseAnim": "drawhead",
-      "emptyRaiseAnim": "drawhead",
+      "raiseAnim": "raise",
+      "firstRaiseAnim": "raise",
+      "emptyRaiseAnim": "raise",
       "dropAnim": "drop",
       "emptyDropAnim": "drop",
       "adsUpAnim": "ads_up",
@@ -355,7 +355,8 @@
     "camera_zoom": true,
     "_camera_zoom": "2026-11-18: Rust's method, BO3 ADS camera zoom (apply_camera_zoom.py); AK + SKS test.",
     "draw_copy": {
-      "idle": "drawtail"
+      "idle": "drawtail",
+      "raise": "drawhead"
     },
     "_draw_copy": "2026-11-19 test: Rust's whole deploy with Rust's fire delay. raise = drawhead (deploy 0-1.0 s = raiseTime, Rust's speed; BO3 scales a raise anim to raiseTime), the draw copy's idle = drawtail (deploy from 1.0 s, then Rust's idle), _bo3_rust_draw.gsc."
   },

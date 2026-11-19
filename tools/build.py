@@ -356,6 +356,7 @@ def build_weapon(w: dict, bo3: Path, mod_name: str, stage: Path, blender: Path) 
     out_entries.append((f"au_{name}_none", "attachmentunique.gdf", au_none))
     fields = dict(w["fields"])
     fields.update(NO_SWAY_FIELDS)  # every gun: no BO3 look/idle sway on top of Rust's anims
+    fields.update(NO_BOB_FIELDS)  # NO_BOB: nor BO3's movement bob (stock additive walk/jump anims, ADS bob)
     if (rust_report or {}).get("ads_focal"):  # camera zoom: BO3's ADS camera zooms the gun like Rust's
         fields.update({f"adsZoom{i}_focalLength": f"{rust_report['ads_focal']:.2f}" for i in (1, 2, 3)})
     fields.update(anim_fields)
@@ -382,7 +383,10 @@ def build_weapon(w: dict, bo3: Path, mod_name: str, stage: Path, blender: Path) 
     if dc and w["asset"].endswith("_zm"):  # DRAW_COPY: Rust's whole draw with Rust's fire delay (_bo3_rust_draw.gsc)
         tail = f"vm_{name}_{dc['idle']}"
         dname = w["asset"][:-3] + "_draw_zm"
-        out_entries.append((dname, gdf, clone(wgdt, base["weapon_entry"], dict(fields, idleAnim=tail, emptyIdleAnim=tail), "weapon")))
+        dfields = dict(fields, idleAnim=tail, emptyIdleAnim=tail)
+        if dc.get("raise"):  # DRAW_RAISE: only the copy's raise is Rust's deploy up to deployDelay (Rust's speed)
+            dfields.update({f: f"vm_{name}_{dc['raise']}" for f in ("raiseAnim", "firstRaiseAnim", "emptyRaiseAnim", "quickRaiseAnim")})
+        out_entries.append((dname, gdf, clone(wgdt, base["weapon_entry"], dfields, "weapon")))
         ATT_ZONE.append(f"weapon,{dname}")
         print(f"   draw copy {dname}: raise {fields.get('raiseTime')} s, then idle {tail}")
     import attachment_models  # Rust mod meshes on the gun's mount points
@@ -664,6 +668,10 @@ IN_PER_M = 39.37
 
 
 # BO3's procedural gun motion that Rust doesn't have (Ryan: no sway for any weapon). Rust's idle breathing is in its anims.
+# BO3's movement bob on the viewmodel: the stock additive walk/jump/fall/land anims (AP9's) and the ADS bob. Ryan
+# 2026-11-19: AK sat lower-left with a skin sliver at hip, SKS bobbed in ADS. Rust has none of BO3's.
+NO_BOB_FIELDS = {"walkAnim": "", "jumpAnim": "", "jumpLandAnim": "", "fallAnim": "",
+                 "adsBobFactor": "0", "adsViewBobMult": "0"}
 NO_SWAY_FIELDS = {f: "0" for f in (
     "swayMaxAngle", "swayPitchScale", "swayYawScale", "swayHorizScale", "swayVertScale",
     "adsSwayMaxAngle", "adsSwayPitchScale", "adsSwayYawScale", "adsSwayHorizScale", "adsSwayVertScale",

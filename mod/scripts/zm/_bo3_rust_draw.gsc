@@ -14,8 +14,8 @@
 // BO3 plays a raise anim scaled to raiseTime, so the draw copy's raise is only the deploy up to deployDelay
 // ("drawhead"), which plays at Rust's speed; the copy's idle ("drawtail") carries on from there.
 //
-// TEST (AK only). Dvar bo3_rust_draw: "1" = on (default), "0" = off (plain BO3 raise). Logged: "draw: start <gun>"
-// when it takes over, "draw: <why> after <ms>" when the real gun is back.
+// TEST (AK only). Dvar bo3_rust_draw: "1" = on (default), "0" = off (plain BO3 raise). Logged: "draw: started",
+// "draw: watching", "draw: start <gun>" when it takes over, "draw: <why> after <ms>" when the real gun is back.
 
 #using scripts\codescripts\struct;
 #using scripts\shared\callbacks_shared;
@@ -40,6 +40,12 @@ function start()
 		SetDvar( "bo3_rust_draw", "1" );
 	}
 	callback::on_spawned( &on_player_spawned );
+	// the modules can start after the player has spawned (on_spawned alone never fired in the 11-18/19 tests)
+	foreach ( player in GetPlayers() )
+	{
+		player thread on_player_spawned();
+	}
+	bo3_rust_log::log( "draw: started (bo3_rust_draw " + GetDvarString( "bo3_rust_draw" ) + ")" );
 }
 
 function draw_copy_of( weapon )
@@ -59,14 +65,19 @@ function on_player_spawned()
 	self endon( "disconnect" );
 	self.bo3_rust_draw_busy = false;
 	self.bo3_rust_draw_skip = 0;
+	bo3_rust_log::log( "draw: watching" );
+	// polls the current weapon every server frame (the "weapon_change" notify never reached us in the tests)
+	last = self GetCurrentWeapon();
 	for ( ;; )
 	{
-		self waittill( "weapon_change", weapon );
-		if ( isdefined( weapon ) && isdefined( level.bo3_rust_draw[ weapon.name ] ) )
+		WAIT_SERVER_FRAME;
+		weapon = self GetCurrentWeapon();
+		if ( !isdefined( weapon ) || weapon == last )
 		{
-			bo3_rust_log::log( "draw: weapon_change " + weapon.name + " busy " + self.bo3_rust_draw_busy );
+			continue;
 		}
-		if ( !isdefined( weapon ) || self.bo3_rust_draw_busy || GetTime() < self.bo3_rust_draw_skip )
+		last = weapon;
+		if ( weapon == level.weaponnone || GetTime() < self.bo3_rust_draw_skip )
 		{
 			continue;
 		}
@@ -77,13 +88,21 @@ function on_player_spawned()
 			self swap( weapon, real );
 			self SwitchToWeaponImmediate( real );
 			self.bo3_rust_draw_skip = GetTime() + 300;
+			last = real;
+			bo3_rust_log::log( "draw: put back " + real.name );
 			continue;
 		}
-		if ( GetDvarInt( "bo3_rust_draw" ) == 0 || !isdefined( level.bo3_rust_draw[ weapon.name ] ) )
+		if ( !isdefined( level.bo3_rust_draw[ weapon.name ] ) )
 		{
 			continue;
 		}
+		if ( GetDvarInt( "bo3_rust_draw" ) == 0 )
+		{
+			bo3_rust_log::log( "draw: " + weapon.name + " (off)" );
+			continue;
+		}
 		self draw( weapon );
+		last = self GetCurrentWeapon();
 	}
 }
 
@@ -126,6 +145,8 @@ function draw( real )
 	bo3_rust_log::log( "draw: start " + real.name + " -> " + copy.name );
 	self swap( real, copy );
 	self SwitchToWeaponImmediate( copy );
+	// BO3 never played the raise sound in the tests: play it here (Rust's deploy + its bolt events, built by build.py)
+	self PlayLocalSound( GetSubStr( real.name, 0, real.name.size - 3 ) + "_raise_plr" );
 	t0 = GetTime();
 	t_end = t0 + level.bo3_rust_draw[ real.name ];
 	clip0 = self GetWeaponAmmoClip( copy );
