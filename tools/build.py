@@ -951,7 +951,22 @@ def build_sounds(w: dict, ref: Path, bo3: Path, stage: Path, mod_name: str, rust
             rows.append((f"{name}_{event}_{who}", p, who == "plr"))
         print(f"   {event}: {len(layers)} parts over {total:.2f} s (anim x{k:.2f})")
 
-    for event, stems in cfg.get("simple", {}).items():
+    # RAISE_EVENTS: Rust's deploy clip events (bolt back / forward, ...) on the raise sound, timed like the raise
+    # anim plays: BO3 scales it to raiseTime; a gun with a draw copy plays Rust's deploy at Rust's speed
+    simple = {k_: list(v_) for k_, v_ in cfg.get("simple", {}).items()}
+    src = f"vm_{name}_raise"
+    if rust_report and (rust_report.get("events") or {}).get(src):
+        es = ra.get("event_sounds", {})
+        alen = rust_report["anims"][src]["length"]
+        k = 1.0 if ra.get("draw_copy") else float(w["fields"].get("raiseTime", alen)) / alen
+        have = {s_.partition("@")[0] for s_ in simple.get("raise", [])}
+        extra = [f"{es.get(ev, ev)}@{t * k:.3f}" for t, ev in rust_report["events"][src]
+                 if es.get(ev, ev) not in have and list((ref / "audio").glob(f"{es.get(ev, ev)} @*.wav"))]
+        if extra:
+            for ev_ in ("raise", "first_raise"):
+                simple[ev_] = simple.get(ev_, []) + extra
+            print(f"   raise sound: + {', '.join(extra)} (deploy x{k:.2f})")
+    for event, stems in simple.items():
         # "stem@0.16": start that sound 0.16 s into the event
         layers = [(find_wav(ref, s.partition("@")[0]), float(s.partition("@")[2] or 0), 1.0) for s in stems]
         for who, ch in (("plr", 2), ("npc", 1)):

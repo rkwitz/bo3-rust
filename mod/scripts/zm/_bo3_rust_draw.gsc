@@ -11,8 +11,11 @@
 // aims, reloads, switches away), the real gun comes back with the same ammo. Other scripts read the draw copy as
 // the real gun (table_name / base_name strip "_draw").
 //
-// TEST (AK only). Dvar bo3_rust_draw: "1" = on (default), "0" = off (plain BO3 raise). Each draw is logged:
-// "draw: <why> after <ms>".
+// BO3 plays a raise anim scaled to raiseTime, so the draw copy's raise is only the deploy up to deployDelay
+// ("drawhead"), which plays at Rust's speed; the copy's idle ("drawtail") carries on from there.
+//
+// TEST (AK only). Dvar bo3_rust_draw: "1" = on (default), "0" = off (plain BO3 raise). Logged: "draw: start <gun>"
+// when it takes over, "draw: <why> after <ms>" when the real gun is back.
 
 #using scripts\codescripts\struct;
 #using scripts\shared\callbacks_shared;
@@ -59,6 +62,10 @@ function on_player_spawned()
 	for ( ;; )
 	{
 		self waittill( "weapon_change", weapon );
+		if ( isdefined( weapon ) && isdefined( level.bo3_rust_draw[ weapon.name ] ) )
+		{
+			bo3_rust_log::log( "draw: weapon_change " + weapon.name + " busy " + self.bo3_rust_draw_busy );
+		}
 		if ( !isdefined( weapon ) || self.bo3_rust_draw_busy || GetTime() < self.bo3_rust_draw_skip )
 		{
 			continue;
@@ -116,6 +123,7 @@ function draw( real )
 	}
 	self.bo3_rust_draw_busy = true;
 	self.bo3_rust_draw_fired = undefined;
+	bo3_rust_log::log( "draw: start " + real.name + " -> " + copy.name );
 	self swap( real, copy );
 	self SwitchToWeaponImmediate( copy );
 	t0 = GetTime();

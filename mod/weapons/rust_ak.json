@@ -297,6 +297,11 @@
             "clip": "idle"
           }
         ]
+      },
+      {
+        "name": "drawhead",
+        "clip": "deploy @-3776439779460318240",
+        "end": 1.0
       }
     ],
     "gdt_anims": {
@@ -308,9 +313,9 @@
       "adsLastShotAnim": "fire_ads",
       "reloadAnim": "reload",
       "reloadEmptyAnim": "reload",
-      "raiseAnim": "raise",
-      "firstRaiseAnim": "raise",
-      "emptyRaiseAnim": "raise",
+      "raiseAnim": "drawhead",
+      "firstRaiseAnim": "drawhead",
+      "emptyRaiseAnim": "drawhead",
       "dropAnim": "drop",
       "emptyDropAnim": "drop",
       "adsUpAnim": "ads_up",
@@ -339,12 +344,8 @@
     },
     "_ads_2026_11_12_revert": "Ryan 21:08: sights worse after the evening ADS pass ([-2, 0, 0.23] -> back to [-2.0, 0.0, 0.0]). That pass raised the gun so the front sight sat under the centre dot, which lifted the eye off Rust's own sight line (aim point -> target), so rear and front no longer lined up.",
     "_drop": "Ryan 22:48: switching away from the AK showed its cocking sped up (drop was the deploy clip reversed at 2x). Now the same 8-frame swing-down as the SAP; Rust has no holster anim.",
-    "helper_bones": {
-      "mode": "near",
-      "near_clip": "rust",
-      "near_from": 0.5
-    },
-    "_helper_bones": "2026-11-18: only Rust's near clip (0.05 m camera near plane), hidden in ADS; the zoom is the camera-zoom method (apply_near_clip.py).",
+    "helper_bones": null,
+    "_helper_bones": "2026-11-19: off. The near-clip split pieces showed as a skin sliver at hip and a dark shape past the muzzle (Ryan 11-18 21:05); camera zoom stays.",
     "_helper_bones_off": {
       "mode": "axis",
       "weights": 4,
@@ -356,7 +357,7 @@
     "draw_copy": {
       "idle": "drawtail"
     },
-    "_draw_copy": "2026-11-18 test: Rust's whole deploy with Rust's fire delay. raiseTime = deployDelay (1.0 s); the draw copy's idle = the deploy from 1.0 s on, then Rust's idle (_bo3_rust_draw.gsc)."
+    "_draw_copy": "2026-11-19 test: Rust's whole deploy with Rust's fire delay. raise = drawhead (deploy 0-1.0 s = raiseTime, Rust's speed; BO3 scales a raise anim to raiseTime), the draw copy's idle = drawtail (deploy from 1.0 s, then Rust's idle), _bo3_rust_draw.gsc."
   },
   "_draft": [
     "PIPELINE clips pinned as 'name @pathid' (Rust skins reuse the names): build.py's one() must accept an exact file stem",
