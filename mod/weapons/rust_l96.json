@@ -55,7 +55,7 @@
     "clipName": "rust_l96",
     "weaponClass": "rifle",
     "fireType": "Single Shot",
-    "fireTime": "2.6",
+    "fireTime": "0.25",
     "lastFireTime": "2.6",
     "clipSize": "5",
     "ammoCountClipRelative": "1",
@@ -110,7 +110,10 @@
     "reticleCenter": "",
     "reticleSideSize": "0",
     "reticleCenterSize": "0",
-    "moveSpeedScale": "1.0"
+    "moveSpeedScale": "1.0",
+    "boltAction": "1",
+    "rechamberTime": "2.35",
+    "rechamberBoltTime": "1.05"
   },
   "sounds": {
     "fire": {
@@ -253,6 +256,10 @@
       {
         "name": "inspect",
         "clip": "admire"
+      },
+      {
+        "name": "rechamber",
+        "clip": "cycle"
       }
     ],
     "gdt_anims": {
@@ -270,7 +277,8 @@
       "dropAnim": "drop",
       "emptyDropAnim": "drop",
       "adsUpAnim": "ads_up",
-      "adsDownAnim": "ads_down"
+      "adsDownAnim": "ads_down",
+      "rechamberAnim": "rechamber"
     },
     "default_anim": "idle",
     "reload_sound_from_rust_events": true,
@@ -335,5 +343,6 @@
     },
     "xmodel": "rust_l96_world",
     "_objs": "Rust ships this world model only as plain meshes (no world FBX): OBJs from reference/rust/<gun>/meshes, turned by obj_rotate (rows = BO3 X/Y/Z in OBJ axes; worked out from the mesh's side/front profiles 2026-11-12)."
-  }
+  },
+  "_l96_cycle": "2026-11-20: Rust cycles the bolt after every shot: fire = attack (0.25 s to its exit), rechamber = cycle, 0.25 + 2.35 = Rust repeatDelay 2.6 (same rule as the Bolt Action)."
 }
