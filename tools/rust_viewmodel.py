@@ -540,8 +540,34 @@ def build(cfg: dict) -> dict:
             r, t = ref[i][0], P(ref[i][1])
             b.update(pose_from(r, t)); bind[b["name"]] = (r, t)
         _rust_world = rust_world
+        # RIGIDGUN: each gun bone (gun avatar only) keeps its offset from its parent squashed as at the reference
+        # pose and carried by the parent's current rotation, top-down, so a tilted gun stays one rigid body
+        gun_leaves = set(leaf_path) - set(hand_path)
+        gun_parent = {}
+        for lf in gun_leaves:
+            ps_ = leaf_path[lf].split("/")
+            if len(ps_) > 1 and ps_[-2] in gun_leaves and ps_[-2] in rw_ref and lf in rw_ref:
+                gun_parent[lf] = ps_[-2]
+        gun_order = sorted(gun_parent, key=lambda x: leaf_path[x].count("/"))
+        print(f"   rigid gun: {len(gun_order)} gun bones follow their parent rigidly")
+
+        def _sq(v):
+            s_ = sum(v[i] * proj_d[i] for i in range(3))
+            return [v[i] + (proj_k - 1.0) * s_ * proj_d[i] for i in range(3)]
+
         def rust_world(frame):
-            return {k: (r, P(t)) for k, (r, t) in _rust_world(frame).items()}
+            w = _rust_world(frame)
+            out = {k: (r, P(t)) for k, (r, t) in w.items()}
+            for lf in gun_order:
+                pa = gun_parent[lf]
+                if lf in w and pa in w:
+                    rp = w[pa][0]
+                    rpr = rw_ref[pa][0]
+                    loc = compose(invert(w[pa]), w[lf])[1]              # offset in the parent's frame, this frame
+                    off = _sq(mv3(rpr, loc))                            # placed and squashed as at the reference
+                    back = mv3(invert((rpr, [0.0, 0.0, 0.0]))[0], off)  # back into the parent's frame
+                    out[lf] = (w[lf][0], [out[pa][1][i] + mv3(rp, back)[i] for i in range(3)])
+            return out
         proj_xref = sum(gun_x) / len(gun_x) if gun_x else proj_c[0]
         print(f"   Rust projection: depth x{proj_k:.3f} about the eye at {[round(c, 2) for c in proj_c]}, "
               f"gun mean depth {proj_xref:.2f} in")
