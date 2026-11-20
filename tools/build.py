@@ -521,13 +521,14 @@ def build_rust_viewmodel(w: dict, ra: dict, ref: Path, bo3: Path, xdir: Path, bl
         print(f"   projection: squash {squash:.3f}, Rust ADS vfov {math.degrees(fr):.1f}, k {proj_k:.3f}")
         if pj.get("bo3_hip_vm_hfov"):
             fbh = 2 * math.atan(math.tan(math.radians(float(pj["bo3_hip_vm_hfov"])) / 2) / float(pj.get("aspect", 16 / 9)))
-            proj_k_hip = squash * math.tan(math.radians(float(pj["rust_vm_vfov"])) / 2) / math.tan(fbh / 2)
+            rh = float(pj.get("rust_vm_hip_vfov") or pj["rust_vm_vfov"])  # HIPFOV Rust hip viewmodel camera
+            proj_k_hip = squash * math.tan(math.radians(rh) / 2) / math.tan(fbh / 2)
             print(f"   projection hip: k {proj_k_hip:.3f} (hip/ADS size ratio {proj_k_hip / proj_k:.2f})")
             if ra.get("camera_zoom", pj.get("camera_zoom")) and pj.get("bo3_ads_focal_c"):
                 # camera zoom (Rust's method): BO3's ADS gun camera tan(hfov/2) = bo3_ads_focal_c / adsZoom focal;
                 # zoom it by Rust's hip -> ADS gun-camera ratio
                 t_ads = math.tan(math.radians(float(pj["bo3_hip_vm_hfov"])) / 2) * math.tan(fr / 2) \
-                    / math.tan(math.radians(float(pj["rust_vm_vfov"])) / 2)
+                    / math.tan(math.radians(rh) / 2)
                 ads_focal = float(pj["bo3_ads_focal_c"]) / t_ads
                 print(f"   camera zoom: bake k_hip {proj_k_hip:.3f}, ADS gun hfov {math.degrees(2 * math.atan(t_ads)):.1f} "
                       f"-> adsZoom focal {ads_focal:.2f}")

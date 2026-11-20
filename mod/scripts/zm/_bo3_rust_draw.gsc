@@ -34,8 +34,7 @@ function start()
 	}
 	// DRAWWIN gun -> ms from the raise start to the end of drawtail (Rust deploy + its 0.30 s crossfade into idle)
 	level.bo3_rust_draw = [];
-	level.bo3_rust_draw[ "rust_ak_zm" ] = 3050;
-	level.bo3_rust_draw[ "rust_sks_zm" ] = 3027;
+	// DRAWOFF 2026-11-20: no gun uses the draw copy (it never took over in game); the real raise is Rust's draw
 	if ( GetDvarString( "bo3_rust_draw" ) == "" )
 	{
 		SetDvar( "bo3_rust_draw", "1" );

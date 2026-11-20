@@ -3,6 +3,8 @@
   "enabled": true,
   "rust_vm_vfov": 69.3,
   "_rust_vm_vfov": "Fitted 2026-11-12 on Ryan's Rust ADS screenshots (Rust FOV 90): one value matches the AK, SAR, MP5, Revolver, Python, Pump and Bolt outlines.",
+  "rust_vm_hip_vfov": 75.4,
+  "_rust_vm_hip_vfov": "Rust's hip viewmodel camera (vertical FOV). Fitted 2026-11-20 on Ryan's Rust video (videoplayback_1.mp4 AK hip idle 16:18.5 and 16:20, silhouette fit, see _claude_scratch/hipfit): at 69.3 the hip gun was 11.8% too big. ADS uses rust_vm_vfov.",
   "bo3_ads_vm_hfov": 67.0,
   "_bo3_ads_vm_hfov": "Horizontal FOV (16:9) BO3 draws the viewmodel with: 67 aiming, 75 at hip, the same for every gun (fitted on Ryan's 21:58 hip/ADS videos at his FOV 80).",
   "aspect": 1.7778,
@@ -11,5 +13,7 @@
   "rust_vm_near": 0.05,
   "_rust_vm_near": "Rust main camera near clip (assets/prefabs/engine/main camera.prefab), metres. With helper_bones \"near_clip\": \"rust\" the triangles in front of it are cut off in ADS, like Rust (SKS hand).",
   "bo3_ads_focal_c": 11.846,
-  "_bo3_ads_focal_c": "BO3's ADS gun camera: tan(hfov / 2) = this / adsZoom focal length (17.9 -> 67 deg; lens test 2026-11-17: 35.8 drew the gun exactly 2.00x). Used by rust_anims \"camera_zoom\"."
+  "_bo3_ads_focal_c": "BO3's ADS gun camera: tan(hfov / 2) = this / adsZoom focal length (17.9 -> 67 deg; lens test 2026-11-17: 35.8 drew the gun exactly 2.00x). Used by rust_anims \"camera_zoom\".",
+  "camera_zoom": true,
+  "_camera_zoom": "2026-11-20: every gun (Ryan approved the AK). Hip baked at Rust's hip camera (k_hip), ADS = BO3's adsZoom focal zoomed by Rust's hip -> ADS ratio."
 }

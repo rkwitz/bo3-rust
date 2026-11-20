@@ -899,12 +899,16 @@ def build(cfg: dict) -> dict:
                 x = max(0.0, min(t_ * fps_, len(fr_) - 1.0)); i_ = int(x); a_ = x - i_
                 return mix(fr_[i_], fr_[min(i_ + 1, len(fr_) - 1)], a_)
             frames = []
-            for i_ in range(max(1, int(round((t1 - t0) * 30)))):
+            # RAISEEND: a raise (crossfade to its end) closes on the full target one frame before its frame 0, so the
+            # anim BO3 plays next (idle from frame 0) continues it without a jump
+            closing = not cf.get("to_loop_end") and cf.get("t1") is None
+            ph = (t1 - tau0) + 1 / 30.0 if closing else 0.0
+            for i_ in range(max(1, int(round((t1 - t0) * 30))) + (1 if closing else 0)):
                 tau = t0 + i_ / 30.0
                 fr_ = at(sf, sfps, tau * spd)
                 if tau >= tau0:
                     u_ = tau - tau0
-                    fr_ = mix(fr_, at(tf, tfps, u_ % tper if tper > 0 else 0.0), min(1.0, u_ / fade) if fade > 0 else 1.0)
+                    fr_ = mix(fr_, at(tf, tfps, (u_ - ph) % tper if tper > 0 else 0.0), min(1.0, u_ / fade) if fade > 0 else 1.0)
                 frames.append(fr_)
             fps = 30.0
             evs = [(t / spd - t0, n_) for t, n_ in sev if t0 - 1e-6 <= t / spd < min(t1, tau0 + fade)]

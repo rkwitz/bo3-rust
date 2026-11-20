@@ -285,23 +285,6 @@
       {
         "name": "inspect",
         "clip": "admire @-5288834810993940369"
-      },
-      {
-        "name": "drawtail",
-        "sequence": [
-          {
-            "clip": "deploy @-3776439779460318240",
-            "start": 1.0
-          },
-          {
-            "clip": "idle"
-          }
-        ]
-      },
-      {
-        "name": "drawhead",
-        "clip": "deploy @-3776439779460318240",
-        "end": 1.0
       }
     ],
     "gdt_anims": {
@@ -353,12 +336,7 @@
       "prune_ap9": false
     },
     "camera_zoom": true,
-    "_camera_zoom": "2026-11-18: Rust's method, BO3 ADS camera zoom (apply_camera_zoom.py); AK + SKS test.",
-    "draw_copy": {
-      "idle": "drawtail",
-      "raise": "drawhead"
-    },
-    "_draw_copy": "2026-11-19 test: Rust's whole deploy with Rust's fire delay. raise = drawhead (deploy 0-1.0 s = raiseTime, Rust's speed; BO3 scales a raise anim to raiseTime), the draw copy's idle = drawtail (deploy from 1.0 s, then Rust's idle), _bo3_rust_draw.gsc."
+    "_camera_zoom": "2026-11-18: Rust's method, BO3 ADS camera zoom (apply_camera_zoom.py); AK + SKS test."
   },
   "_draft": [
     "PIPELINE clips pinned as 'name @pathid' (Rust skins reuse the names): build.py's one() must accept an exact file stem",

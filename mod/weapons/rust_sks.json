@@ -283,23 +283,6 @@
       {
         "name": "inspect",
         "clip": "admire"
-      },
-      {
-        "name": "drawhead",
-        "clip": "deploy",
-        "end": 1.15
-      },
-      {
-        "name": "drawtail",
-        "sequence": [
-          {
-            "clip": "deploy",
-            "start": 1.15
-          },
-          {
-            "clip": "idle"
-          }
-        ]
       }
     ],
     "gdt_anims": {
@@ -340,12 +323,7 @@
     "_helper_bones": "2026-11-19: off. The near-clip split pieces showed as a skin sliver at hip and a dark shape past the muzzle (Ryan 11-18 21:05); camera zoom stays.",
     "helper_bones": null,
     "camera_zoom": true,
-    "_camera_zoom": "2026-11-18: Rust's method, BO3 ADS camera zoom (apply_camera_zoom.py); AK + SKS test.",
-    "draw_copy": {
-      "idle": "drawtail",
-      "raise": "drawhead"
-    },
-    "_draw_copy": "2026-11-20: Rust's draw as its Animator plays it (crossfade into idle), Rust's 1.15 s fire delay: draw copy raise = drawhead, idle = drawtail (_bo3_rust_draw.gsc)."
+    "_camera_zoom": "2026-11-18: Rust's method, BO3 ADS camera zoom (apply_camera_zoom.py); AK + SKS test."
   },
   "_draft": [
     "PIPELINE 4 Rust materials on 1 mesh(es): per-face '@' material entries added (needs the batch 3 patch)",
