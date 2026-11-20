@@ -887,11 +887,17 @@ def build(cfg: dict) -> dict:
             # CROSSFADE: Rust's Animator: the clip at the state speed until exitTime, then a linear blend over the
             # transition into the target clip playing from 0. 30 fps real time, from cf t0 to cf t1 (seconds).
             cf = spec["crossfade"]
-            sf, sfps, sev = clips[src]
             tf, tfps, _ = clips[cf["to"]]
-            slen, tper = (len(sf) - 1) / sfps, (len(tf) - 1) / tfps
-            spd, fade = float(cf["speed"]), float(cf["fade"])
-            tau0 = float(cf["exit"]) * slen / spd
+            tper = (len(tf) - 1) / tfps
+            # CHAIN: earlier states (pre_deploy ...) each hand over at its exit time with its crossfade
+            stg, s_at = [], 0.0
+            for d_ in list(cf.get("pre", [])) + [{"clip": src, "speed": cf["speed"], "exit": cf["exit"], "fade": cf["fade"]}]:
+                f_, fps_, ev_ = clips[d_["clip"]]
+                sp_ = float(d_["speed"])
+                stg.append({"f": f_, "fps": fps_, "ev": ev_, "spd": sp_, "fade": float(d_["fade"]), "s": s_at})
+                s_at += float(d_["exit"]) * ((len(f_) - 1) / fps_) / sp_
+            spd, fade = stg[-1]["spd"], stg[-1]["fade"]
+            tau0 = s_at
             t0 = float(cf.get("t0") or 0.0)
             t1 = float(cf["t1"]) if cf.get("t1") is not None else (tau0 + tper if cf.get("to_loop_end") else tau0 + fade)
 
@@ -905,15 +911,24 @@ def build(cfg: dict) -> dict:
             ph = (t1 - tau0) + 1 / 30.0 if closing else 0.0
             for i_ in range(max(1, int(round((t1 - t0) * 30))) + (1 if closing else 0)):
                 tau = t0 + i_ / 30.0
-                fr_ = at(sf, sfps, tau * spd)
+                k_ = max(j_ for j_, g_ in enumerate(stg) if g_["s"] <= tau + 1e-9)
+                fr_ = at(stg[k_]["f"], stg[k_]["fps"], (tau - stg[k_]["s"]) * stg[k_]["spd"])
+                if k_ and stg[k_ - 1]["fade"] > 0 and tau < stg[k_]["s"] + stg[k_ - 1]["fade"]:
+                    p_ = stg[k_ - 1]
+                    fr_ = mix(at(p_["f"], p_["fps"], (tau - p_["s"]) * p_["spd"]), fr_, (tau - stg[k_]["s"]) / p_["fade"])
                 if tau >= tau0:
                     u_ = tau - tau0
                     fr_ = mix(fr_, at(tf, tfps, (u_ - ph) % tper if tper > 0 else 0.0), min(1.0, u_ / fade) if fade > 0 else 1.0)
                 frames.append(fr_)
             fps = 30.0
-            evs = [(t / spd - t0, n_) for t, n_ in sev if t0 - 1e-6 <= t / spd < min(t1, tau0 + fade)]
+            evs = []
+            for j_, g_ in enumerate(stg):
+                g_end = stg[j_ + 1]["s"] + g_["fade"] if j_ + 1 < len(stg) else tau0 + fade
+                evs += [(g_["s"] + t / g_["spd"] - t0, n_) for t, n_ in g_["ev"]
+                        if t0 - 1e-6 <= g_["s"] + t / g_["spd"] < min(t1, g_end)]
             report.setdefault("crossfade", {})[aname] = {"speed": spd, "exit_s": tau0, "fade": fade, "t0": t0, "t1": t1}
-            print(f"   {aname}: Rust deploy x{spd:g}, crossfade {fade:.2f} s into {cf['to']} at {tau0:.3f} s; {t0:.3f}..{t1:.3f} s")
+            print(f"   {aname}: Rust deploy x{spd:g}, crossfade {fade:.2f} s into {cf['to']} at {tau0:.3f} s; {t0:.3f}..{t1:.3f} s"
+                  + (f" (after {len(stg) - 1} earlier state(s): " + ", ".join(f"x{g_['spd']:g} to {stg[j_ + 1]['s']:.3f} s, fade {g_['fade']:.2f}" for j_, g_ in enumerate(stg[:-1])) + ")" if len(stg) > 1 else ""))
         else:
             frames, fps, evs = clips[src]
         idx = list(range(len(frames)))

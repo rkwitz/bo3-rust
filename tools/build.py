@@ -445,42 +445,81 @@ def build_weapon(w: dict, bo3: Path, mod_name: str, stage: Path, blender: Path) 
 
 
 def rust_controller_anims(ra: dict, ref: Path, clips: dict, w: dict) -> list:
-    """CONTROLLER: Rust's Animator (reference/rust/<gun>/animator.json): anims playing the controller's deploy clip
-    become "crossfade" anims (state speed, exitTime, fixed crossfade into idle). drawhead (an "end") stops at it,
-    drawtail (a "sequence" starting in the deploy) is the rest of it and then idle to the end of its loop."""
+    """CONTROLLER + CHAIN: Rust's Animator (reference/rust/<gun>/animator.json). From the default state, follow the
+    transitions to the deploy clip the raise plays (at a branch: the target playing that clip, else the first),
+    then the deploy state's exit-time transition into idle. Each state on the way is a stage (clip, speed, exit,
+    crossfade); the raise anim becomes a "crossfade" anim of them. Loads clips the json doesn't name (pre_deploy)."""
     ap = ref / "animator.json"
     if not ap.exists():
         return ra["anims"]
     an = json.loads(ap.read_text(encoding="utf-8"))
     sm = an["state_machines"][0]
     st = {s_["name"]: s_ for s_ in sm["states"]}
-    dep = st.get(sm.get("default_state"))
-    tr = next((t for t in (dep or {}).get("transitions", []) if t.get("has_exit_time") and not t.get("conditions")), None)
-    if not dep or not tr or not dep.get("blend_trees"):
-        return ra["anims"]
-    dclip = dep["blend_trees"][0][0]["clip"]
+    base = lambda k: k.split(" @")[0]
     idle_key = next((a["clip"] for a in ra["anims"] if a.get("name") == "idle" and a.get("clip")), "idle")
-    dkey = next((k for k in clips if k.split(" @")[0] == dclip), None)
-    if not dkey:
-        return ra["anims"]
-    dlen = 0.0
-    if not tr.get("fixed_duration"):  # normalized duration: a fraction of the deploy state's length
+    raise_name = (ra.get("gdt_anims") or {}).get("raiseAnim") or "raise"
+    raise_a = next((a for a in ra["anims"] if a.get("name") == raise_name), None)
+    want = base(raise_a["clip"]) if raise_a and raise_a.get("clip") else None
+
+    def sclip(s_):
+        return next((b["clip"] for bt in s_.get("blend_trees", []) for b in bt if isinstance(b.get("clip"), str)), None)
+
+    def is_idle(name):
+        s_ = st.get(name) or {}
+        return any(b.get("clip") == base(idle_key) for bt in s_.get("blend_trees", []) for b in bt)
+
+    def ckey(c):
+        k = next((k for k in clips if base(k) == c), None)
+        if k is None:
+            hits = sorted((ref / ra["clips_dir"]).glob(f"{c} @*.json")) or sorted((ref / ra["clips_dir"]).glob(f"{c}.json"))
+            if not hits:
+                return None
+            k = hits[0].stem
+            clips[k] = str(hits[0])
+        return k
+
+    def clen(k, spd):
         import unity_anim as U
-        c_ = U.load_clip(clips[dkey]); mc = c_["m_MuscleClip"]
-        dlen = (float(mc["m_StopTime"]) - float(mc["m_StartTime"])) / float(dep.get("speed") or 1.0)
-    cf = {"speed": float(dep.get("speed") or 1.0), "exit": float(tr["exit_time"]),
-          "fade": float(tr["duration"]) if tr.get("fixed_duration") else float(tr["duration"]) * dlen, "to": idle_key}
+        mc = U.load_clip(clips[k])["m_MuscleClip"]
+        return (float(mc["m_StopTime"]) - float(mc["m_StartTime"])) / spd
+
+    stages, cur, seen = [], st.get(sm.get("default_state")), set()
+    while cur and cur["name"] not in seen and len(stages) < 6:
+        seen.add(cur["name"])
+        trs = cur.get("transitions", [])
+        c = sclip(cur)
+        out_t = next((t for t in trs if is_idle(t["to"]) and t.get("has_exit_time") and not t.get("conditions")), None)
+        if c and out_t:
+            stages.append((cur, c, out_t)); break
+        nxt = [t for t in trs if t["to"] in st and not is_idle(t["to"]) and t["to"] != cur["name"]]
+        pick = next((t for t in nxt if sclip(st[t["to"]]) == want), None) or (nxt[0] if nxt else None)
+        if not pick:
+            break
+        if c:
+            stages.append((cur, c, pick))
+        cur = st[pick["to"]]
+    if not stages or not is_idle(stages[-1][2]["to"]) or (want and stages[-1][1] != want):
+        return ra["anims"]
+    chain = []
+    for s_, c, t in stages:
+        k = ckey(c)
+        if not k:
+            return ra["anims"]
+        spd = float(s_.get("speed") or 1.0)
+        fade = float(t["duration"]) if t.get("fixed_duration") else float(t["duration"]) * clen(k, spd)
+        chain.append({"clip": k, "speed": spd, "exit": float(t["exit_time"]), "fade": fade})
+    dkey = chain[-1]["clip"]
+    cf = {"speed": chain[-1]["speed"], "exit": chain[-1]["exit"], "fade": chain[-1]["fade"], "to": idle_key}
+    if len(chain) > 1:
+        cf["pre"] = chain[:-1]
     out = []
     for a in ra["anims"]:
         a = dict(a)
-        if a.get("clip") == dkey and not a.get("sequence"):
+        if (a.get("clip") == dkey or a is raise_a or a.get("name") == raise_name) and not a.get("sequence") \
+                and a.get("type") != "pose_raise":
+            a["clip"] = dkey
             a["crossfade"] = dict(cf, t1=a.pop("end", None))
             a.pop("start", None)
-        elif a.get("sequence") and a["sequence"][0].get("clip") == dkey and a["sequence"][0].get("start"):
-            t0_ = float(a["sequence"][0]["start"])
-            a = {k: v for k, v in a.items() if k != "sequence"}
-            a["clip"] = dkey
-            a["crossfade"] = dict(cf, t0=t0_, to_loop_end=True)
         out.append(a)
     return out
 
