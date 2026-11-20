@@ -145,8 +145,7 @@ function draw( real )
 	bo3_rust_log::log( "draw: start " + real.name + " -> " + copy.name );
 	self swap( real, copy );
 	self SwitchToWeaponImmediate( copy );
-	// BO3 never played the raise sound in the tests: play it here (Rust's deploy + its bolt events, built by build.py)
-	self PlayLocalSound( GetSubStr( real.name, 0, real.name.size - 3 ) + "_raise_plr" );
+	// the raise sound is a notetrack on the raise anims now (RAISE_NOTE in build.py), not played here
 	t0 = GetTime();
 	t_end = t0 + level.bo3_rust_draw[ real.name ];
 	clip0 = self GetWeaponAmmoClip( copy );

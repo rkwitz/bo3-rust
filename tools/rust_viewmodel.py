@@ -902,7 +902,17 @@ def build(cfg: dict) -> dict:
                 poses.append(frame_parts(rw, blend(d0, d1, k), k))
         else:
             poses = [frame_parts(rw, delta, 1.0 if spec.get("ads") else 0.0) for rw in rws]
+        if aname == f"vm_{name}_idle" and not spec.get("ads") and poses and body in poses[0] and "tag_torso" in poses[0]:
+            # IDLE_ON_TORSO: BO3's ADS anims only drive tag_torso / tag_view, so in ADS the gun plays this hip idle
+            # (SKS sights swung 15.5 px). The idle's rigid gun-body motion goes on tag_torso; every other part keeps
+            # its world pose (hip picture unchanged) and in ADS, where tag_torso is the ADS anim's, the gun is still.
+            b0 = poses[0][body]
+            for p_ in poses:
+                p_["tag_torso"] = compose(compose(p_[body], invert(b0)), p_["tag_torso"])
+            print(f"   {aname}: rigid gun motion on tag_torso (still in ADS)")
         notes = [] if spec.get("reverse") else [(int(round(t * fps / step)), n) for t, n in evs]
+        if spec.get("name") in cfg.get("raise_notes", {}):  # RAISE_NOTE: the raise sound as a notetrack sound
+            notes = [(0, cfg["raise_notes"][spec["name"]])] + notes
         write_anim(aname, poses, fps / step, notes)
         report["events"][aname] = [(t / step, n) for t, n in evs] if not spec.get("reverse") else []
     (out / f"{name}_rust_anims.json").write_text(json.dumps(report, indent=2))

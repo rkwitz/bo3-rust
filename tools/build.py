@@ -507,6 +507,8 @@ def build_rust_viewmodel(w: dict, ra: dict, ref: Path, bo3: Path, xdir: Path, bl
            "idle_clip": next((a["clip"] for a in ra["anims"] if a.get("name") == "idle" and a.get("clip")), "idle"), "hip_offset": ra.get("hip_offset", [0, 0, 0]),
            "ads_offset": ra.get("ads_offset", [0, 0, 0]),
            "ads_clip": ra.get("ads_ref_clip"),  # Rust clip the ADS pose is measured on (Compound Bow: idledrawn)
+           # RAISE_NOTE: the raise anims carry the raise sound as a notetrack (BO3 never played raiseSound)
+           "raise_notes": {f"vm_{name}_{a_}": f"sndnt#{name}_raise_plr" for a_ in {ra.get("gdt_anims", {}).get(f_) for f_ in ("raiseAnim", "firstRaiseAnim", "emptyRaiseAnim")} | {(ra.get("draw_copy") or {}).get("raise")} if a_},
            "aim_straight": ra.get("aim_straight", False),  # ignore Rust's ironsight target direction (Compound Bow)
            "drop_bones": ra.get("drop_bones", []),
            "park_bones": ra.get("park_bones", []),
