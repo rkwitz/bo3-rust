@@ -276,8 +276,7 @@
       },
       {
         "name": "raise",
-        "type": "pose_raise",
-        "frames": 15
+        "clip": "deploy"
       },
       {
         "name": "drop",
@@ -348,7 +347,7 @@
       "CharmAnchor"
     ],
     "_drop_bones": "v_CharmAnchor is the empty skin-charm hook (metal_chain material, no texture); Rust shows nothing there without a charm.",
-    "_raise": "Raise/drop are the same 0.5 s pose swing as the SAP (Rust's deploy starts with the gun already in view)."
+    "_raise": "2026-11-20 Ryan picked Rust's exact draw: raise = Rust's deploy through the controller (x1.72, 0.25 s crossfade into idle). Drop stays the pose swing."
   },
   "_draft": [
     "CHECK inspect uses admire_uMotion (v_admire_uMotion rig, not the v_semi_pistol Avatar); if the build rejects it or it looks broken, drop the inspect anim",
