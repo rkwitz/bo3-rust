@@ -420,6 +420,47 @@ def build_weapon(w: dict, bo3: Path, mod_name: str, stage: Path, blender: Path) 
             "melee": melee_values(w, data, rust_report) if mel else None}
 
 
+def rust_controller_anims(ra: dict, ref: Path, clips: dict, w: dict) -> list:
+    """CONTROLLER: Rust's Animator (reference/rust/<gun>/animator.json): anims playing the controller's deploy clip
+    become "crossfade" anims (state speed, exitTime, fixed crossfade into idle). drawhead (an "end") stops at it,
+    drawtail (a "sequence" starting in the deploy) is the rest of it and then idle to the end of its loop."""
+    ap = ref / "animator.json"
+    if not ap.exists():
+        return ra["anims"]
+    an = json.loads(ap.read_text(encoding="utf-8"))
+    sm = an["state_machines"][0]
+    st = {s_["name"]: s_ for s_ in sm["states"]}
+    dep = st.get(sm.get("default_state"))
+    tr = next((t for t in (dep or {}).get("transitions", []) if t.get("has_exit_time") and not t.get("conditions")), None)
+    if not dep or not tr or not dep.get("blend_trees"):
+        return ra["anims"]
+    dclip = dep["blend_trees"][0][0]["clip"]
+    idle_key = next((a["clip"] for a in ra["anims"] if a.get("name") == "idle" and a.get("clip")), "idle")
+    dkey = next((k for k in clips if k.split(" @")[0] == dclip), None)
+    if not dkey:
+        return ra["anims"]
+    dlen = 0.0
+    if not tr.get("fixed_duration"):  # normalized duration: a fraction of the deploy state's length
+        import unity_anim as U
+        c_ = U.load_clip(clips[dkey]); mc = c_["m_MuscleClip"]
+        dlen = (float(mc["m_StopTime"]) - float(mc["m_StartTime"])) / float(dep.get("speed") or 1.0)
+    cf = {"speed": float(dep.get("speed") or 1.0), "exit": float(tr["exit_time"]),
+          "fade": float(tr["duration"]) if tr.get("fixed_duration") else float(tr["duration"]) * dlen, "to": idle_key}
+    out = []
+    for a in ra["anims"]:
+        a = dict(a)
+        if a.get("clip") == dkey and not a.get("sequence"):
+            a["crossfade"] = dict(cf, t1=a.pop("end", None))
+            a.pop("start", None)
+        elif a.get("sequence") and a["sequence"][0].get("clip") == dkey and a["sequence"][0].get("start"):
+            t0_ = float(a["sequence"][0]["start"])
+            a = {k: v for k, v in a.items() if k != "sequence"}
+            a["clip"] = dkey
+            a["crossfade"] = dict(cf, t0=t0_, to_loop_end=True)
+        out.append(a)
+    return out
+
+
 def build_rust_viewmodel(w: dict, ra: dict, ref: Path, bo3: Path, xdir: Path, blender: Path, stage: Path) -> dict:
     """Rust arms + gun + Rust clips -> <name>_view / <name>_skeleton xmodel_bin and vm_<name>_*.xanim_bin."""
     import rust_viewmodel
@@ -508,7 +549,7 @@ def build_rust_viewmodel(w: dict, ra: dict, ref: Path, bo3: Path, xdir: Path, bl
            "ads_offset": ra.get("ads_offset", [0, 0, 0]),
            "ads_clip": ra.get("ads_ref_clip"),  # Rust clip the ADS pose is measured on (Compound Bow: idledrawn)
            # RAISE_NOTE: the raise anims carry the raise sound as a notetrack (BO3 never played raiseSound)
-           "raise_notes": {f"vm_{name}_{a_}": f"sndnt#{name}_raise_plr" for a_ in {ra.get("gdt_anims", {}).get(f_) for f_ in ("raiseAnim", "firstRaiseAnim", "emptyRaiseAnim")} | {(ra.get("draw_copy") or {}).get("raise")} if a_},
+           "raise_notes": {f"vm_{name}_{a_}": f"sndnt#{name}_raise_plr" for a_ in {ra.get("gdt_anims", {}).get(f_) for f_ in ("raiseAnim", "firstRaiseAnim", "emptyRaiseAnim")} if a_},
            "aim_straight": ra.get("aim_straight", False),  # ignore Rust's ironsight target direction (Compound Bow)
            "drop_bones": ra.get("drop_bones", []),
            "park_bones": ra.get("park_bones", []),
@@ -521,7 +562,7 @@ def build_rust_viewmodel(w: dict, ra: dict, ref: Path, bo3: Path, xdir: Path, bl
            "skip_meshes": list(w["viewmodel"].get("skip_meshes", [])),  # same meshes the static model skips
            "slot_names": mesh_slots(ref, "view"),
            "hands_material": f"mtl_{name}_hands", "out_dir": str(xdir),
-           "anims": [dict(a, name=f"vm_{name}_{a['name']}") for a in ra["anims"]],
+           "anims": [dict(a, name=f"vm_{name}_{a['name']}") for a in rust_controller_anims(ra, ref, clips, w)],
            "projection_k": proj_k, "projection_k_hip": proj_k_hip, "helper_bones": hb,
            "camera_zoom": bool(ads_focal) and (not hb or hb.get("mode") == "near")}  # NEAR_MODE
     import attachment_models  # each sight/scope mod's own aim point -> per-optic ADS anims

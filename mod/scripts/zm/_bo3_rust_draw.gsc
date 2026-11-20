@@ -32,9 +32,10 @@ function start()
 	{
 		return;
 	}
-	// gun -> length of Rust's deploy clip in ms (the draw is over when it ends)
+	// DRAWWIN gun -> ms from the raise start to the end of drawtail (Rust deploy + its 0.30 s crossfade into idle)
 	level.bo3_rust_draw = [];
-	level.bo3_rust_draw[ "rust_ak_zm" ] = 2133;
+	level.bo3_rust_draw[ "rust_ak_zm" ] = 3050;
+	level.bo3_rust_draw[ "rust_sks_zm" ] = 3027;
 	if ( GetDvarString( "bo3_rust_draw" ) == "" )
 	{
 		SetDvar( "bo3_rust_draw", "1" );

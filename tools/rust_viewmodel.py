@@ -613,6 +613,30 @@ def build(cfg: dict) -> dict:
     ap9_pose0 = {p["name"]: pose_mat(idle_ap9["frames"][0]["parts"][p["index"]]) for p in idle_ap9["parts"]}
     keep_ap9 = [n for n in ap9_parts if n in [b["name"] for b in sk_bones[:base_n]]]
     hide = (0.0, 0.0, -1000.0)
+    def mix(fa, fb, w):
+        """Blend two sampled frames ((gun, hands) dicts of path -> (t, q, s) local) by w, per bone (CROSSFADE)."""
+        if w <= 0.0:
+            return fa
+        if w >= 1.0:
+            return fb
+        out_ = []
+        for da, db in zip(fa, fb):
+            if da is None or db is None:
+                out_.append(da if db is None else db); continue
+            m = {}
+            for k_, (ta, qa, sa) in da.items():
+                if k_ not in db:
+                    m[k_] = (ta, qa, sa); continue
+                tb, qb, sb = db[k_]
+                if sum(qa[j] * qb[j] for j in range(4)) < 0:
+                    qb = tuple(-c for c in qb)
+                q = [qa[j] * (1 - w) + qb[j] * w for j in range(4)]
+                nq = math.sqrt(sum(c * c for c in q)) or 1.0
+                m[k_] = (tuple(ta[j] * (1 - w) + tb[j] * w for j in range(3)), tuple(c / nq for c in q),
+                         tuple(sa[j] * (1 - w) + sb[j] * w for j in range(3)))
+            out_.append(m)
+        return tuple(out_)
+
     def frame_parts(rw, torso_delta=None, ads=0.0):
         """Pose per part name for one frame."""
         poses = {}
@@ -859,6 +883,33 @@ def build(cfg: dict) -> dict:
                     continue
                 n = int(round(s["seconds"] * sfps)) if s.get("seconds") else len(f)
                 frames += [f[i % len(f)] for i in range(n)]
+        elif spec.get("crossfade"):
+            # CROSSFADE: Rust's Animator: the clip at the state speed until exitTime, then a linear blend over the
+            # transition into the target clip playing from 0. 30 fps real time, from cf t0 to cf t1 (seconds).
+            cf = spec["crossfade"]
+            sf, sfps, sev = clips[src]
+            tf, tfps, _ = clips[cf["to"]]
+            slen, tper = (len(sf) - 1) / sfps, (len(tf) - 1) / tfps
+            spd, fade = float(cf["speed"]), float(cf["fade"])
+            tau0 = float(cf["exit"]) * slen / spd
+            t0 = float(cf.get("t0") or 0.0)
+            t1 = float(cf["t1"]) if cf.get("t1") is not None else (tau0 + tper if cf.get("to_loop_end") else tau0 + fade)
+
+            def at(fr_, fps_, t_):
+                x = max(0.0, min(t_ * fps_, len(fr_) - 1.0)); i_ = int(x); a_ = x - i_
+                return mix(fr_[i_], fr_[min(i_ + 1, len(fr_) - 1)], a_)
+            frames = []
+            for i_ in range(max(1, int(round((t1 - t0) * 30)))):
+                tau = t0 + i_ / 30.0
+                fr_ = at(sf, sfps, tau * spd)
+                if tau >= tau0:
+                    u_ = tau - tau0
+                    fr_ = mix(fr_, at(tf, tfps, u_ % tper if tper > 0 else 0.0), min(1.0, u_ / fade) if fade > 0 else 1.0)
+                frames.append(fr_)
+            fps = 30.0
+            evs = [(t / spd - t0, n_) for t, n_ in sev if t0 - 1e-6 <= t / spd < min(t1, tau0 + fade)]
+            report.setdefault("crossfade", {})[aname] = {"speed": spd, "exit_s": tau0, "fade": fade, "t0": t0, "t1": t1}
+            print(f"   {aname}: Rust deploy x{spd:g}, crossfade {fade:.2f} s into {cf['to']} at {tau0:.3f} s; {t0:.3f}..{t1:.3f} s")
         else:
             frames, fps, evs = clips[src]
         idx = list(range(len(frames)))
