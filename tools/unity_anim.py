@@ -92,6 +92,18 @@ def tos(avatar: dict) -> dict[int, str]:
     return {e["Key"]: e["Value"] for e in avatar["m_TOS"]}
 
 
+def clip_names(clip: dict, avatar: dict) -> dict[int, str]:
+    """BINDROOT: path hash -> avatar path for a clip. A hash that matches no avatar path retries CRC32 of each path
+    without its first node (v_lr300Avatar nests the rig under "Armature/", its clips bind the paths below it)."""
+    names = tos(avatar)
+    missing = {h for h, _, _ in bindings_layout(clip)} - names.keys()
+    if missing:
+        import zlib
+        alt = {zlib.crc32(p_.split("/", 1)[1].encode()): p_ for p_ in names.values() if "/" in p_}
+        names = {**names, **{h: alt[h] for h in missing if h in alt}}
+    return names
+
+
 def default_pose(avatar: dict) -> dict[str, tuple]:
     """Bind pose from the Avatar skeleton: {path: (t, q, s)} local, Unity space."""
     av = avatar["m_Avatar"]
@@ -115,7 +127,7 @@ def sample(clip: dict, avatar: dict, fps: float | None = None) -> tuple[list[dic
     data = mc["m_Clip"]["data"] if "data" in mc["m_Clip"] else mc["m_Clip"]
     sc, dc, cc = data["m_StreamedClip"], data["m_DenseClip"], data["m_ConstantClip"]
     layout = bindings_layout(clip)
-    names = tos(avatar)
+    names = clip_names(clip, avatar)
     fps = fps or float(clip.get("m_SampleRate", 30.0))
     start, stop = float(mc["m_StartTime"]), float(mc["m_StopTime"])
     nframes = max(1, int(round((stop - start) * fps)) + 1)

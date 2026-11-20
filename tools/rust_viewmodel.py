@@ -419,7 +419,7 @@ def build(cfg: dict) -> dict:
         frames_h, _ = U.sample(clip, hav)
         frames = [(f, frames_h[i] if i < len(frames_h) else None) for i, f in enumerate(frames)]
         clips[cname] = (frames, fps, U.events(clip, sdefs.get(Path(path).parent.parent / "sound_defs.json")))
-        gnames = U.tos(gav)
+        gnames = U.clip_names(clip, gav)  # BINDROOT
         animated[cname] = {gnames[h] for h, _, _ in U.bindings_layout(clip) if h in gnames}
 
     # rust_anims.park_bones: bones only the reload moves that sit outside the gun at the Avatar rest in every other
