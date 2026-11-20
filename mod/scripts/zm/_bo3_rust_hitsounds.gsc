@@ -28,6 +28,7 @@
 #define BO3R_HIT_ALIAS		"bo3_rust_hit_marker"
 #define BO3R_HEAD_ALIAS		"bo3_rust_headshot"
 #define BO3R_DEBOUNCE_MS	50
+#define BO3R_HEAD_SPHERE	7.0		// in around j_head, the same head test the script bullets use (_bo3_rust_projectile.gsc)
 
 REGISTER_SYSTEM_EX( "bo3_rust_hitsounds", &__init__, &__main__, undefined )
 
@@ -116,6 +117,59 @@ function name_is_head( name )
 	return IsSubStr( name, "head" ) || IsSubStr( name, "neck" ) || IsSubStr( name, "helmet" );
 }
 
+// self = zombie. One head rule for every gun: the engine's own head result (MOD_HEAD_SHOT, a head bone name in any
+// slot, a head damage location) or the hit point inside the script bullets' head sphere around j_head.
+function hit_is_head( mod, point, n1, n2, n3 )
+{
+	if ( mod == "MOD_HEAD_SHOT" || name_is_head( n1 ) || name_is_head( n2 ) || name_is_head( n3 ) )
+	{
+		return true;
+	}
+	if ( isdefined( self.damagelocation ) && is_head( self.damagelocation ) )
+	{
+		return true;
+	}
+	if ( isdefined( point ) )
+	{
+		h = self GetTagOrigin( "j_head" );
+		if ( isdefined( h ) && Distance( point, h ) <= BO3R_HEAD_SPHERE )
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
+function name_text( n )
+{
+	if ( !isdefined( n ) )
+	{
+		return "-";
+	}
+	if ( IsString( n ) )
+	{
+		return "'" + n + "'";
+	}
+	return "?";
+}
+
+// self = player. First hit per gun: what the engine passed and what we decided.
+function log_hit( mod, n1, n2, n3, head )
+{
+	w = self GetCurrentWeapon();
+	wname = "?";
+	if ( isdefined( w ) )
+	{
+		wname = w.name;
+	}
+	result = "body";
+	if ( head )
+	{
+		result = "head";
+	}
+	log_once( "w_" + wname, wname + " mod " + mod + " names " + name_text( n1 ) + " " + name_text( n2 ) + " " + name_text( n3 ) + " -> " + result );
+}
+
 // self = zombie. Fallback for hits the damage callback never reports.
 function watch_damage()
 {
@@ -127,18 +181,23 @@ function watch_damage()
 	self.bo3_rust_hit_watch = true;
 	while ( true )
 	{
+		// stock scripts read this notify with the bone in either the 6th or 7th slot, so all three names are tested
 		self waittill( "damage", amount, attacker, direction_vec, point, mod, tagName, modelName, partName );
 		if ( !enabled() || !isdefined( attacker ) || !IsPlayer( attacker ) || !is_bullet( mod ) )
 		{
 			continue;
 		}
 		now = GetTime();
+		head = self hit_is_head( mod, point, tagName, modelName, partName );
+		self.bo3_rust_head_hit_time = now;	// for on_zombie_death: this thread ends on a kill before it plays
+		self.bo3_rust_head_hit = head;
+		attacker log_hit( mod, tagName, modelName, partName, head );
 		waittillframeend;
 		if ( isdefined( attacker.bo3_rust_hit_played ) && attacker.bo3_rust_hit_played >= now )
 		{
-			continue;	// the callback already played this hit
+			continue;	// the callback or the projectile script already played this hit
 		}
-		if ( mod == "MOD_HEAD_SHOT" || name_is_head( tagName ) || name_is_head( partName ) )
+		if ( head )
 		{
 			log_once( "nh", "head hit via notify" );
 			play( attacker, BO3R_HEAD_ALIAS, false );
@@ -178,9 +237,14 @@ function on_zombie_death( attacker )
 	{
 		return;
 	}
-	if ( is_bullet( self.damagemod ) )
+	head_now = false;
+	if ( isdefined( self.bo3_rust_head_hit_time ) && self.bo3_rust_head_hit_time == GetTime() )
 	{
-		if ( is_head( self.damagelocation ) )
+		head_now = self.bo3_rust_head_hit;
+	}
+	if ( is_bullet( self.damagemod ) || head_now )
+	{
+		if ( head_now || is_head( self.damagelocation ) )
 		{
 			play( attacker, BO3R_HEAD_ALIAS, true );
 		}
