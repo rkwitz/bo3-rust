@@ -529,7 +529,7 @@ function fly_bullet( p, weapon, pos, vel, missile, shot, pellet )
 				}
 				if ( shot <= BO3R_LOG_SHOTS && pellet < 3 )
 				{
-					bo3_rust_log::log( "bullet " + shot + "." + pellet + " hit " + what + " at " + Int( travelled / 39.37 ) + " m after " + ( t + tr[ "fraction" ] * BO3R_STEP ) + " s" + miss_text( near, near_dz ) );
+					bo3_rust_log::log( "bullet " + shot + "." + pellet + " hit " + what + " at " + Int( travelled / 39.37 ) + " m after " + ( t + tr[ "fraction" ] * BO3R_STEP ) + " s" + head_text( tr ) + miss_text( near, near_dz ) );
 				}
 				return;
 			}
@@ -599,20 +599,33 @@ function trace_step( a, b, missile )
 			tr[ "bo3_rust_near" ] = d;
 			tr[ "bo3_rust_near_dz" ] = closest[2] - head[2];
 		}
-		if ( d <= BO3R_HEAD_RADIUS && s < best )
+		// the body capsule's top overlaps the head sphere: on one zombie a head hit wins, the body counts only
+		// when the head test missed (a ray through the head hits the head hitbox first in Rust)
+		zs = undefined;
+		zloc = undefined;
+		if ( d <= BO3R_HEAD_RADIUS )
 		{
-			best = s;
-			hit = z;
-			loc = "head";
+			zs = s;
+			zloc = "head";
 		}
-		foot = z.origin + ( 0, 0, 4 );
-		neck = head - ( 0, 0, 8 );
-		s = seg_capsule( a, seg, foot, neck - foot, BO3R_BODY_RADIUS );
-		if ( s >= 0 && s < best )
+		else
 		{
-			best = s;
+			foot = z.origin + ( 0, 0, 4 );
+			neck = head - ( 0, 0, 8 );
+			cs = seg_capsule( a, seg, foot, neck - foot, BO3R_BODY_RADIUS );
+			if ( cs >= 0 )
+			{
+				zs = cs;
+				zloc = "torso_upper";
+			}
+		}
+		if ( isdefined( zs ) && zs < best )
+		{
+			best = zs;
 			hit = z;
-			loc = "torso_upper";
+			loc = zloc;
+			tr[ "bo3_rust_head_d" ] = d;
+			tr[ "bo3_rust_head_dz" ] = closest[2] - head[2];
 		}
 	}
 	if ( isdefined( hit ) )
@@ -683,6 +696,23 @@ function hit_loc( tr, ent )
 		return tr[ "bo3_rust_loc" ];
 	}
 	return hit_location( ent, tr[ "position" ] );
+}
+
+// ", hit torso_upper 12 cm from j_head, 10 cm below it" for the shot log (script zombie hits only)
+function head_text( tr )
+{
+	if ( !isdefined( tr[ "bo3_rust_loc" ] ) || !isdefined( tr[ "bo3_rust_head_d" ] ) )
+	{
+		return "";
+	}
+	dz = tr[ "bo3_rust_head_dz" ];
+	where = "above";
+	if ( dz < 0 )
+	{
+		where = "below";
+		dz = 0 - dz;
+	}
+	return ", hit " + tr[ "bo3_rust_loc" ] + " " + Int( tr[ "bo3_rust_head_d" ] * 2.54 ) + " cm from j_head, " + Int( dz * 2.54 ) + " cm " + where + " it";
 }
 
 // ", closest zombie head 12 cm away, 10 cm above it" for the shot log
