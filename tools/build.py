@@ -131,6 +131,25 @@ def bone_pose(model: dict, name: str) -> dict:
 
 
 # ------------------------------------------------------------------ steps
+def rust_material_occ(bc: Path, ref: Path):
+    """RUSTAO: (occlusion map file or None, _OcclusionStrength) of the Rust material whose _MainTex is this colour
+    map (files are named "<name> @<path id>.png"); None when materials.json has no such material."""
+    mp = ref / "materials.json"
+    if " @" not in bc.name or not mp.exists():
+        return None
+    pid = bc.name.split(" @")[1][:-4]
+    for m in json.loads(mp.read_text(encoding="utf-8")).values():
+        props = m.get("m_SavedProperties") or {}
+        tex = {t["Key"]: str(t["Value"]["m_Texture"]["m_PathID"]) for t in props.get("m_TexEnvs", [])}
+        if tex.get("_MainTex") != pid:
+            continue
+        fl = {c["Key"]: c["Value"] for c in props.get("m_Floats", [])}
+        occ = tex.get("_OcclusionMap", "0")
+        hits = sorted(bc.parent.glob(f"* @{occ}.png")) if occ != "0" else []
+        return (hits[0] if hits else None, float(fl.get("_OcclusionStrength", 1.0)))
+    return None
+
+
 def convert_textures(w: dict, ref: Path, out: Path) -> dict[str, dict[str, str]]:
     """Returns {material key: {map letter: tif path}}."""
     from PIL import Image
@@ -167,6 +186,11 @@ def convert_textures(w: dict, ref: Path, out: Path) -> dict[str, dict[str, str]]
         mg = None if sg else find("mg")
         if not bc:
             raise SystemExit(f"no {prefix}_bc texture in {tex_dir}; run tools/extract_rust.py first")
+        ao_s = 1.0
+        rm = rust_material_occ(bc, ref)
+        if rm:  # Rust's own occlusion map and strength for this material (names don't always share the prefix)
+            ao, ao_s = (rm[0] or ao), rm[1]
+        ao_lut = [round(255 - ao_s * (255 - v)) for v in range(256)]
         maps = {}
         base = f"{w['name']}_{key}"
         def save(img, letter):
@@ -177,7 +201,7 @@ def convert_textures(w: dict, ref: Path, out: Path) -> dict[str, dict[str, str]]
         if ao and tune.get("bake_ao"):
             # Rust darkens bores and seams with the occlusion map; bake it into the colour so holes read as holes
             from PIL import ImageChops
-            occ = Image.open(ao).convert("L").resize(col.size).convert("RGB")
+            occ = Image.open(ao).convert("L").point(ao_lut).resize(col.size).convert("RGB")
             col = ImageChops.multiply(col, occ)
         save(col, "c")
         if nrm:
@@ -194,7 +218,7 @@ def convert_textures(w: dict, ref: Path, out: Path) -> dict[str, dict[str, str]]
             save(Image.composite(raw, Image.new("RGB", raw.size, (56, 56, 56)), metal), "s")
             save(im.getchannel("A").point(lut_g), "g")
         if ao:
-            save(Image.open(ao).convert("RGB").getchannel("R"), "o")
+            save(Image.open(ao).convert("RGB").getchannel("R").point(ao_lut), "o")
         result[key] = {k: str(v) for k, v in maps.items()}
         print(f"   {base}: {', '.join(sorted(maps))}")
     return result
