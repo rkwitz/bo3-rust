@@ -457,6 +457,13 @@ def build(cfg: dict) -> dict:
             P3 = [pts[c[0]] for c in tri]
             e1 = [P3[1][i] - P3[0][i] for i in range(3)]; e2 = [P3[2][i] - P3[0][i] for i in range(3)]
             g = [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]]
+            # PREFABSLIVER: same sliver rule as the FBX meshes (linker "Error:Triangle:Texture" on the crossbow arrow)
+            area_ = 0.5 * math.sqrt(sum(x_ * x_ for x_ in g))
+            longest_ = max(sum((P3[(k_ + 1) % 3][i] - P3[k_][i]) ** 2 for i in range(3)) for k_ in range(3))
+            uv_ = [VT_[c[1]] if 0 <= c[1] < len(VT_) else (0.0, 0.0) for c in tri]
+            au_ = abs((uv_[1][0] - uv_[0][0]) * (uv_[2][1] - uv_[0][1]) - (uv_[2][0] - uv_[0][0]) * (uv_[1][1] - uv_[0][1]))
+            if area_ < 1e-4 or (longest_ > 0 and 2 * area_ / longest_ < 1e-3) or (au_ <= 1e-10 and area_ < 0.5):
+                continue
             ns = [nrm[c[2]] if 0 <= c[2] < len(nrm) else (0.0, 0.0, 1.0) for c in tri]
             avg = [sum(n_[i] for n_ in ns) for i in range(3)]
             order = tri if sum(g[i] * avg[i] for i in range(3)) < 0 else list(reversed(tri))  # CoD: clockwise
