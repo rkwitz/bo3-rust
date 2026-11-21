@@ -581,6 +581,12 @@ def build_rust_viewmodel(w: dict, ra: dict, ref: Path, bo3: Path, xdir: Path, bl
     pj = json.loads(pj_path.read_text()) if pj_path.exists() else {}
     wd = json.loads((ref / "weapon_data.json").read_text())
     fov_off = ((wd.get("viewmodel") or {}).get("ironsights") or {}).get("fieldOfViewOffset")
+    _zf = ((wd.get("viewmodel") or {}).get("ironsights") or {}).get("zoomFactor")
+    if _zf:  # ZOOMFACTOR: Rust keeps zoomFactor = 75 / (75 + offset); on HMLMG/SKS the stored offset is stale
+        _fo = 75.0 / float(_zf) - 75.0
+        if fov_off is not None and abs(_fo - float(fov_off)) > 0.05:
+            print(f"   zoomFactor {float(_zf):.3f}: ADS offset {float(fov_off):.1f} -> {_fo:.1f}")
+        fov_off = _fo
     if pj.get("enabled") and pj.get("bo3_ads_vm_hfov") and fov_off is not None and aim and not ra.get("aim_straight") \
             and not ra.get("no_projection"):
         import math
