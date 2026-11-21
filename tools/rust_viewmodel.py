@@ -896,7 +896,29 @@ def build(cfg: dict) -> dict:
         # minimal rotation taking d onto +X
         ax = [0.0, d[2], -d[1]]  # d x (1,0,0)
         s_ = math.sqrt(sum(c * c for c in ax)); c_ = d[0]
-        if s_ < 1e-8:
+        roll_ok = False
+        ac_ = (cfg.get("aim_point") or {}) if not optic else {}
+        if ac_.get("rot") and not cfg.get("aim_straight") and d[0] > math.cos(math.radians(30.0)):
+            # ADSROLL: Rust lines up the aimPoint's whole frame with the camera: +Z forward (d), +Y up
+            ref_rw = rust_world(clips[cfg.get("ads_clip") or cfg.get("idle_clip", "idle")][0][0])
+            q_ = mat_from_quat(ac_["rot"])
+            up_cfg = dict(ac_, rot=None, target=[ac_["pos"][i] + 0.5 * q_[i][1] for i in range(3)])
+            a0_, u0_ = aim_target(ref_rw, up_cfg)
+            if proj_k:
+                a0_, u0_ = P(a0_), P(u0_)
+            u = [u0_[i] - a0_[i] for i in range(3)]
+            ud = sum(u[i] * d[i] for i in range(3))
+            u = [u[i] - ud * d[i] for i in range(3)]
+            un = math.sqrt(sum(c * c for c in u))
+            if un > 1e-6:
+                u = [c / un for c in u]
+                y = [u[1] * d[2] - u[2] * d[1], u[2] * d[0] - u[0] * d[2], u[0] * d[1] - u[1] * d[0]]  # up x fwd = left
+                rd = [list(d), y, u]
+                roll_ok = True
+                print(f"   ADS roll: aimPoint up {math.degrees(math.atan2(-y[2], u[2])):+.1f} deg from upright before the turn")
+        if roll_ok:
+            pass
+        elif s_ < 1e-8:
             rd = [[1, 0, 0], [0, 1, 0], [0, 0, 1]]
         else:
             k = [c / s_ for c in ax]; ang = math.atan2(s_, c_)
