@@ -1001,6 +1001,30 @@ def build(cfg: dict) -> dict:
         ads_d = spec.get("_ads_delta") or ads_delta  # a sight/scope mod's own ADS move, else the gun's
         if hb_info and ads_d and hb_info.get("mode") != "axis":  # the depth scale's constant part rides on tag_torso
             ads_d = helper_bones.ads_plus(hb_info, ads_d, mv3)
+        ap_ = cfg.get("ads_pose_clip")
+        if spec.get("type") == "ads_blend" and ap_ and ap_ in clips and not spec.get("_ads_delta"):
+            # ADSHANDS: every Rust bone from the idle pose to Rust's idle_ADS grip (gun body rebased onto idle's),
+            # tag_torso hip -> ADS as in the 2-part anim
+            n = max(2, int(spec.get("frames", 9)))
+            rw_i = rust_world(clips[cfg.get("idle_clip", "idle")][0][0]); rw_a = rust_world(clips[ap_][0][0])
+            leaf_ = body[3:]
+            if leaf_ in rw_i and leaf_ in rw_a:
+                sh_ = compose(rw_i[leaf_], invert(rw_a[leaf_]))
+                rw_a = {k_: compose(sh_, v_) for k_, v_ in rw_a.items()}
+            ident = ([[1, 0, 0], [0, 1, 0], [0, 0, 1]], [0.0, 0.0, 0.0])
+            d0, d1 = hip_delta or ident, ads_d or ident
+            poses = []
+            for i in range(n):
+                k = i / (n - 1)
+                if spec.get("reverse"):
+                    k = 1 - k
+                k = k * k * (3 - 2 * k)  # smoothstep
+                rw_k = {k_: blend(rw_i[k_], rw_a[k_], k) if k_ in rw_a else rw_i[k_] for k_ in rw_i}
+                poses.append(frame_parts(rw_k, blend(d0, d1, k), k))
+            write_anim(aname, poses, 30.0, [])
+            if not spec.get("reverse"):
+                print(f"   {aname}: hands blend to Rust's idle_ADS grip")
+            continue
         if spec.get("type") == "ads_blend":  # 2-part ADS transition like stock
             n = max(2, int(spec.get("frames", 9)))
             a = {"parts": [{"name": "tag_view"}, {"name": "tag_torso"}] + [{"name": n_} for n_, _ in hb_parts(0.0)],

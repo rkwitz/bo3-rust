@@ -558,6 +558,14 @@ def build_rust_viewmodel(w: dict, ra: dict, ref: Path, bo3: Path, xdir: Path, bl
                 clips[c] = one(f"{ra['clips_dir']}/{c}")
     if ra.get("ads_ref_clip") and ra["ads_ref_clip"] not in clips:  # ADS measured on a clip no anim plays (Compound Bow)
         clips[ra["ads_ref_clip"]] = one(f"{ra['clips_dir']}/{ra['ads_ref_clip']}")
+    ads_pose_clip = None  # ADSHANDS: Rust's idle_ADS clip (the hands' grip while aiming)
+    if ra.get("ads_pose_clip", True) is not False:
+        for pat in ([ra["ads_pose_clip"]] if isinstance(ra.get("ads_pose_clip"), str) else ["idle_ADS", "idleADS", "idle_ads"]):
+            hits = sorted(ref.glob(f"{ra['clips_dir']}/{pat} @*.json")) or sorted(ref.glob(f"{ra['clips_dir']}/{pat}.json"))
+            if hits:
+                ads_pose_clip = "__ads_pose__"
+                clips[ads_pose_clip] = str(hits[0])
+                break
     # camera offset / iron sight points: from the weapon json, or "auto" = what extract_rust.py read from the prefab
     rig = json.loads((ref / "weapon_data.json").read_text()).get("viewmodel_rig") or {}
     cam = ra.get("camera_offset") if isinstance(ra.get("camera_offset"), list) else rig.get("camera_offset")
@@ -646,6 +654,7 @@ def build_rust_viewmodel(w: dict, ra: dict, ref: Path, bo3: Path, xdir: Path, bl
            "slot_names": mesh_slots(ref, "view"),
            "hands_material": f"mtl_{name}_hands", "out_dir": str(xdir),
            "anims": [dict(a, name=f"vm_{name}_{a['name']}") for a in rust_controller_anims(ra, ref, clips, w)],
+           "ads_pose_clip": ads_pose_clip,  # ADSHANDS
            "projection_k": proj_k, "projection_k_hip": proj_k_hip, "helper_bones": hb,
            "camera_zoom": bool(ads_focal) and (not hb or hb.get("mode") == "near")}  # NEAR_MODE
     # PREFABMESH: the viewmodel prefab tree (rigid meshes on rig bones) + where its meshes are
