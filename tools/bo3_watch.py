@@ -123,16 +123,42 @@ BURST_SHOTS, BURST_FRAMES, BURST_DT = 8, 24, 0.08
 
 
 def burst(screen, rect, tag: str) -> None:
-    for i in range(BURST_FRAMES):
+    shots = []
+    for i in range(BURST_FRAMES):  # grab first, encode after, so the 80 ms spacing holds
         t0 = time.time()
         img = screen.grab(bbox=rect, all_screens=True)
         w, h = img.size
-        img = img.crop((int(w * 0.2), int(h * 0.2), int(w * 0.8), int(h * 0.8)))
-        name = f"burst_{tag}_{i:02d}.jpg"
-        img.save(screen.folder / name, quality=90)
-        screen.index.write(f"{time.strftime('%H:%M:%S')} {name}\n")
+        shots.append(img.crop((int(w * 0.2), int(h * 0.2), int(w * 0.8), int(h * 0.8))))
         time.sleep(max(0.0, BURST_DT - (time.time() - t0)))
-    screen.index.flush()
+    for i, img in enumerate(shots):
+        img.save(screen.folder / f"burst_{tag}_{i:02d}.jpg", quality=90)
+
+
+class ClickBurst:
+    """Starts a burst on the left mouse button press (the shot), once a crossbow/nailgun line has been seen."""
+
+    def __init__(self, screen, pid: int):
+        import threading
+        self.screen, self.pid, self.armed, self.count, self.stop = screen, pid, False, 0, False
+        threading.Thread(target=self.run, daemon=True).start()
+
+    def run(self) -> None:
+        was = False
+        while not self.stop and self.count < BURST_SHOTS:
+            down = bool(user32.GetAsyncKeyState(0x01) & 0x8000)  # VK_LBUTTON
+            if down and not was and self.armed:
+                hwnd = user32.GetForegroundWindow()
+                pid = wt.DWORD()
+                user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+                r = main_window(self.pid) if pid.value == self.pid else None
+                if r:
+                    self.count += 1
+                    try:
+                        burst(self.screen, r, time.strftime("%H%M%S") + f"_{self.count}")
+                    except Exception:
+                        pass
+            was = down
+            time.sleep(0.015)
 
 
 class MBI(ctypes.Structure):
@@ -251,7 +277,7 @@ def main() -> None:
         screen = Screen(folder, a.keep)
         mem = None
         last_mem = last_shot = 0.0
-        bursts = 0
+        clicks = ClickBurst(screen, pid)
         while find_pid() == pid:
             rect = main_window(pid) if time.time() - last_shot >= a.interval else None
             if rect:
@@ -265,16 +291,14 @@ def main() -> None:
                 try:
                     mem = mem or Memory(pid, folder / "game_log.txt", a.full)
                     new = mem.tick() or []
-                    if bursts < BURST_SHOTS and any(SHOT.search(s) for s in new):
-                        r = main_window(pid)
-                        if r:
-                            bursts += 1
-                            burst(screen, r, time.strftime("%H%M%S") + f"_{bursts}")
+                    if any(SHOT.search(s) for s in new):
+                        clicks.armed = True  # crossbow/nailgun in use: photograph the next shots
                 except OSError as e:
                     print(f"memory: {e}")
                     screen.index.write(f"{time.strftime('%H:%M:%S')} memory: {e}\n")
                     screen.index.flush()
             time.sleep(min(a.interval, a.mem_interval) if a.memory else a.interval)
+        clicks.stop = True
         if mem:
             mem.close()
         screen.index.write(f"{time.strftime('%H:%M:%S')} game closed\n")
