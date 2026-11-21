@@ -829,6 +829,14 @@ def build_rust_viewmodel(w: dict, ra: dict, ref: Path, bo3: Path, xdir: Path, bl
     # PREFABMESH: the viewmodel prefab tree (rigid meshes on rig bones) + where its meshes are
     cfg["prefab_tree"] = ((ATT_CFG.get("_weapons_json") or {}).get(w["rust_weapon"]) or {}).get("viewmodel") or {}
     cfg["ref_dir"] = str(ref)
+    # RIGSCALE: the viewmodel rig root's x/y scale (the z part is the depth squash in "depth_scale")
+    _sr = (rig.get("chain") or [None, None])[-2] if len(rig.get("chain") or []) >= 2 else None
+    _pt = cfg["prefab_tree"]; _rs = [float(x) for x in (_pt.get("scale") or [1, 1, 1])]
+    _node = next((c for c in (_pt.get("children") or []) if c.get("name") == _sr), None)
+    _ns = [float(x) for x in ((_node or {}).get("scale") or [1, 1, 1])]
+    cfg["rig_lateral_scale"] = [_rs[0] * _ns[0], _rs[1] * _ns[1]]
+    if max(abs(c - 1.0) for c in cfg["rig_lateral_scale"]) > 1e-4:
+        print(f"   rig scale: x {cfg['rig_lateral_scale'][0]:.3f}, y {cfg['rig_lateral_scale'][1]:.3f} (Rust {_sr})")
     cfg["projectile_texture"] = ((w.get("projectile") or {}).get("mesh") or {}).get("texture")
     import attachment_models  # each sight/scope mod's own aim point -> per-optic ADS anims
     cfg["optic_aims"] = attachment_models.optic_aims(ATT_CFG, w) if aim else {}

@@ -602,7 +602,15 @@ def build(cfg: dict) -> dict:
         # camera zoom: bake Rust's HIP view; BO3's ADS camera (adsZoom focal, set by build.py) zooms like Rust's
         proj_k = float(cfg["projection_k_hip"])
     proj_d = [1.0, 0.0, 0.0]  # squash axis: the gun's aim axis at the reference pose (set below)
+    # RIGSCALE: Rust scales the rig root (v_<gun>) in x/y too; BO3 Y = -Unity x, Z = Unity y, about the root
+    _ls = [float(c) for c in (cfg.get("rig_lateral_scale") or [1.0, 1.0])]
+    _lo = [0.0, -float(cfg["camera_offset"][0]) * INCH, float(cfg["camera_offset"][1]) * INCH]
+    def _L(t):
+        return [t[0], _lo[1] + _ls[0] * (t[1] - _lo[1]), _lo[2] + _ls[1] * (t[2] - _lo[2])]
+    def _Llin(v):
+        return [v[0], _ls[0] * v[1], _ls[1] * v[2]]
     def P(t):
+        t = _L(t)
         # depth scale by k about the eye along the aim axis: keeps that axis's direction, so the ADS rotation
         # measured after the bake is Rust's own and lands the squash exactly along the view axis
         v = [t[i] - proj_c[i] for i in range(3)]
@@ -614,7 +622,12 @@ def build(cfg: dict) -> dict:
         if at is None:
             raise SystemExit(f"{name}: projection_k needs the ironsight aim point")
         proj_c, proj_tgt = at
-        dd = [proj_tgt[i] - proj_c[i] for i in range(3)]
+        proj_c = _L(proj_c)  # RIGSCALE: P's fixed point is the scaled eye (P(raw eye) == proj_c); proj_tgt stays raw
+        if _ls != [1.0, 1.0]:
+            print(f"   rig scale x {_ls[0]:.3f} y {_ls[1]:.3f} about the rig root: eye {[round(c, 2) for c in at[0]]} -> "
+                  f"{[round(c, 2) for c in proj_c]}")
+        _tl = _L(proj_tgt)
+        dd = [_tl[i] - proj_c[i] for i in range(3)]
         dn = math.sqrt(sum(x * x for x in dd)) or 1.0
         dd = [x / dn for x in dd]
         if dd[0] >= math.cos(math.radians(30.0)):  # same 30 deg sanity test as the ADS aim
@@ -648,6 +661,7 @@ def build(cfg: dict) -> dict:
         for f in model["faces"]:
             for c in f["corners"]:
                 n = mv3(vrot[c["vert"]], c["normal"])
+                n = [n[0], n[1] / _ls[0], n[2] / _ls[1]]  # RIGSCALE: normals take the inverse scale
                 sn = sum(n[i] * proj_d[i] for i in range(3))
                 n = [n[i] + (1.0 / proj_k - 1.0) * sn * proj_d[i] for i in range(3)]
                 ln = math.sqrt(sum(x * x for x in n)) or 1.0
@@ -679,6 +693,7 @@ def build(cfg: dict) -> dict:
         print(f"   rigid hands: {len(hand_bones)} arm bones follow the gun body {hand_anchor}")
 
         def _sq(v):
+            v = _Llin(v)  # RIGSCALE
             s_ = sum(v[i] * proj_d[i] for i in range(3))
             return [v[i] + (proj_k - 1.0) * s_ * proj_d[i] for i in range(3)]
 
