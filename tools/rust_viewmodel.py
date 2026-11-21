@@ -550,6 +550,17 @@ def build(cfg: dict) -> dict:
                 gun_parent[lf] = ps_[-2]
         gun_order = sorted(gun_parent, key=lambda x: leaf_path[x].count("/"))
         print(f"   rigid gun: {len(gun_order)} gun bones follow their parent rigidly")
+        # RIGIDHANDS: the arms follow the gun's body bone (most gun mesh weight) the same way, so hands stay on the gun
+        import collections as _co
+        _wt = _co.Counter()
+        for vi_ in gun_v:
+            for bi_, ww_ in model["verts"][vi_]["weights"]:
+                _nm = bones[bi_]["name"]
+                _wt[_nm[3:] if _nm.startswith("rs_") else _nm] += ww_
+        _cand = [(wv, nm) for nm, wv in _wt.items() if nm in gun_leaves and nm in rw_ref]
+        hand_anchor = max(_cand)[1] if _cand else None
+        hand_bones = [h for h in hand_path if h not in gun_leaves and h in rw_ref] if hand_anchor else []
+        print(f"   rigid hands: {len(hand_bones)} arm bones follow the gun body {hand_anchor}")
 
         def _sq(v):
             s_ = sum(v[i] * proj_d[i] for i in range(3))
@@ -567,6 +578,14 @@ def build(cfg: dict) -> dict:
                     off = _sq(mv3(rpr, loc))                            # placed and squashed as at the reference
                     back = mv3(invert((rpr, [0.0, 0.0, 0.0]))[0], off)  # back into the parent's frame
                     out[lf] = (w[lf][0], [out[pa][1][i] + mv3(rp, back)[i] for i in range(3)])
+            if hand_anchor and hand_anchor in w:  # RIGIDHANDS
+                ra_ = w[hand_anchor][0]; rar = rw_ref[hand_anchor][0]
+                inv_ra = invert((ra_, [0.0, 0.0, 0.0]))[0]; inv_rar = invert((rar, [0.0, 0.0, 0.0]))[0]
+                for hb_ in hand_bones:
+                    if hb_ in w:
+                        d_ = [w[hb_][1][i] - w[hand_anchor][1][i] for i in range(3)]
+                        off = mv3(inv_rar, _sq(mv3(rar, mv3(inv_ra, d_))))
+                        out[hb_] = (w[hb_][0], [out[hand_anchor][1][i] + mv3(ra_, off)[i] for i in range(3)])
             return out
         proj_xref = sum(gun_x) / len(gun_x) if gun_x else proj_c[0]
         print(f"   Rust projection: depth x{proj_k:.3f} about the eye at {[round(c, 2) for c in proj_c]}, "
