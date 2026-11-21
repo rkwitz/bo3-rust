@@ -337,7 +337,8 @@ def build_weapon(w: dict, bo3: Path, mod_name: str, stage: Path, blender: Path) 
                                 "sprintLoopTime": f"{idle_len:.3f}"})
         # Quick raise/drop (weapon switches) fell back to the idle clip, so a gun popped into view with no draw
         # (Semi-Auto Pistol, Ryan 2026-11-12). Use the gun's own raise/drop anims there too.
-        for quick, full in (("quickRaiseAnim", "raiseAnim"), ("quickDropAnim", "dropAnim")):
+        # ADSRECHAMBER: no ADS cycle clip -> the rechamber anim in ADS too (L96 had none: no bolt cycle when aiming)
+        for quick, full in (("quickRaiseAnim", "raiseAnim"), ("quickDropAnim", "dropAnim"), ("adsRechamberAnim", "rechamberAnim")):
             if quick not in ra["gdt_anims"] and full in ra["gdt_anims"]:
                 anim_fields[quick] = f"vm_{name}_{ra['gdt_anims'][full]}"
         kept = sorted(k for k, v in stock.items() if v in additive)
