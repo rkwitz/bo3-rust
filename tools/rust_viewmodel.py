@@ -566,7 +566,12 @@ def build(cfg: dict) -> dict:
             lb = [c * INCH for c in mv3(M, v)]
             return [t[i] + mv3(r, lb)[i] for i in range(3)]
         tgt_local = aim_cfg["target"]
-        if aim_cfg.get("rot"):
+        if aim_cfg.get("rot") and "target_in_aim" in aim_cfg:
+            # AIMTARGET: Rust aims along aimPoint -> targetPoint; a targetPoint under the aimPoint node is in its frame
+            if aim_cfg["target_in_aim"]:
+                ra_ = mat_from_quat(aim_cfg["rot"])
+                tgt_local = [aim_cfg["pos"][i] + mv3(ra_, aim_cfg["target"])[i] for i in range(3)]
+        elif aim_cfg.get("rot"):
             # Rust's IronSights aims along the aimPoint node's own +Z; the extracted "target" is local to its own
             # parent, which isn't always the aim bone (M92: 47 deg off)
             ra_ = mat_from_quat(aim_cfg["rot"])

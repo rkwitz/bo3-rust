@@ -571,6 +571,10 @@ def build_rust_viewmodel(w: dict, ra: dict, ref: Path, bo3: Path, xdir: Path, bl
                     None) if vm_tree and leaf else None
         if node:
             aim = dict(aim, rot=list(node.get("rot", [0.0, 0.0, 0.0, 1.0])))
+            # AIMTARGET: is the IronSights targetPoint a child of the aimPoint node (M92) or its sibling (most guns)?
+            tg_ = aim.get("target") or [0.0, 0.0, 0.0]
+            aim["target_in_aim"] = any(max(abs(float(c_.get("pos", [9, 9, 9])[i]) - float(tg_[i])) for i in range(3)) < 1e-4
+                                       for c_ in (node.get("children") or []))
         else:
             print(f"   aim point: no {leaf} under {aim['bone']} in the prefab tree; aiming at the extracted target")
     if not cam:
