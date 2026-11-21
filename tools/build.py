@@ -698,6 +698,12 @@ def ruststate_anims(anims: list, ra: dict, ref: Path, clips: dict, w: dict) -> l
 # RELOADSOUND: BO3 reload slots -> (GDT anim field, sound event name, GDT time field)
 RELOAD_SLOTS = (("reloadAnim", "reload", "reloadTime"), ("reloadEmptyAnim", "reload_empty", "reloadEmptyTime"),
                 ("reloadStartAnim", "reload_start", "reloadStartTime"), ("reloadEndAnim", "reload_end", "reloadEndTime"))
+# SLOTSOUND: every sound-bearing slot (the reloads first, so a shared anim keeps its reload alias)
+SOUND_SLOTS = RELOAD_SLOTS + (("fireAnim", "fire_anim", "fireTime"), ("lastShotAnim", "last_shot_anim", "lastFireTime"),
+                              ("adsFireAnim", "fire_ads_anim", "fireTime"),
+                              ("adsLastShotAnim", "last_shot_ads_anim", "lastFireTime"),
+                              ("rechamberAnim", "rechamber", "rechamberTime"),
+                              ("adsRechamberAnim", "rechamber_ads", "rechamberTime"))
 
 
 def reload_notes(w: dict, ra: dict) -> dict:
@@ -705,7 +711,7 @@ def reload_notes(w: dict, ra: dict) -> dict:
     out = {}
     if not w.get("sounds"):
         return out
-    for field, ev, _tf in RELOAD_SLOTS:
+    for field, ev, _tf in SOUND_SLOTS:  # SLOTSOUND
         an = (ra.get("gdt_anims") or {}).get(field)
         if an:
             out.setdefault(f"vm_{w['name']}_{an}", f"sndnt#{w['name']}_{ev}_plr")
@@ -1273,7 +1279,7 @@ def build_sounds(w: dict, ref: Path, bo3: Path, stage: Path, mod_name: str, rust
     ra = w.get("rust_anims") or {}
     stems_ = {f.name.split(" @")[0].rsplit(".", 1)[0] for f in (ref / "audio").glob("*.wav")}
     played = set()
-    for field, event, tf in RELOAD_SLOTS:
+    for field, event, tf in SOUND_SLOTS:  # SLOTSOUND
         an_ = (ra.get("gdt_anims") or {}).get(field)
         vm_ = f"vm_{name}_{an_}" if an_ else None
         if not vm_ or not rust_report or vm_ not in (rust_report.get("events") or {}) or vm_ in played:
@@ -1281,7 +1287,7 @@ def build_sounds(w: dict, ref: Path, bo3: Path, stage: Path, mod_name: str, rust
         alen = (rust_report["anims"].get(vm_) or {}).get("length") or 0.0
         if alen <= 0:
             continue
-        k = float(w["fields"].get(tf, alen)) / alen
+        k = 1.0  # SLOTSOUND: slot anims are baked in real time (RUSTSTATE) and BO3 cuts at the slot time
         layers = []
         for t, ev in rust_report["events"][vm_]:
             st_ = U.resolve_sound(ev, stems_, ra.get("event_sounds"))

@@ -217,6 +217,10 @@ def resolve_sound(ev: str, stems, es: dict | None = None) -> str | None:
     s = (es or {}).get(ev, ev)
     if s in stems:
         return s
+    if s.lower().startswith("attack_") and len(s) > 11:  # SLOTSOUND: attack_pumpaction -> pumpaction
+        r_ = resolve_sound(s[7:], stems)
+        if r_:
+            return r_
     n = _re.sub(r"[^a-z0-9]", "", s.lower())
     if len(n) < 4:
         return None
