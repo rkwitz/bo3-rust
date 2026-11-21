@@ -396,6 +396,11 @@ def build_weapon(w: dict, bo3: Path, mod_name: str, stage: Path, blender: Path) 
     if wout:
         fields["worldModel"] = wm["xmodel"]
     fields.update(snd_fields)
+    # NOADS: Rust's held entity says whether the gun can aim at all (Minigun hasADS 0: hip fire only)
+    _ent = (((ATT_CFG.get("_weapons_json") or {}).get(w.get("rust_weapon")) or {}).get("entity") or {})
+    if any(str(c.get("hasADS")) == "0" for c in (_ent.get("components") or []) if isinstance(c, dict)):
+        fields["aimDownSight"] = "0"
+        print("   no ADS: Rust hasADS 0 -> aimDownSight 0")
     gdf = wgdt[base["weapon_entry"]]["type"]
     proj = w.get("projectile")
     if proj:  # Rust projectile flight (_bo3_rust_projectile.gsc)
