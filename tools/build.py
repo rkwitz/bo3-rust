@@ -566,15 +566,6 @@ def build_rust_viewmodel(w: dict, ra: dict, ref: Path, bo3: Path, xdir: Path, bl
                 ads_pose_clip = "__ads_pose__"
                 clips[ads_pose_clip] = str(hits[0])
                 break
-        if ads_pose_clip is None and not isinstance(ra.get("ads_pose_clip"), str):  # ADSHANDS2: other aiming-idle names
-            import re as _re
-            hits = sorted(h_ for h_ in ref.glob(f"{ra['clips_dir']}/*.json")
-                          if _re.search(r"idle", h_.stem.split(" @")[0], _re.I)
-                          and _re.search(r"ads|aim", h_.stem.split(" @")[0], _re.I))
-            if hits:
-                ads_pose_clip = "__ads_pose__"
-                clips[ads_pose_clip] = str(hits[0])
-                print(f"   ADS grip clip: {hits[0].stem}")
     # camera offset / iron sight points: from the weapon json, or "auto" = what extract_rust.py read from the prefab
     rig = json.loads((ref / "weapon_data.json").read_text()).get("viewmodel_rig") or {}
     cam = ra.get("camera_offset") if isinstance(ra.get("camera_offset"), list) else rig.get("camera_offset")
