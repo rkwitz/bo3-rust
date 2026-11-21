@@ -1001,6 +1001,42 @@ def build(cfg: dict) -> dict:
         ads_d = spec.get("_ads_delta") or ads_delta  # a sight/scope mod's own ADS move, else the gun's
         if hb_info and ads_d and hb_info.get("mode") != "axis":  # the depth scale's constant part rides on tag_torso
             ads_d = helper_bones.ads_plus(hb_info, ads_d, mv3)
+        ap_ = cfg.get("ads_pose_clip")
+        if spec.get("type") == "ads_blend" and ap_ and ap_ in clips and not spec.get("_ads_delta") and not hb_info:
+            # ADSGRIP: tag_view + tag_torso exactly as the 2-part anim, plus only the Rust bones and the gun tags, from
+            # the idle pose to Rust's aiming-idle grip (gun body rebased onto idle's)
+            n = max(2, int(spec.get("frames", 9)))
+            rw_i = rust_world(clips[cfg.get("idle_clip", "idle")][0][0]); rw_a = rust_world(clips[ap_][0][0])
+            leaf_ = body[3:]
+            if leaf_ in rw_i and leaf_ in rw_a:
+                sh_ = compose(rw_i[leaf_], invert(rw_a[leaf_]))
+                rw_a = {k_: compose(sh_, v_) for k_, v_ in rw_a.items()}
+            ident = ([[1, 0, 0], [0, 1, 0], [0, 0, 1]], [0.0, 0.0, 0.0])
+            t0 = compose(hip_delta, ap9_pose0["tag_torso"]) if hip_delta else ap9_pose0["tag_torso"]
+            t1 = compose(ads_d, ap9_pose0["tag_torso"]) if ads_d else ap9_pose0["tag_torso"]
+            d0, d1 = hip_delta or ident, ads_d or ident
+            # the Rust bones' parent chain under tag_torso must be in the anim too: the linker turns each part's pose
+            # into a local against its parent from the SAME anim, else the skeleton bind (rs_ roots against a bind
+            # tag_weapon got the ADS move twice: the gun left the view)
+            gp_ = ["TAG_WEAPON_RIGHT", "tag_weapon"] + [b_["name"] for b_ in bones[1:] if b_["name"].startswith("rs_")] + ["tag_flash", "tag_brass"]
+            fr_ = []
+            for i in range(n):
+                k = i / (n - 1)
+                if spec.get("reverse"):
+                    k = 1 - k
+                k = k * k * (3 - 2 * k)  # smoothstep
+                rw_k = {k_: blend(rw_i[k_], rw_a[k_], k) if k_ in rw_a else rw_i[k_] for k_ in rw_i}
+                ps_ = frame_parts(rw_k, blend(d0, d1, k), k)
+                names_ = ["tag_view", "tag_torso"] + [g_ for g_ in gp_ if g_ in ps_]
+                fp = {0: pose_from(*ident), 1: pose_from(*ps_["tag_torso"])}
+                for j_, g_ in enumerate(names_[2:], 2):
+                    fp[j_] = pose_from(*ps_[g_])
+                fr_.append({"index": i, "parts": fp})
+            a = {"parts": [{"name": nm_} for nm_ in names_], "framerate": 30, "frames": fr_, "notetracks": []}
+            xbin.write_xanim_bin(a, out / f"{aname}.xanim_bin", comment=f"bo3-rust {aname}")
+            report["anims"][aname] = {"frames": n, "fps": 30, "length": n / 30}
+            print(f"   {aname}: ADSGRIP test, {len(names_)} parts (tag_view, tag_torso, Rust bones, gun tags)")
+            continue
         if spec.get("type") == "ads_blend":  # 2-part ADS transition like stock
             n = max(2, int(spec.get("frames", 9)))
             a = {"parts": [{"name": "tag_view"}, {"name": "tag_torso"}] + [{"name": n_} for n_, _ in hb_parts(0.0)],
