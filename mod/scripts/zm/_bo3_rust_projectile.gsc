@@ -125,6 +125,18 @@ function table_name( weapon )
 	return name;
 }
 
+// self = player. Where the drawn projectile starts: the muzzle of the gun in the player's hands (tag_flash),
+// or eye_point if there is no such tag or it is implausibly far from the eye.
+function draw_muzzle( eye_point )
+{
+	m = self GetTagOrigin( "tag_flash" );
+	if ( isdefined( m ) && Distance( m, self GetEye() ) <= 60 )
+	{
+		return m;
+	}
+	return eye_point;
+}
+
 function on_player_spawned()
 {
 	self notify( "bo3_rust_projectile" );
@@ -145,10 +157,12 @@ function on_player_spawned()
 		{
 			// Not deleted here: the stock gametypes/_weapons.gsc handles the same missile_fire notify and sets
 			// fields on the missile, which is a script error if it's already gone (crashed the game).
-			muzzle = missile.origin;
+			muzzle = missile.origin;	// the engine spawns it at the eye: the flight starts here, like Rust's
 			missile Hide();
 			missile thread delete_next_frame();
 		}
+		// Rust draws the projectile from the gun's muzzle and blends it onto the eye-line flight (fly(): offset)
+		muzzle = self draw_muzzle( muzzle );
 		p = level.bo3_rust_projectile[ name ];
 		if ( p[ P_BULLET ] > 0 )
 		{
