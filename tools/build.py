@@ -629,6 +629,10 @@ def build_rust_viewmodel(w: dict, ra: dict, ref: Path, bo3: Path, xdir: Path, bl
            "anims": [dict(a, name=f"vm_{name}_{a['name']}") for a in rust_controller_anims(ra, ref, clips, w)],
            "projection_k": proj_k, "projection_k_hip": proj_k_hip, "helper_bones": hb,
            "camera_zoom": bool(ads_focal) and (not hb or hb.get("mode") == "near")}  # NEAR_MODE
+    # PREFABMESH: the viewmodel prefab tree (rigid meshes on rig bones) + where its meshes are
+    cfg["prefab_tree"] = ((ATT_CFG.get("_weapons_json") or {}).get(w["rust_weapon"]) or {}).get("viewmodel") or {}
+    cfg["ref_dir"] = str(ref)
+    cfg["projectile_texture"] = ((w.get("projectile") or {}).get("mesh") or {}).get("texture")
     import attachment_models  # each sight/scope mod's own aim point -> per-optic ADS anims
     cfg["optic_aims"] = attachment_models.optic_aims(ATT_CFG, w) if aim else {}
     report = rust_viewmodel.build(cfg)

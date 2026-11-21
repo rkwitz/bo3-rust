@@ -362,6 +362,109 @@ def build(cfg: dict) -> dict:
                     cs.append({"vert": v0 + vi, "normal": tuple(sp.dir(blender_dir_to_unity(n))), "color": (255, 255, 255, 255),
                                "uv": [(uv[0] - su, 1.0 - uv[1] - sv)]})
                 model["faces"].append({"object": oi, "material": slot_mi.get(tri.get("m"), mi), "corners": cs})
+    # PREFABMESH: rigid MeshRenderers in Rust's viewmodel prefab that hang off a rig bone (Crossbow: the loaded arrow;
+    # Nailgun: the 16 magazine nails). Rust draws them; the FBX doesn't carry them. Skipped: LOD1+, alternate-ammo
+    # variants (any component list named *Models, e.g. Crossbow arrowModels = arrowheads by ammo type), SKIP_MESHES.
+    pm_tree = cfg.get("prefab_tree") or {}
+    pm_rest = {**hands_rest, **gun_rest}
+    pm_alt = set()
+    def _pm_alts(n):
+        for c in n.get("components", []):
+            if isinstance(c, dict):
+                for k_, v_ in c.items():
+                    if k_.endswith("Models") and isinstance(v_, list):
+                        pm_alt.update(x.get("m_PathID") for x in v_ if isinstance(x, dict))
+        for ch in n.get("children", []):
+            _pm_alts(ch)
+    _pm_alts(pm_tree)
+    def _pm_q(q):
+        x, y, z, w_ = q
+        return [[1 - 2 * (y * y + z * z), 2 * (x * y - z * w_), 2 * (x * z + y * w_)],
+                [2 * (x * y + z * w_), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w_)],
+                [2 * (x * z - y * w_), 2 * (y * z + x * w_), 1 - 2 * (x * x + y * y)]]
+    def _pm_trs(n):
+        r_ = _pm_q(n.get("rot", [0, 0, 0, 1])); sc = n.get("scale", [1, 1, 1])
+        return [[r_[i][j] * sc[j] for j in range(3)] for i in range(3)], list(n.get("pos", [0, 0, 0]))
+    def _pm_comp(a, b):
+        return mm3(a[0], b[0]), [a[1][i] + mv3(a[0], b[1])[i] for i in range(3)]
+    pm_found = []
+    def _pm_walk(n, bone, x):
+        nm = n.get("name", "")
+        if nm in pm_rest and "rs_" + nm in index:
+            bone, x = nm, ([[1.0, 0, 0], [0, 1.0, 0], [0, 0, 1.0]], [0.0, 0.0, 0.0])
+        elif bone:
+            x = _pm_comp(x, _pm_trs(n))
+        if n.get("_pathid") in pm_alt:
+            return
+        comps = [c for c in n.get("components", []) if isinstance(c, dict)]
+        mf = next((c for c in comps if "m_Mesh" in c and "m_Bones" not in c), None)
+        if bone and mf and mf["m_Mesh"].get("m_PathID") and not any(f"_LOD{i}" in nm for i in range(1, 6)) \
+                and nm not in SKIP_MESHES and not any("m_Bones" in c for c in comps):
+            pm_found.append((nm, bone, x, str(mf["m_Mesh"]["m_PathID"])))
+        for ch in n.get("children", []):
+            _pm_walk(ch, bone, x)
+    if pm_tree:
+        _pm_walk(pm_tree, None, None)
+    rr_ = Path(cfg["ref_dir"]).parent if cfg.get("ref_dir") else None  # reference/rust
+    for nm, bone, x, pid in pm_found:
+        objs = []
+        for d_ in ([Path(cfg["ref_dir"]) / "meshes"] if cfg.get("ref_dir") else []) + \
+                  ([rr_ / "_projectiles", rr_ / "_mods" / "meshes"] if rr_ else []):
+            objs = sorted(d_.glob(f"**/* @{pid}.obj"))
+            if objs:
+                break
+        if not objs:
+            print(f"   prefab mesh {nm} on {bone}: mesh @{pid} not extracted, skipped")
+            continue
+        mname = objs[0].name.split(" @")[0]
+        rmats = (cfg.get("slot_names") or {}).get(mname) or []
+        mtl = next((cfg["materials"].get("@" + r_) for r_ in rmats if cfg["materials"].get("@" + r_)), None)
+        if not mtl and cfg.get("projectile_texture") in rmats:
+            mtl = f"mtl_{name}_projectile"
+        if not mtl:
+            print(f"   prefab mesh {nm} on {bone}: no built material for {rmats}, skipped")
+            continue
+        mi = mat(mtl)
+        rw = pm_rest[bone]
+        rb_ = [[rw[i][j] for j in range(3)] for i in range(3)]; tb_ = [rw[i][3] for i in range(3)]
+        a_ = _pm_comp((rb_, tb_), x)
+        V_, VT_, VN_, F_ = [], [], [], []
+        for line in objs[0].read_text(encoding="utf-8", errors="replace").splitlines():
+            t_ = line.split()
+            if not t_:
+                continue
+            if t_[0] == "v":
+                V_.append([float(c) for c in t_[1:4]])
+            elif t_[0] == "vt":
+                VT_.append([float(c) for c in t_[1:3]])
+            elif t_[0] == "vn":
+                VN_.append([float(c) for c in t_[1:4]])
+            elif t_[0] == "f":
+                ix = [tuple(int(q) - 1 if q else -1 for q in (c.split("/") + ["", ""])[:3]) for c in t_[1:]]
+                F_ += [[ix[0], ix[k], ix[k + 1]] for k in range(1, len(ix) - 1)]
+        v0 = len(model["verts"]); bi_ = index["rs_" + bone]
+        pts = []
+        for q in V_:
+            u = [a_[1][i] + mv3(a_[0], [-q[0], q[1], q[2]])[i] for i in range(3)]
+            pp = sp.point(u); pts.append(pp)
+            model["verts"].append({"offset": tuple(pp), "weights": [(bi_, 1.0)]})
+        nrm = []
+        for q in VN_:
+            nn = sp.dir(mv3(a_[0], [-q[0], q[1], q[2]])); ln = math.sqrt(sum(c * c for c in nn)) or 1.0
+            nrm.append(tuple(c / ln for c in nn))
+        oi = len(model["objects"]); model["objects"].append({"name": nm})
+        for tri in F_:
+            P3 = [pts[c[0]] for c in tri]
+            e1 = [P3[1][i] - P3[0][i] for i in range(3)]; e2 = [P3[2][i] - P3[0][i] for i in range(3)]
+            g = [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]]
+            ns = [nrm[c[2]] if 0 <= c[2] < len(nrm) else (0.0, 0.0, 1.0) for c in tri]
+            avg = [sum(n_[i] for n_ in ns) for i in range(3)]
+            order = tri if sum(g[i] * avg[i] for i in range(3)) < 0 else list(reversed(tri))  # CoD: clockwise
+            model["faces"].append({"object": oi, "material": mi, "corners": [
+                {"vert": v0 + c[0], "normal": nrm[c[2]] if 0 <= c[2] < len(nrm) else (0.0, 0.0, 1.0),
+                 "color": (255, 255, 255, 255),
+                 "uv": [(VT_[c[1]][0], 1.0 - VT_[c[1]][1]) if 0 <= c[1] < len(VT_) else (0.0, 0.0)]} for c in order]})
+        print(f"   prefab mesh {nm} ({mname}, {len(V_)} verts) on rs_{bone}, material {mtl}")
     # only materials a kept face uses: a mesh dropped whole by drop_bones (v_CharmAnchor, the empty skin-charm hook on
     # the Prototype 17 / M4 prefab rigs) would otherwise leave its fallback material in the model, and the linker
     # stops on it ("Material mtl_rust_default was not found in gdtDB")
