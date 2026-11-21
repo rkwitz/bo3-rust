@@ -1156,7 +1156,8 @@ def build(cfg: dict) -> dict:
             # bolt-action rechamber can't fire a shot pressed during the pump)
             t0 = float(spec.get("start") or 0.0)
             t1 = float(spec["end"]) if spec.get("end") is not None else len(frames) / fps
-            idx = [i for i in idx if t0 * fps - 1e-6 <= i < t1 * fps - 1e-6]
+            idx = [i for i in idx if t0 * fps - 1e-6 <= i < t1 * fps - 1e-6
+                   or (spec.get("end_inclusive") and t0 * fps - 1e-6 <= i < t1 * fps + 1 - 1e-6)]  # RUSTSTATE
             evs = [(t - t0, n) for t, n in evs if t0 <= t < t1]
         if spec.get("reverse"):
             idx = idx[::-1]
@@ -1172,11 +1173,90 @@ def build(cfg: dict) -> dict:
             # has it: otherwise the gun jumps when an ADS shot starts and snaps back when the anim ends (Semi-Auto
             # Pistol: about 0.9 in and 0.6 deg).
             ref_w = rust_world(clips[cfg.get("idle_clip", "idle")][0][0])
-            src_w = rust_world(frames[idx[0]])
+            src_w = rust_world(frames[0] if spec.get("start") else frames[idx[0]])  # RUSTSTATE: split parts, one shift
             leaf = body[3:]
             if leaf in ref_w and leaf in src_w:
                 shift = compose(ref_w[leaf], invert(src_w[leaf]))
                 rws = [{k: compose(shift, v) for k, v in rw.items()} for rw in rws]
+        if spec.get("rust_state") and rws and len(idx) > 1 and not spec.get("reverse") and int(spec.get("step", 1)) == 1:
+            # RUSTSTATE: the clip as Rust's Animator shows it: entry crossfade from the previous state's pose, the clip
+            # at the state speed until the exit time, then the crossfade into the next state's pose; last frame = that
+            # pose (the next BO3 anim's first frame). Fitted to the slot's GDT time (see build.py ruststate_anims).
+            rs_ = spec["rust_state"]
+            ik_ = cfg.get("idle_clip", "idle")
+
+            def _rs_pose(k_, t_=0.0):
+                if not k_ or (k_ != "idle" and k_ not in clips):
+                    return None
+                fr_, fps_k = clips[ik_ if k_ == "idle" else k_][0], clips[ik_ if k_ == "idle" else k_][1]
+                p_ = rust_world(fr_[min(len(fr_) - 1, int(round(t_ * fps_k)))])
+                lf_ = body[3:]
+                if k_ != "idle" and spec.get("rebase_to_idle", bool(spec.get("ads"))) and lf_ in p_:
+                    # ADS anims live in the idle's frame (rebased): so does the pose they hand over to
+                    ref0 = rust_world(clips[ik_][0][0])
+                    if lf_ in ref0:
+                        sh_ = compose(ref0[lf_], invert(p_[lf_]))
+                        p_ = {b: compose(sh_, v) for b, v in p_.items()}
+                return p_
+            to_p, from_p = _rs_pose(rs_.get("to"), float(rs_.get("to_t") or 0.0)), _rs_pose(rs_.get("from"))
+            spd_ = float(rs_.get("speed") or 1.0)
+            ct0_, ct1_ = idx[0] / fps, idx[-1] / fps
+            ect_ = min(ct1_, float(rs_["exit"]) * (len(frames) - 1) / fps) if rs_.get("exit") is not None and float(rs_["exit"]) > 0.01 else ct1_  # exit 0: Unity's "at the clip end"
+            play_ = max(0.0, (ect_ - ct0_) / spd_)
+            fade_ = float(rs_.get("fade") or 0.0) if to_p else 0.0
+            inf_ = float(rs_.get("in_fade") or 0.0) if from_p else 0.0
+            nat_ = play_ + fade_
+            gt_ = float(rs_.get("gdt_time") or 0.0)
+            k_, T_, how_ = 1.0, nat_, "Rust length"
+            if gt_ > 0 and nat_ > 0:
+                d_ = nat_ - gt_
+                if abs(d_) <= 0.05 * gt_ + 1e-9:
+                    k_, T_, how_ = gt_ / nat_, gt_, f"time x{nat_ / gt_:.3f} to the GDT time"
+                elif d_ > 0 and fade_ - d_ >= 0.05:
+                    fade_ -= d_
+                    T_, how_ = gt_, f"exit fade {fade_ + d_:.3f} -> {fade_:.3f} s (Rust's next state cuts it there too)"
+                elif d_ < 0:
+                    T_, how_ = gt_, f"holds the next pose {-d_:.3f} s to the GDT time"
+                else:
+                    how_ = f"CONFLICT: Rust shows {nat_:.3f} s, GDT {gt_:.3f} s"
+
+            def _rs_at(ct):
+                j_ = max(0.0, min((ct - ct0_) * fps, len(rws) - 1.0))
+                i_ = int(j_); a_ = j_ - i_
+                if a_ < 1e-6 or i_ + 1 >= len(rws):
+                    return rws[i_]
+                return {b: (blend(v, rws[i_ + 1][b], a_) if b in rws[i_ + 1] else v) for b, v in rws[i_].items()}
+            body_ = cfg.get("gun_body_bone")
+            src_e = _rs_at(ect_)
+            gone_ = set()
+            if to_p and body_ in src_e and body_ in to_p:  # parts that left the gun (fired / ejected) stay where they are
+                ib_s, ib_t = invert(src_e[body_]), invert(to_p[body_])
+                for b, v in src_e.items():
+                    if b in to_p and b not in hand_path and math.dist(compose(ib_s, v)[1], compose(ib_t, to_p[b])[1]) > 6.0:
+                        gone_.add(b)
+            n_ = max(2, int(round(T_ * 30)) + 1)
+            new_ = []
+            for i_ in range(n_):
+                tau = (T_ * i_ / (n_ - 1)) / k_
+                f_ = _rs_at(min(ct1_, ct0_ + min(tau, play_ + fade_) * spd_))
+                if from_p and inf_ > 0 and tau < inf_:
+                    f_ = {b: (blend(from_p[b], v, tau / inf_) if b in from_p and b not in gone_ else v) for b, v in f_.items()}
+                if to_p:
+                    wt = 1.0 if i_ == n_ - 1 else (min(1.0, max(0.0, (tau - play_) / fade_)) if fade_ > 0 else float(tau >= play_))
+                    if wt > 0:
+                        f_ = {b: (to_p[b] if wt >= 1.0 else blend(v, to_p[b], wt)) if b in to_p and b not in gone_ else v
+                              for b, v in f_.items()}
+                new_.append(f_)
+            rws = new_
+            evs = [(t / spd_ * k_, n) for t, n in evs if t / spd_ * k_ <= T_ + 1e-6]
+            fps, step = 30.0, 1
+            report.setdefault("ruststate", {})[aname] = {
+                "state": rs_.get("state"), "to_state": rs_.get("to_state"), "speed": spd_, "exit": rs_.get("exit"),
+                "fade": fade_, "in_fade": inf_, "natural": nat_, "length": T_, "gdt_time": gt_ or None, "fit": how_,
+                "left_gun": sorted(gone_)}
+            print(f"   {aname}: Rust state {rs_.get('state')} x{spd_:g} to exit {rs_.get('exit')}, fade {fade_:.3f} s into "
+                  f"{rs_.get('to_state')}" + (f", in from {rs_.get('from')} {inf_:.3f} s" if from_p else "")
+                  + f"; {T_:.3f} s ({how_})" + (f"; left the gun: {', '.join(sorted(gone_))}" if gone_ else ""))
         if spec.get("blend_ads"):
             # Rust clip on every bone while the gun moves hip -> ADS ("in") or ADS -> hip ("out") over the clip,
             # e.g. the Compound Bow's drawarrow as its ADS-up anim

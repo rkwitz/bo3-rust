@@ -539,6 +539,141 @@ def rust_controller_anims(ra: dict, ref: Path, clips: dict, w: dict) -> list:
     return out
 
 
+# RUSTSTATE: every BO3 slot clip baked as Rust's Animator shows it (state speed, exit time, crossfade into the
+# pose of the state BO3's next slot stands for). (slot, GDT time field)
+RUSTSTATE_HIP = (("fireAnim", "fireTime"), ("lastShotAnim", "lastFireTime"), ("rechamberAnim", "rechamberTime"))
+RUSTSTATE_ADS = (("adsFireAnim", "fireTime"), ("adsLastShotAnim", "lastFireTime"), ("adsRechamberAnim", "rechamberTime"))
+
+
+def ruststate_anims(anims: list, ra: dict, ref: Path, clips: dict, w: dict) -> list:
+    """RUSTSTATE: add "rust_state" {speed, exit, fade, to, from, in_fade, gdt_time} to each slot anim (see
+    rust_viewmodel.py). to/from: "idle" or a clip key (Rust's Reload Idle clip)."""
+    ap = ref / "animator.json"
+    if not ap.exists():
+        print("   RUSTSTATE: no animator.json, slot clips stay plain")
+        return anims
+    import unity_anim as U
+    sm = json.loads(ap.read_text(encoding="utf-8"))["state_machines"][0]
+    states = sm["states"]
+    st = {s_["name"]: s_ for s_ in states}
+    base = lambda k: k.split(" @")[0]  # noqa: E731
+    idle_key = next((a["clip"] for a in anims if a.get("name") == "idle" and a.get("clip")), "idle")
+
+    def sclips(s_):
+        return [b["clip"] for bt in s_.get("blend_trees", []) for b in bt if isinstance(b.get("clip"), str)]
+
+    def is_idle(name):
+        return base(idle_key) in sclips(st.get(name) or {})
+
+    def state_of(c, ads=False):
+        s_ = next((s_ for s_ in states if base(c) in sclips(s_)), None) or st.get(base(c))
+        if not s_ and ads:  # an ADS clip no state plays: its hip state (Rocket attack_ADS -> attack)
+            import re as _re
+            h_ = _re.sub(r"[_-]?ads$", "", base(c), flags=_re.I)
+            s_ = next((s_ for s_ in states if h_ in sclips(s_)), None) or st.get(h_)
+        return s_
+
+    def ckey(c):
+        k = next((k for k in clips if base(k) == c), None)
+        if k is None:
+            hits = sorted((ref / ra["clips_dir"]).glob(f"{c} @*.json")) or sorted((ref / ra["clips_dir"]).glob(f"{c}.json"))
+            if not hits:
+                return None
+            k = hits[0].stem
+            clips[k] = str(hits[0])
+        return k
+
+    def slen(s_):  # the state's real length (its clip at its speed)
+        k = ckey(sclips(s_)[0]) if sclips(s_) else None
+        if not k:
+            return 0.0
+        mc = U.load_clip(clips[k])["m_MuscleClip"]
+        return (float(mc["m_StopTime"]) - float(mc["m_StartTime"])) / float(s_.get("speed") or 1.0)
+
+    def dur(t, src):
+        return float(t["duration"]) if t.get("fixed_duration") else float(t["duration"]) * slen(src)
+
+    def out_t(s_, to_loop=None):
+        trs = [t for t in s_.get("transitions", []) if t.get("has_exit_time")]
+        if to_loop:
+            return next((t for t in trs if t["to"] == to_loop), None)
+        return next((t for t in trs if is_idle(t["to"]) and not t.get("conditions")), None) or \
+            next((t for t in trs if is_idle(t["to"])), None)
+
+    def in_fade(s_, frm):
+        t = next((t for t in (st.get(frm) or {}).get("transitions", []) if t["to"] == s_["name"]), None)
+        if t:
+            return dur(t, st[frm])
+        t = next((t for t in sm.get("any_state_transitions", []) if t["to"] == s_["name"]), None)
+        return float(t["duration"]) if t and t.get("fixed_duration") else 0.0
+
+    F = w.get("fields", {})
+    ga = ra.get("gdt_anims") or {}
+    by_name = {a.get("name"): i for i, a in enumerate(anims)}
+    out = [dict(a) for a in anims]
+    for a in out:  # a split clip's first part ends ON the split frame (Pump fire -> rechamber)
+        if a.get("end") is not None and any(b.get("clip") == a.get("clip") and b.get("start") == a.get("end") for b in out):
+            a["end_inclusive"] = True
+    idle_state = next((s_["name"] for s_ in states if is_idle(s_["name"])), None)
+    plan = [(sl, tf, "idle", "idle") for sl, tf in RUSTSTATE_HIP + RUSTSTATE_ADS]  # from idle when Rust has a transition
+    loop_state = loop_key = None
+    if str(F.get("segmentedReload")) == "1" and ga.get("reloadStartAnim"):
+        sa = out[by_name[ga["reloadStartAnim"]]] if ga["reloadStartAnim"] in by_name else None
+        ss = state_of(sa["clip"]) if sa and sa.get("clip") else None
+        t = next((t for t in (ss or {}).get("transitions", []) if t.get("has_exit_time") and not is_idle(t["to"])), None)
+        if t and sclips(st.get(t["to"]) or {}):
+            loop_state, loop_key = t["to"], ckey(sclips(st[t["to"]])[0])
+        if loop_key:
+            plan += [("reloadStartAnim", "reloadStartTime", "loop", None), ("reloadAnim", "reloadTime", "loop", "loop"),
+                     ("reloadEmptyAnim", "reloadEmptyTime", "loop", "loop"), ("reloadEndAnim", "reloadEndTime", "idle", "loop")]
+        else:
+            print("   RUSTSTATE: segmented reload but no Reload Idle state after the start state; reloads stay plain")
+    else:
+        plan += [("reloadAnim", "reloadTime", "idle", None), ("reloadEmptyAnim", "reloadEmptyTime", "idle", None)]
+    done = set()
+    for slot, tf, to, frm in plan:
+        an = ga.get(slot)
+        if not an or an not in by_name or an in done:
+            continue
+        a = out[by_name[an]]
+        if not a.get("clip") or a.get("type") or a.get("sequence") or a.get("crossfade") or a.get("reverse") \
+                or a.get("end_inclusive") or (a.get("ads") and ra.get("ads_grip")):
+            continue
+        s_ = state_of(a["clip"], bool(a.get("ads")))
+        if a.get("start"):  # the second part of a split clip continues the first: no entry fade
+            frm = None
+        if not s_:
+            print(f"   RUSTSTATE {an}: no Animator state plays {base(a['clip'])}; plain clip")
+            continue
+        t = out_t(s_, loop_state if to == "loop" else None)
+        rs = {"speed": float(s_.get("speed") or 1.0), "exit": float(t["exit_time"]) if t else None,
+              "fade": dur(t, s_) if t else 0.0, "to": loop_key if to == "loop" else "idle",
+              "from": (loop_key if frm == "loop" else "idle") if frm else None,
+              "in_fade": in_fade(s_, loop_state if frm == "loop" else idle_state) if frm else 0.0,
+              "gdt_time": float(F[tf]) if F.get(tf) else None, "state": s_["name"],
+              "to_state": t["to"] if t else None}
+        if frm == "idle" and not rs["in_fade"]:
+            rs["from"] = None
+        a["rust_state"] = rs
+        done.add(an)
+        print(f"   RUSTSTATE {an}: state {s_['name']} x{rs['speed']:g}, exit {rs['exit']}, fade {rs['fade']:.3f} s -> "
+              f"{rs['to_state']} ({rs['to']})" + (f", from {rs['from']} over {rs['in_fade']:.3f} s" if rs["from"] else ""))
+    if str(F.get("boltAction")) == "1":
+        # BO3 plays the rechamber right after a bolt-action shot: a fire anim ends on the rechamber's first pose when
+        # the rechamber doesn't blend in from idle itself (L96: Rust enters manualcycle from code, no transition)
+        for fs, rsl in (("fireAnim", "rechamberAnim"), ("lastShotAnim", "rechamberAnim"),
+                        ("adsFireAnim", "adsRechamberAnim"), ("adsLastShotAnim", "adsRechamberAnim")):
+            fa = out[by_name[ga[fs]]] if ga.get(fs) in by_name else None
+            rc_ = out[by_name[ga[rsl]]] if ga.get(rsl) in by_name else None
+            if fa and rc_ and fa.get("rust_state") and rc_.get("clip") and not (rc_.get("rust_state") or {}).get("from")                     and fa["rust_state"]["to"] == "idle":
+                fa["rust_state"].update(to=rc_["clip"], to_t=float(rc_.get("start") or 0.0), to_state="rechamber start")
+                print(f"   RUSTSTATE {ga[fs]}: ends on the rechamber's first pose ({base(rc_['clip'])} at {fa['rust_state']['to_t']:g} s)")
+    if loop_key and loop_state:
+        # report whether Rust's single-round clip starts on the Reload Idle pose (the loop is blended in from it)
+        print(f"   RUSTSTATE loop pose: Rust state {loop_state} clip {base(loop_key)}")
+    return out
+
+
 # RELOADSOUND: BO3 reload slots -> (GDT anim field, sound event name, GDT time field)
 RELOAD_SLOTS = (("reloadAnim", "reload", "reloadTime"), ("reloadEmptyAnim", "reload_empty", "reloadEmptyTime"),
                 ("reloadStartAnim", "reload_start", "reloadStartTime"), ("reloadEndAnim", "reload_end", "reloadEndTime"))
@@ -686,7 +821,8 @@ def build_rust_viewmodel(w: dict, ra: dict, ref: Path, bo3: Path, xdir: Path, bl
            "skip_meshes": list(w["viewmodel"].get("skip_meshes", [])),  # same meshes the static model skips
            "slot_names": mesh_slots(ref, "view"),
            "hands_material": f"mtl_{name}_hands", "out_dir": str(xdir),
-           "anims": [dict(a, name=f"vm_{name}_{a['name']}") for a in rust_controller_anims(ra, ref, clips, w)],
+           "anims": [dict(a, name=f"vm_{name}_{a['name']}")
+                     for a in ruststate_anims(rust_controller_anims(ra, ref, clips, w), ra, ref, clips, w)],  # RUSTSTATE
            "ads_pose_clip": ads_pose_clip,  # ADSGRIP
            "projection_k": proj_k, "projection_k_hip": proj_k_hip, "helper_bones": hb,
            "camera_zoom": bool(ads_focal) and (not hb or hb.get("mode") == "near")}  # NEAR_MODE
