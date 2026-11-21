@@ -699,14 +699,22 @@ def build(cfg: dict) -> dict:
                 acc = [acc[j] + w * (q[j] + deltas[bi][1][j]) for j in range(3)]
             if vi in gun_v:
                 gun_x.append(acc[0])
-            v["offset"] = tuple(P(acc))
+            if vi not in gun_v:  # HANDSHAPE: arm vertices ride their baked bones with their own shape
+                pa_ = [0.0, 0.0, 0.0]
+                for bi, w in v["weights"]:
+                    tb_ = ref[bi][1]; ptb_ = P(tb_); lo_ = _Llin([acc[j] - tb_[j] for j in range(3)])
+                    pa_ = [pa_[j] + w * (ptb_[j] + lo_[j]) for j in range(3)]
+                v["offset"] = tuple(pa_)
+            else:
+                v["offset"] = tuple(P(acc))
             vrot.append(deltas[max(v["weights"], key=lambda x: x[1])[0]][0])
         for f in model["faces"]:
             for c in f["corners"]:
                 n = mv3(vrot[c["vert"]], c["normal"])
                 n = [n[0], n[1] / _ls[0], n[2] / _ls[1]]  # RIGSCALE: normals take the inverse scale
-                sn = sum(n[i] * proj_d[i] for i in range(3))
-                n = [n[i] + (1.0 / proj_k - 1.0) * sn * proj_d[i] for i in range(3)]
+                if c["vert"] in gun_v:  # HANDSHAPE: arm normals keep their shape too
+                    sn = sum(n[i] * proj_d[i] for i in range(3))
+                    n = [n[i] + (1.0 / proj_k - 1.0) * sn * proj_d[i] for i in range(3)]
                 ln = math.sqrt(sum(x * x for x in n)) or 1.0
                 c["normal"] = tuple(x / ln for x in n)
         for i, b in enumerate(bones[1:], 1):
