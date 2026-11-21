@@ -1360,6 +1360,8 @@ def build(cfg: dict) -> dict:
             def _rs_pose(k_, t_=0.0):
                 if not k_ or (k_ != "idle" and k_ not in clips):
                     return None
+                if k_ == "idle" and spec.get("ads") and cfg.get("ads_pose_clip") in clips:
+                    k_ = cfg["ads_pose_clip"]  # FIREADS: ads_grip gun: the ADS rest is Rust's aiming idle grip
                 fr_, fps_k = clips[ik_ if k_ == "idle" else k_][0], clips[ik_ if k_ == "idle" else k_][1]
                 p_ = rust_world(fr_[min(len(fr_) - 1, int(round(t_ * fps_k)))])
                 lf_ = body[3:]

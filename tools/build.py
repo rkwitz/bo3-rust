@@ -637,7 +637,7 @@ def ruststate_anims(anims: list, ra: dict, ref: Path, clips: dict, w: dict) -> l
             continue
         a = out[by_name[an]]
         if not a.get("clip") or a.get("type") or a.get("sequence") or a.get("crossfade") or a.get("reverse") \
-                or a.get("end_inclusive") or (a.get("ads") and ra.get("ads_grip")):
+                or a.get("end_inclusive"):  # FIREADS: ads_grip ADS anims fade into the ADS grip (rust_viewmodel)
             continue
         s_ = state_of(a["clip"], bool(a.get("ads")))
         if a.get("start"):  # the second part of a split clip continues the first: no entry fade

@@ -302,7 +302,7 @@ def draft(name: str, wmap: dict, template: dict) -> tuple[dict, list[str]]:
     pc = lambda *n: pick_clip(ref, clips, vname, *n)  # noqa: E731
     c_idle = pc("idle")
     c_fire = pc("attack-1", "fire-1", "attack", "fire")
-    c_fire_ads = pc("attack-1_ADS", "fire_ADS", "attack_ADS", "fire-1_ADS", "aim_attack")
+    c_fire_ads = pc("attack-1_ADS", "fire_ADS", "attack_ADS", "fire-1_ADS", "aim_attack", "fireADS", "attackADS")  # FIREADS
     c_reload = pc("reload", "reload_ammo_true")
     c_deploy = pc("deploy")
     c_dry = pc("dryfire")
