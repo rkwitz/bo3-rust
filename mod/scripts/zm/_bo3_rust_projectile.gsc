@@ -286,7 +286,10 @@ function fly( p, weapon, muzzle, missile )
 	shot = level.bo3_rust_shots;
 	if ( shot <= BO3R_LOG_SHOTS )
 	{
-		bo3_rust_log::log( "arrow " + shot + ": " + weapon.name + " model " + p[ P_MODEL ] + " draw " + draw + " speed " + Int( Length( vel ) ) );
+		va = self GetPlayerAngles();
+		bo3_rust_log::log( "arrow " + shot + ": " + weapon.name + " model " + p[ P_MODEL ] + " draw " + draw + " speed " + Int( Length( vel ) )
+			+ ", drawn from eye + fwd " + Int( VectorDot( offset, AnglesToForward( va ) ) * 2.54 ) + " right " + Int( VectorDot( offset, AnglesToRight( va ) ) * 2.54 )
+			+ " up " + Int( VectorDot( offset, AnglesToUp( va ) ) * 2.54 ) + " cm" );
 	}
 	arrow NotSolid();
 	arrow.angles = VectorToAngles( vel );

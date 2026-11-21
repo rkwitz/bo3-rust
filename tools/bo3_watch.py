@@ -117,6 +117,24 @@ class Screen:
                 pass
 
 
+# arrows/nails in flight: a burst of centre crops right after the shot's log line (apply_arrowvis19.py)
+SHOT = re.compile(r"arrow \d+: rust_(crossbow|nailgun)")
+BURST_SHOTS, BURST_FRAMES, BURST_DT = 8, 24, 0.08
+
+
+def burst(screen, rect, tag: str) -> None:
+    for i in range(BURST_FRAMES):
+        t0 = time.time()
+        img = screen.grab(bbox=rect, all_screens=True)
+        w, h = img.size
+        img = img.crop((int(w * 0.2), int(h * 0.2), int(w * 0.8), int(h * 0.8)))
+        name = f"burst_{tag}_{i:02d}.jpg"
+        img.save(screen.folder / name, quality=90)
+        screen.index.write(f"{time.strftime('%H:%M:%S')} {name}\n")
+        time.sleep(max(0.0, BURST_DT - (time.time() - t0)))
+    screen.index.flush()
+
+
 class MBI(ctypes.Structure):
     _fields_ = [("BaseAddress", ctypes.c_void_p), ("AllocationBase", ctypes.c_void_p),
                 ("AllocationProtect", wt.DWORD), ("PartitionId", wt.WORD), ("RegionSize", ctypes.c_size_t),
@@ -193,14 +211,17 @@ class Memory:
         for base, size in todo:
             found += self.scan(base, size)
         stamp = time.strftime("%H:%M:%S")
+        self._new = set()
         for _, s in sorted(found):  # address order roughly follows the console buffer's order
             if s not in self.seen:
                 self.seen.add(s)
+                self._new.add(s)
                 self.log.write(f"{stamp} {s}\n")
                 if ERRORS.search(s):
                     self.errors.write(f"{stamp} {s}\n")
         self.log.flush()
         self.errors.flush()
+        return sorted(self._new)  # strings first logged by this tick
 
     def close(self) -> None:
         k32.CloseHandle(self.h)
@@ -230,6 +251,7 @@ def main() -> None:
         screen = Screen(folder, a.keep)
         mem = None
         last_mem = last_shot = 0.0
+        bursts = 0
         while find_pid() == pid:
             rect = main_window(pid) if time.time() - last_shot >= a.interval else None
             if rect:
@@ -242,7 +264,12 @@ def main() -> None:
                 last_mem = time.time()
                 try:
                     mem = mem or Memory(pid, folder / "game_log.txt", a.full)
-                    mem.tick()
+                    new = mem.tick() or []
+                    if bursts < BURST_SHOTS and any(SHOT.search(s) for s in new):
+                        r = main_window(pid)
+                        if r:
+                            bursts += 1
+                            burst(screen, r, time.strftime("%H%M%S") + f"_{bursts}")
                 except OSError as e:
                     print(f"memory: {e}")
                     screen.index.write(f"{time.strftime('%H:%M:%S')} memory: {e}\n")
