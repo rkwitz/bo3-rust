@@ -328,6 +328,13 @@ def build_weapon(w: dict, bo3: Path, mod_name: str, stage: Path, blender: Path) 
         idle_len = ((rust_report or {}).get("anims", {}).get(default) or {}).get("length")
         if idle_len and "sprintLoopAnim" not in ra["gdt_anims"] and anim_fields.get("sprintLoopAnim") == default:
             anim_fields["sprintLoopTime"] = f"{idle_len:.3f}"
+        # SPRINTLOWER: Rust's ViewmodelLower as baked sprint anims (rust_viewmodel), at their own lengths
+        sl = (rust_report or {}).get("sprint_lower")
+        if sl and idle_len:
+            for slot, an_ in (("sprintInAnim", "sprint_in"), ("sprintLoopAnim", "sprint_loop"), ("sprintOutAnim", "sprint_out")):
+                anim_fields[slot] = f"vm_{name}_{an_}"
+            anim_fields.update({"sprintInTime": f"{sl['in_out']:.3f}", "sprintOutTime": f"{sl['in_out']:.3f}",
+                                "sprintLoopTime": f"{idle_len:.3f}"})
         # Quick raise/drop (weapon switches) fell back to the idle clip, so a gun popped into view with no draw
         # (Semi-Auto Pistol, Ryan 2026-11-12). Use the gun's own raise/drop anims there too.
         for quick, full in (("quickRaiseAnim", "raiseAnim"), ("quickDropAnim", "dropAnim")):
@@ -635,6 +642,11 @@ def build_rust_viewmodel(w: dict, ra: dict, ref: Path, bo3: Path, xdir: Path, bl
     cfg["projectile_texture"] = ((w.get("projectile") or {}).get("mesh") or {}).get("texture")
     import attachment_models  # each sight/scope mod's own aim point -> per-optic ADS anims
     cfg["optic_aims"] = attachment_models.optic_aims(ATT_CFG, w) if aim else {}
+    try:  # SPRINTLOWER: Rust hip viewmodel camera over BO3's (the bake's camera part, without Rust's rig squash)
+        cfg["sprint_cam_ratio"] = math.tan(math.radians(float(pj["rust_vm_hip_vfov"])) / 2) / math.tan(fbh / 2)
+        cfg["sprint_bo3_tan"] = math.tan(fbh / 2)
+    except (NameError, KeyError, TypeError):
+        cfg["sprint_cam_ratio"] = None
     report = rust_viewmodel.build(cfg)
     report["projection_k"] = proj_k  # attachment meshes get the same depth scale
     if cfg["camera_zoom"]:

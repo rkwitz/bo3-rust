@@ -518,6 +518,7 @@ def build(cfg: dict) -> dict:
 
 
     clips, report = {}, {"anims": {}, "events": {}}
+    sprint_src = None  # SPRINTLOWER
     animated = {}  # clip -> gun bone paths it animates
     sdefs = {}  # reference/rust/<gun>/sound_defs.json next to anims/: names the PlaySoundFirstPerson events
     for cname, path in cfg["clips"].items():
@@ -1139,6 +1140,49 @@ def build(cfg: dict) -> dict:
         if spec.get("name") in cfg.get("raise_notes", {}):  # RAISE_NOTE: the raise sound as a notetrack sound
             notes = [(0, cfg["raise_notes"][spec["name"]])] + notes
         write_anim(aname, poses, fps / step, notes)
+        if aname == f"vm_{name}_idle" and not spec.get("ads") and poses:
+            sprint_src = (poses, fps / step)  # SPRINTLOWER source: the hip idle as written
         report["events"][aname] = [(t / step, n) for t, n in evs] if not spec.get("reverse") else []
+    # SPRINTLOWER: Rust's ViewmodelLower (no sprint clip in Rust): pitch the whole viewmodel down about the camera by
+    # lowerScale * 25 deg, eased 25 * (1 - e^(-20 t)); BO3 sprint in / loop / out on the idle
+    vl = next((c for c in (cfg.get("prefab_tree") or {}).get("components", [])
+               if isinstance(c, dict) and "lowerOnSprint" in c), None)
+    if vl and int(vl.get("lowerOnSprint") or 0) and sprint_src:
+        th_r = math.radians(25.0 * float(vl.get("lowerScale", 1.0)))
+        sp_poses, sp_fps = sprint_src
+        # Rust turns the vm under its own (wider) camera; our rig is baked for BO3's narrower one (depth x c, c = Rust
+        # hip tan / BO3 hip tan), and a turn doesn't commute with that. Keep the gun rigid and pick the BO3 angle
+        # that puts the gun bones where Rust's camera shows them after its turn (least squares on screen height of the gun points still on screen in Rust).
+        th = th_r
+        c_ = float(cfg.get("sprint_cam_ratio") or 0.0)
+        gun_lv_ = set(leaf_path) - set(hand_path)
+        gpts = [v[1] for k, v in sp_poses[0].items()
+                if ((k.startswith("rs_") and k[3:] in gun_lv_) or k == "tag_flash") and v[1][0] > 1.0]
+        if c_ and gpts:
+            def _u(px, pz, a, cc):  # screen height (BO3 tan units) after pitching the point down by a; cc: depth scale
+                X = px / cc
+                return (-X * math.sin(a) + pz * math.cos(a)) / (X * math.cos(a) + pz * math.sin(a)) / cc
+            want = [_u(p_[0], p_[2], th_r, c_) for p_ in gpts]
+            # match what stays on screen in Rust after its turn (|height| inside BO3's half view = Rust's); if nothing
+            # does, match the highest point (it leaves the view last)
+            tb = float(cfg.get("sprint_bo3_tan") or 1e9)
+            pair = [(p_, w_) for p_, w_ in zip(gpts, want) if abs(w_) <= tb] or [max(zip(gpts, want), key=lambda q: q[1])]
+            def _err(a):
+                return sum((_u(p_[0], p_[2], a, 1.0) - w_) ** 2 for p_, w_ in pair)
+            th = min((math.radians(0.05 * i_) for i_ in range(1201)), key=_err)  # least squares over the gun bones
+        def _low(p_, a):
+            c_, s_ = math.cos(a), math.sin(a)
+            L = ([[c_, 0.0, s_], [0.0, 1.0, 0.0], [-s_, 0.0, c_]], [0.0, 0.0, 0.0])  # BO3 +Y = left: nose down
+            return {k: (v if k == "tag_view" else compose(L, v)) for k, v in p_.items()}
+        n_in = max(2, int(round(0.25 * sp_fps)))
+        ks = [1.0 - math.exp(-20.0 * i / sp_fps) for i in range(n_in)]
+        ks[-1] = 1.0
+        write_anim(f"vm_{name}_sprint_in", [_low(sp_poses[i % len(sp_poses)], th * k) for i, k in enumerate(ks)], sp_fps)
+        write_anim(f"vm_{name}_sprint_loop", [_low(p_, th) for p_ in sp_poses], sp_fps)
+        write_anim(f"vm_{name}_sprint_out", [_low(sp_poses[i % len(sp_poses)], th * (1.0 - k)) for i, k in enumerate(ks)],
+                   sp_fps)
+        report["sprint_lower"] = {"deg": math.degrees(th), "rust_deg": math.degrees(th_r), "in_out": n_in / sp_fps}
+        print(f"   sprint: Rust ViewmodelLower {math.degrees(th_r):.1f} deg down -> BO3 {math.degrees(th):.1f} deg "
+              f"(least squares on the gun points Rust still shows), in/out {n_in / sp_fps:.2f} s")
     (out / f"{name}_rust_anims.json").write_text(json.dumps(report, indent=2))
     return report
