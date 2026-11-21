@@ -289,6 +289,43 @@ def build(cfg: dict) -> dict:
             mat_idx[n] = len(mats); mats.append(n)
         return mat_idx[n]
     barrel_pts, gun_pts = [], []
+    # MESHXFORM: gun meshes whose vertices are in their own object space (HMLMG belt rounds): Rust's prefab node of the
+    # same name under the rig root places them (Unity: pos + rot * (scale * v)); used only when it brings the mesh
+    # nearer its dominant bones' FBX bind than the dump's root-space vertices are
+    mesh_xf = {}
+    _pt = cfg.get("prefab_tree") or {}
+    _body_leaf = cfg.get("gun_body_bone", "joint14")
+    def _has(n, nm):
+        return n.get("name") == nm or any(_has(c, nm) for c in (n.get("children") or []))
+    _skel = next((c for c in (_pt.get("children") or []) if _has(c, _body_leaf)), None)
+    _nodes = {c.get("name"): c for c in ((_skel or {}).get("children") or [])}
+    for me in (dump["files"][1]["meshes"] if len(dump["files"]) > 1 else []):
+        nd = _nodes.get(me["name"])
+        if not nd or not me["verts"]:
+            continue
+        pos = [float(c) for c in nd.get("pos", [0, 0, 0])]; scl = [float(c) for c in nd.get("scale", [1, 1, 1])]
+        rq = [float(c) for c in nd.get("rot", [0, 0, 0, 1])]
+        if max(abs(c) for c in pos) < 1e-5 and max(abs(c - 1.0) for c in scl) < 1e-5 and abs(abs(rq[3]) - 1.0) < 1e-6:
+            continue
+        R_ = mat_from_quat(rq)
+        def _xf(u, R_=R_, pos=pos, scl=scl):
+            ru = mv3(R_, [u[i] * scl[i] for i in range(3)])
+            return [pos[i] + ru[i] for i in range(3)]
+        d0 = d1 = 0.0
+        for vv in me["verts"]:
+            if not vv["w"] or max(vv["w"], key=lambda x: x[1])[0] not in gun_bones:
+                continue
+            b_ = gun_bones[max(vv["w"], key=lambda x: x[1])[0]]
+            f_ = blender_to_unity([b_["matrix"][0][3], b_["matrix"][1][3], b_["matrix"][2][3]])
+            u_ = blender_to_unity(vv["p"])
+            d0 += math.dist(u_, f_); d1 += math.dist(_xf(u_), f_)
+        if d1 < 0.25 * d0:  # clearly at its bones only then (HMLMG rounds: 6 in -> 0.1 in); P17 v_MagBullet stays
+            mesh_xf[me["name"]] = (_xf, R_)
+        else:
+            print(f"   mesh transform from the prefab: {me['name']} not used ({d0 / max(1, len(me['verts'])):.3f} -> "
+                  f"{d1 / max(1, len(me['verts'])):.3f} m from its bones)")
+    if mesh_xf:
+        print("   mesh transform from the prefab: " + ", ".join(sorted(mesh_xf)))
     for fi, entry in enumerate(dump["files"]):
         for me in entry["meshes"]:
             base = me["name"].split(".")[0]
@@ -301,8 +338,11 @@ def build(cfg: dict) -> dict:
             else:
                 mi = mat(next((v for k, v in cfg["materials"].items() if base.startswith(k)), "mtl_rust_default"))
             v0 = len(model["verts"])
+            _mx = mesh_xf.get(me["name"]) if fi == 1 else None  # MESHXFORM
             for v in me["verts"]:
                 u = blender_to_unity(v["p"])
+                if _mx:
+                    u = _mx[0](u)
                 xl = bind_xforms[min(fi, 1)]
                 u0, moved = u, [0.0, 0.0, 0.0]
                 # a vertex of a stale part that is partly weighted to a bone whose bind is fine (Double Barrel grip:
@@ -359,7 +399,10 @@ def build(cfg: dict) -> dict:
                 # unchanged by an integer shift.
                 su = math.floor(min(c[2][0] for c in tri["c"])); sv = math.floor(min(1.0 - c[2][1] for c in tri["c"]))
                 for vi, n, uv in reversed(tri["c"]):  # CoD winds clockwise
-                    cs.append({"vert": v0 + vi, "normal": tuple(sp.dir(blender_dir_to_unity(n))), "color": (255, 255, 255, 255),
+                    nu_ = blender_dir_to_unity(n)
+                    if _mx:  # MESHXFORM: the part's own rotation
+                        nu_ = mv3(_mx[1], nu_)
+                    cs.append({"vert": v0 + vi, "normal": tuple(sp.dir(nu_)), "color": (255, 255, 255, 255),
                                "uv": [(uv[0] - su, 1.0 - uv[1] - sv)]})
                 model["faces"].append({"object": oi, "material": slot_mi.get(tri.get("m"), mi), "corners": cs})
     # PREFABMESH: rigid MeshRenderers in Rust's viewmodel prefab that hang off a rig bone (Crossbow: the loaded arrow;
