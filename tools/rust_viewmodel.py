@@ -1244,7 +1244,93 @@ def build(cfg: dict) -> dict:
             if leaf in ref_w and leaf in src_w:
                 shift = compose(ref_w[leaf], invert(src_w[leaf]))
                 rws = [{k: compose(shift, v) for k, v in rw.items()} for rw in rws]
-        if spec.get("rust_state") and rws and len(idx) > 1 and not spec.get("reverse") and int(spec.get("step", 1)) == 1:
+        if spec.get("rust_timeline") and rws:
+            # RUSTSTATE2: fire + rechamber of a bolt-action gun as one Rust timeline from the shot (build.py), this
+            # anim = its part of it: fire [0, fireTime], rechamber [fireTime, fireTime + rechamberTime]
+            tl_ = spec["rust_timeline"]
+            ik_ = cfg.get("idle_clip", "idle")
+            lf_ = body[3:]
+            rb_ = spec.get("rebase_to_idle", bool(spec.get("ads")))
+            ref0_ = rust_world(clips[ik_][0][0])
+
+            def _tl_seq(k_):
+                fr_, fk_ = clips[k_][0], clips[k_][1]
+                ws_ = [rust_world(f_) for f_ in fr_]
+                if rb_ and lf_ in ws_[0] and lf_ in ref0_:
+                    sh_ = compose(ref0_[lf_], invert(ws_[0][lf_]))
+                    ws_ = [{b: compose(sh_, v) for b, v in w_.items()} for w_ in ws_]
+                return ws_, fk_
+
+            def _tl_at(ws_, fk_, ct):
+                j_ = max(0.0, min(ct * fk_, len(ws_) - 1.0))
+                i_ = int(j_); a_ = j_ - i_
+                if a_ < 1e-6 or i_ + 1 >= len(ws_):
+                    return ws_[i_]
+                return {b: (blend(v, ws_[i_ + 1][b], a_) if b in ws_[i_ + 1] else v) for b, v in ws_[i_].items()}
+
+            def _tl_mix(pa_, pb_, w_, skip=()):
+                if w_ <= 0:
+                    return pa_
+                return {b: ((pb_[b] if w_ >= 1 else blend(v, pb_[b], w_)) if b in pb_ and b not in skip else v)
+                        for b, v in pa_.items()}
+            A_, fa_ = _tl_seq(tl_["attack"]["clip"])
+            C_, fc_ = _tl_seq(tl_["cycle"]["clip"])
+            at_, cy_ = tl_["attack"], tl_["cycle"]
+            La_, Lc_ = (len(A_) - 1) / fa_, (len(C_) - 1) / fc_
+            ea_ = float(at_["exit"]) * La_ if at_.get("exit") and float(at_["exit"]) > 0.01 else La_
+            ec_ = float(cy_["exit"]) * Lc_ if cy_.get("exit") and float(cy_["exit"]) > 0.01 else Lc_
+            sa_, sc_ = float(at_["speed"] or 1.0), float(cy_["speed"] or 1.0)
+            pa_t, fda = ea_ / sa_, float(at_.get("fade") or 0.0)
+            pc_t, fdc = ec_ / sc_, float(cy_.get("fade") or 0.0)
+            inc = float(cy_.get("in_fade") or 0.0)
+            D_, T_, ft_ = float(tl_["delay"]), float(tl_["total"]), float(tl_["fire_time"])
+            nat_ = D_ + pc_t + fdc
+            kc_ = 1.0
+            if nat_ <= T_ + 1e-9:
+                how_ = f"cycle ends {T_ - nat_:.3f} s before the next shot: rest pose held"
+            elif D_ + pc_t < T_ - 1e-9:
+                how_ = f"cycle exit fade {fdc:.3f} -> {T_ - D_ - pc_t:.3f} s (compressed into the time left)"
+                fdc = T_ - D_ - pc_t
+            else:
+                kc_ = (T_ - D_) / (pc_t + fdc)
+                how_ = f"cycle time-scaled x{1 / kc_:.3f} (its exit is past the next shot)" + (" FLAG >10%" if 1 / kc_ > 1.10 else "")
+            ce_ = _tl_at(C_, fc_, ec_)
+            gone_ = set()
+            if lf_ in ce_ and lf_ in ref0_:  # parts that left the gun (ejected case) are not pulled back
+                ib_s, ib_t = invert(ce_[lf_]), invert(ref0_[lf_])
+                gone_ = {b for b, v in ce_.items() if b in ref0_ and b not in hand_path
+                         and math.dist(compose(ib_s, v)[1], compose(ib_t, ref0_[b])[1]) > 6.0}
+
+            def _tl_pose(u):
+                pa_ = _tl_at(A_, fa_, min(ea_, u * sa_))
+                if fda > 0 and u > pa_t:
+                    pa_ = _tl_mix(pa_, ref0_, min(1.0, (u - pa_t) / fda), gone_)
+                elif fda <= 0 and u >= pa_t:
+                    pa_ = _tl_mix(pa_, ref0_, 1.0, gone_)
+                if u < D_:
+                    return pa_
+                c_ = (u - D_) / kc_
+                pc_ = _tl_at(C_, fc_, min(ec_, c_ * sc_))
+                if c_ > pc_t:
+                    pc_ = _tl_mix(pc_, ref0_, min(1.0, (c_ - pc_t) / fdc) if fdc > 0 else 1.0, gone_)
+                return _tl_mix(pa_, pc_, min(1.0, c_ / inc) if inc > 0 else 1.0)
+            u0_, u1_ = (0.0, ft_) if tl_["part"] == "fire" else (ft_, T_)
+            n_ = max(2, int(round((u1_ - u0_) * 30)) + 1)
+            rws = [_tl_pose(u0_ + (u1_ - u0_) * i_ / (n_ - 1)) for i_ in range(n_)]
+            if tl_["part"] != "fire":
+                rws[-1] = _tl_mix(rws[-1], ref0_, 1.0, gone_)
+            ae_ = [(t / sa_, n) for t, n in clips[tl_["attack"]["clip"]][2]]
+            ce2_ = [(D_ + t / sc_ * kc_, n) for t, n in clips[tl_["cycle"]["clip"]][2]]
+            evs = [(t - u0_, n) for t, n in ae_ + ce2_ if u0_ - 1e-6 <= t < u1_ + (1e-6 if tl_["part"] != "fire" else -1e-6)]
+            fps, step = 30.0, 1
+            report.setdefault("ruststate", {})[aname] = {
+                "state": "timeline " + tl_["part"], "to_state": "rechamber" if tl_["part"] == "fire" else "idle",
+                "speed": sc_, "exit": cy_.get("exit"), "fade": fdc, "in_fade": inc, "natural": nat_,
+                "length": u1_ - u0_, "gdt_time": u1_ - u0_, "fit": f"timeline: cycle at +{D_:g} s; {how_}",
+                "left_gun": sorted(gone_), "cycle_scale": 1 / kc_}
+            print(f"   {aname}: timeline {tl_['part']} {u0_:.3f}..{u1_:.3f} s of {T_:.3f} s (attack x{sa_:g}, cycle x{sc_:g} "
+                  f"at +{D_:g} s, in {inc:.3f} s, exit {cy_.get('exit')}); {how_}")
+        elif spec.get("rust_state") and rws and len(idx) > 1 and not spec.get("reverse") and int(spec.get("step", 1)) == 1:
             # RUSTSTATE: the clip as Rust's Animator shows it: entry crossfade from the previous state's pose, the clip
             # at the state speed until the exit time, then the crossfade into the next state's pose; last frame = that
             # pose (the next BO3 anim's first frame). Fitted to the slot's GDT time (see build.py ruststate_anims).
@@ -1274,17 +1360,19 @@ def build(cfg: dict) -> dict:
             nat_ = play_ + fade_
             gt_ = float(rs_.get("gdt_time") or 0.0)
             k_, T_, how_ = 1.0, nat_, "Rust length"
-            if gt_ > 0 and nat_ > 0:
-                d_ = nat_ - gt_
-                if abs(d_) <= 0.05 * gt_ + 1e-9:
-                    k_, T_, how_ = gt_ / nat_, gt_, f"time x{nat_ / gt_:.3f} to the GDT time"
-                elif d_ > 0 and fade_ - d_ >= 0.05:
-                    fade_ -= d_
-                    T_, how_ = gt_, f"exit fade {fade_ + d_:.3f} -> {fade_:.3f} s (Rust's next state cuts it there too)"
-                elif d_ < 0:
-                    T_, how_ = gt_, f"holds the next pose {-d_:.3f} s to the GDT time"
+            if gt_ > 0 and nat_ > 0 and rs_.get("fit", "slot") == "slot":
+                # RUSTSTATE2: BO3 cuts at the slot time, so the clip IS the slot time and ends on the next pose there
+                if nat_ <= gt_ + 1e-9:
+                    T_ = gt_
+                    how_ = f"holds the next pose {gt_ - nat_:.3f} s to the slot time" if gt_ - nat_ > 1e-6 else "= slot time"
+                elif play_ < gt_ - min(0.05, fade_) - 1e-9:  # a fade under 0.05 s would be a snap: scale instead
+                    how_ = f"exit fade {fade_:.3f} -> {gt_ - play_:.3f} s, on the next pose at the slot time"
+                    fade_, T_ = gt_ - play_, gt_
                 else:
-                    how_ = f"CONFLICT: Rust shows {nat_:.3f} s, GDT {gt_:.3f} s"
+                    k_, T_ = gt_ / nat_, gt_
+                    how_ = f"time-scaled x{nat_ / gt_:.3f} (Rust's exit is past the slot time)" + (" FLAG >10%" if nat_ / gt_ > 1.10 else "")
+            elif gt_ > 0:
+                how_ = f"fire: Rust length {nat_:.3f} s (the next shot interrupts it, as in Rust); slot {gt_:.3f} s"
 
             def _rs_at(ct):
                 j_ = max(0.0, min((ct - ct0_) * fps, len(rws) - 1.0))

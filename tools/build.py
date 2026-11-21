@@ -651,6 +651,8 @@ def ruststate_anims(anims: list, ra: dict, ref: Path, clips: dict, w: dict) -> l
               "from": (loop_key if frm == "loop" else "idle") if frm else None,
               "in_fade": in_fade(s_, loop_state if frm == "loop" else idle_state) if frm else 0.0,
               "gdt_time": float(F[tf]) if F.get(tf) else None, "state": s_["name"],
+              # RUSTSTATE2: fire slots keep Rust's length (the next shot interrupts them); every other slot = slot time
+              "fit": "rust" if slot in ("fireAnim", "lastShotAnim", "adsFireAnim", "adsLastShotAnim") else "slot",
               "to_state": t["to"] if t else None}
         if frm == "idle" and not rs["in_fade"]:
             rs["from"] = None
@@ -658,6 +660,25 @@ def ruststate_anims(anims: list, ra: dict, ref: Path, clips: dict, w: dict) -> l
         done.add(an)
         print(f"   RUSTSTATE {an}: state {s_['name']} x{rs['speed']:g}, exit {rs['exit']}, fade {rs['fade']:.3f} s -> "
               f"{rs['to_state']} ({rs['to']})" + (f", from {rs['from']} over {rs['in_fade']:.3f} s" if rs["from"] else ""))
+    if str(F.get("boltAction")) == "1" and F.get("fireTime") and F.get("rechamberTime"):
+        # RUSTSTATE2: fire + rechamber as one Rust timeline from the shot (cycle starts cycle_delay s after it)
+        for fs, rsl in (("fireAnim", "rechamberAnim"), ("lastShotAnim", "rechamberAnim"),
+                        ("adsFireAnim", "adsRechamberAnim"), ("adsLastShotAnim", "adsRechamberAnim")):
+            fa = out[by_name[ga[fs]]] if ga.get(fs) in by_name else None
+            rc_ = out[by_name[ga[rsl]]] if ga.get(rsl) in by_name else None
+            if not (fa and rc_ and fa.get("rust_state") and rc_.get("rust_state")) or fa.get("rust_timeline") \
+                    or rc_.get("start") or fa.get("end") is not None or base(fa["clip"]) == base(rc_["clip"]):
+                continue
+            a_, c_ = fa["rust_state"], rc_["rust_state"]
+            tl = {"attack": {"clip": fa["clip"], "speed": a_["speed"], "exit": a_["exit"], "fade": a_["fade"]},
+                  "cycle": {"clip": rc_["clip"], "speed": c_["speed"], "exit": c_["exit"], "fade": c_["fade"],
+                            "in_fade": c_.get("in_fade") or 0.0},
+                  "delay": float(ra.get("cycle_delay", 0.0)), "fire_time": float(F["fireTime"]),
+                  "total": float(F["fireTime"]) + float(F["rechamberTime"])}
+            fa["rust_timeline"] = dict(tl, part="fire")
+            rc_["rust_timeline"] = dict(tl, part="rechamber")
+            print(f"   RUSTSTATE2 {ga[fs]} + {ga[rsl]}: one timeline from the shot, cycle at +{tl['delay']:g} s, cut at "
+                  f"{tl['fire_time']:g} s, ends on the rest pose at {tl['total']:g} s")
     if str(F.get("boltAction")) == "1":
         # BO3 plays the rechamber right after a bolt-action shot: a fire anim ends on the rechamber's first pose when
         # the rechamber doesn't blend in from idle itself (L96: Rust enters manualcycle from code, no transition)
