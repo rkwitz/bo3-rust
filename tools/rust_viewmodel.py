@@ -729,7 +729,27 @@ def build(cfg: dict) -> dict:
             ps_ = leaf_path[lf].split("/")
             if len(ps_) > 1 and ps_[-2] in gun_leaves and ps_[-2] in rw_ref and lf in rw_ref:
                 gun_parent[lf] = ps_[-2]
-        gun_order = sorted(gun_parent, key=lambda x: leaf_path[x].count("/"))
+        # RIGIDROOT: a skinned gun node at the Avatar root (under no gun bone; the Waterpipe 'shell') rides the gun body
+        # rigidly, so it gets the barrel's squash instead of only the camera squash at its own position
+        _sk = set()
+        for vi_ in gun_v:
+            for bi_, ww_ in model["verts"][vi_]["weights"]:
+                if ww_ > 0:
+                    _nm = bones[bi_]["name"]
+                    _sk.add(_nm[3:] if _nm.startswith("rs_") else _nm)
+        _gb = cfg.get("gun_body_bone")
+        _rr = set()
+        for lf in sorted(gun_leaves):
+            ps_ = leaf_path[lf].split("/")
+            if lf in gun_parent or lf == _gb or lf not in _sk or lf in hand_path or (len(ps_) > 1 and ps_[-2] in gun_leaves):
+                continue
+            if _gb in leaf_path and leaf_path[_gb].startswith(leaf_path[lf] + "/"):
+                continue
+            if _gb in rw_ref and lf in rw_ref:
+                gun_parent[lf] = _gb
+                _rr.add(lf)
+                print(f"   RIGIDROOT: {lf} (skinned gun node at the Avatar root) rides the gun body {_gb} rigidly")
+        gun_order = sorted(gun_parent, key=lambda x: (x in _rr, leaf_path[x].count("/")))  # RIGIDROOT: after the body
         print(f"   rigid gun: {len(gun_order)} gun bones follow their parent rigidly")
         # RIGIDHANDS: the arms follow the gun's body bone (most gun mesh weight) the same way, so hands stay on the gun
         import collections as _co
