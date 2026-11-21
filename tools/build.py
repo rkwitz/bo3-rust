@@ -1335,6 +1335,27 @@ def write_attachment_tables(bo3: Path, stage: Path, weapons: list[dict], extra_z
 ATT_ZONE: list[str] = []  # alt weapons (dualoptic_*) the attachments add
 
 
+def ads_cycle_anims(w: dict) -> dict:
+    """ADSCYCLE: an ADS rechamber slot played by a hip anim (or empty while the hip one exists) gets the hip anim's ADS
+    twin (same clip, "ads": true: ADS pose, rebased onto the idle) so the cycle stays in ADS."""
+    ra = w.get("rust_anims")
+    if not ra or not ra.get("gdt_anims"):
+        return w
+    ga = ra["gdt_anims"]
+    specs = {a_["name"]: a_ for a_ in ra.get("anims", [])}
+    is_ads = lambda sp: bool(sp and (sp.get("ads") or sp.get("blend_ads") or sp.get("type") == "ads_blend"))
+    for ads_slot, hip_slot in (("adsRechamberAnim", "rechamberAnim"),):
+        cur = ga.get(ads_slot) or ga.get(hip_slot)
+        if not cur or cur not in specs or is_ads(specs[cur]):
+            continue
+        twin = f"{cur}_ads"
+        if twin not in specs:
+            ra["anims"].append(dict(specs[cur], name=twin, ads=True))
+        ga[ads_slot] = twin
+        print(f"   {w.get('name')}: {ads_slot} -> {twin} (ADS twin of {cur})")
+    return w
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description="Build and link the bo3-rust mod")
     ap.add_argument("--no-link", action="store_true", help="stop after copying into mods\\<MOD_NAME>")
@@ -1359,7 +1380,7 @@ def main() -> int:
     recoil_rows = []
     built_jsons = []
     for wj in sorted((MOD_SRC / "weapons").glob("*.json")):
-        w = json.loads(wj.read_text())
+        w = ads_cycle_anims(json.loads(wj.read_text()))  # ADSCYCLE
         if a.only_weapon and w["name"] != a.only_weapon:
             continue
         recoil_rows.append(build_weapon(w, bo3, mod_name, stage, blender))
