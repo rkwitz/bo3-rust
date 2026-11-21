@@ -210,6 +210,20 @@ def world_matrices(frame: dict[str, tuple]) -> dict[str, list]:
     return out
 
 
+def resolve_sound(ev: str, stems, es: dict | None = None) -> str | None:
+    """RELOADSOUND: the WAV stem a clip event plays: the event name (or its event_sounds mapping) when that WAV
+    exists, else the shortest non-3p stem containing the event name (letters/digits, >= 4), else None."""
+    import re as _re
+    s = (es or {}).get(ev, ev)
+    if s in stems:
+        return s
+    n = _re.sub(r"[^a-z0-9]", "", s.lower())
+    if len(n) < 4:
+        return None
+    c = [x for x in stems if n in _re.sub(r"[^a-z0-9]", "", x.lower()) and "3p" not in x.lower()]
+    return min(c, key=len) if c else None
+
+
 def events(clip: dict, sound_defs: dict | None = None) -> list[tuple[float, str]]:
     """(time, name) per clip event. A PlaySoundFirstPerson event with no data string is named after the first WAV
     stem of its SoundDefinition (sound_defs.json: {pathid: [stems]}, extract_rust.py --sound-defs)."""

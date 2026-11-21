@@ -534,6 +534,23 @@ def rust_controller_anims(ra: dict, ref: Path, clips: dict, w: dict) -> list:
     return out
 
 
+# RELOADSOUND: BO3 reload slots -> (GDT anim field, sound event name, GDT time field)
+RELOAD_SLOTS = (("reloadAnim", "reload", "reloadTime"), ("reloadEmptyAnim", "reload_empty", "reloadEmptyTime"),
+                ("reloadStartAnim", "reload_start", "reloadStartTime"), ("reloadEndAnim", "reload_end", "reloadEndTime"))
+
+
+def reload_notes(w: dict, ra: dict) -> dict:
+    """RELOADSOUND: {vm anim: "sndnt#<gun>_<slot>_plr"}, first slot wins when two slots share an anim."""
+    out = {}
+    if not w.get("sounds"):
+        return out
+    for field, ev, _tf in RELOAD_SLOTS:
+        an = (ra.get("gdt_anims") or {}).get(field)
+        if an:
+            out.setdefault(f"vm_{w['name']}_{an}", f"sndnt#{w['name']}_{ev}_plr")
+    return out
+
+
 def build_rust_viewmodel(w: dict, ra: dict, ref: Path, bo3: Path, xdir: Path, blender: Path, stage: Path) -> dict:
     """Rust arms + gun + Rust clips -> <name>_view / <name>_skeleton xmodel_bin and vm_<name>_*.xanim_bin."""
     import rust_viewmodel
@@ -648,6 +665,10 @@ def build_rust_viewmodel(w: dict, ra: dict, ref: Path, bo3: Path, xdir: Path, bl
            "ads_clip": ra.get("ads_ref_clip"),  # Rust clip the ADS pose is measured on (Compound Bow: idledrawn)
            # RAISE_NOTE: the raise anims carry the raise sound as a notetrack (BO3 never played raiseSound)
            "raise_notes": {f"vm_{name}_{a_}": f"sndnt#{name}_raise_plr" for a_ in {ra.get("gdt_anims", {}).get(f_) for f_ in ("raiseAnim", "firstRaiseAnim", "emptyRaiseAnim")} if a_},
+           # RELOADSOUND: each reload anim plays its slot's sound (mixed from its Rust events) as a notetrack
+           "reload_notes": reload_notes(w, ra),
+           "audio_stems": sorted({f.name.split(" @")[0].rsplit(".", 1)[0] for f in (ref / "audio").glob("*.wav")}),
+           "event_sounds": ra.get("event_sounds", {}),
            "aim_straight": ra.get("aim_straight", False),  # ignore Rust's ironsight target direction (Compound Bow)
            "drop_bones": ra.get("drop_bones", []),
            "park_bones": ra.get("park_bones", []),
@@ -1076,9 +1097,36 @@ def build_sounds(w: dict, ref: Path, bo3: Path, stage: Path, mod_name: str, rust
             sounds.mix(layers, p, channels=ch)
             rows.append((f"{name}_fire_{who}", p, who == "plr"))
 
-    # reloads: Rust parts placed at the borrowed anim's notetracks, scaled to the GDT reload time
+    # RELOADSOUND: every reload slot's sound from its anim's own Rust events (times scaled like BO3 plays the anim),
+    # played by the reload xanim's sndnt# notetrack; replaces the hand-written sounds.reloads / AP9 notetracks
+    import unity_anim as U
     ra = w.get("rust_anims") or {}
-    for event, rc in cfg.get("reloads", {}).items():
+    stems_ = {f.name.split(" @")[0].rsplit(".", 1)[0] for f in (ref / "audio").glob("*.wav")}
+    played = set()
+    for field, event, tf in RELOAD_SLOTS:
+        an_ = (ra.get("gdt_anims") or {}).get(field)
+        vm_ = f"vm_{name}_{an_}" if an_ else None
+        if not vm_ or not rust_report or vm_ not in (rust_report.get("events") or {}) or vm_ in played:
+            continue
+        alen = (rust_report["anims"].get(vm_) or {}).get("length") or 0.0
+        if alen <= 0:
+            continue
+        k = float(w["fields"].get(tf, alen)) / alen
+        layers = []
+        for t, ev in rust_report["events"][vm_]:
+            st_ = U.resolve_sound(ev, stems_, ra.get("event_sounds"))
+            if st_:
+                layers.append((find_wav(ref, st_), t * k, 1.0))
+        if not layers:
+            print(f"   {event}: no Rust sound events in {vm_}")
+            continue
+        played.add(vm_)
+        for who, ch in (("plr", 2), ("npc", 1)):
+            p = out / f"{event}_{who}.wav"
+            sounds.mix(layers, p, channels=ch)
+            rows.append((f"{name}_{event}_{who}", p, who == "plr"))
+        print(f"   {event}: {len(layers)} Rust events over {alen * k:.2f} s (anim x{k:.2f}) -> notetrack sndnt#{name}_{event}_plr")
+    for event, rc in ({} if True else cfg.get("reloads", {})).items():  # RELOADSOUND: old path off
         # segmented (shell-by-shell) reloads: reload_start / reload_end entries name their own GDT anim field
         gdt_anim = rc.get("gdt_anim", "reloadAnim")
         rust_anim = f"vm_{name}_{ra.get('gdt_anims', {}).get(gdt_anim, 'reload')}"
@@ -1137,9 +1185,10 @@ def build_sounds(w: dict, ref: Path, bo3: Path, stage: Path, mod_name: str, rust
     a = lambda ev, who: f"{name}_{ev}_{who}"  # noqa: E731
     fields = {"fireSound": a("fire", "npc"), "fireSoundPlayer": a("fire", "plr"),
               "lastShotSound": a("fire", "npc"), "lastShotSoundPlayer": a("fire", "plr")}
-    for gdt_field, ev in (("reloadSound", "reload"), ("reloadEmptySound", "reload_empty"),
-                          ("raiseSound", "raise"), ("firstRaiseSound", "first_raise"),
-                          ("reloadStartSound", "reload_start"), ("reloadEndSound", "reload_end")):
+    # RELOADSOUND: reloads play by notetrack; blank the GDT reload sounds so the cloned AP9 entry's don't play
+    for gdt_field in ("reloadSound", "reloadEmptySound", "reloadStartSound", "reloadEndSound"):
+        fields[gdt_field] = ""; fields[gdt_field + "Player"] = ""
+    for gdt_field, ev in (("raiseSound", "raise"), ("firstRaiseSound", "first_raise")):
         if any(r[0] == a(ev, "plr") for r in rows):
             fields[gdt_field] = a(ev, "npc"); fields[gdt_field + "Player"] = a(ev, "plr")
     return fields

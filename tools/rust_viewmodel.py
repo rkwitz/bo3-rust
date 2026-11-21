@@ -1202,6 +1202,13 @@ def build(cfg: dict) -> dict:
         notes = [] if spec.get("reverse") else [(int(round(t * fps / step)), n) for t, n in evs]
         if spec.get("name") in cfg.get("raise_notes", {}):  # RAISE_NOTE: the raise sound as a notetrack sound
             notes = [(0, cfg["raise_notes"][spec["name"]])] + notes
+        if spec.get("name") in cfg.get("reload_notes", {}) and not spec.get("reverse"):
+            # RELOADSOUND: the reload sound (mixed from these Rust events by build.py) as a notetrack sound
+            stems_ = set(cfg.get("audio_stems") or [])
+            if any(U.resolve_sound(n, stems_, cfg.get("event_sounds")) for _t, n in evs):
+                notes = [(0, cfg["reload_notes"][spec["name"]])] + notes
+            else:
+                print(f"   {aname}: reload sound: none (no Rust sound event resolves to a WAV)")
         write_anim(aname, poses, fps / step, notes)
         if aname == f"vm_{name}_idle" and not spec.get("ads") and poses:
             sprint_src = (poses, fps / step)  # SPRINTLOWER source: the hip idle as written
