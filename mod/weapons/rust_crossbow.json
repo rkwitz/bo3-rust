@@ -109,7 +109,7 @@
     "acv_suppressed": "",
     "raiseTime": "1.6",
     "firstRaiseTime": "1.6",
-    "emptyRaiseTime": "1.6",
+    "emptyRaiseTime": "1.4",
     "reloadAddTime": "1.15",
     "reloadEmptyAddTime": "1.15",
     "reloadQuickTime": "1.80",
@@ -222,11 +222,26 @@
         "type": "pose_raise",
         "frames": 8,
         "reverse": true
+      },
+      {
+        "name": "idle_empty",
+        "clip": "idle_unloaded"
+      },
+      {
+        "name": "raise_empty",
+        "clip": "deploy_unloaded",
+        "crossfade": {
+          "speed": 1.0,
+          "exit": 0.936,
+          "fade": 0.118,
+          "to": "idle_unloaded",
+          "t1": null
+        }
       }
     ],
     "gdt_anims": {
       "idleAnim": "idle",
-      "emptyIdleAnim": "idle",
+      "emptyIdleAnim": "idle_empty",
       "fireAnim": "fire",
       "lastShotAnim": "fire",
       "adsFireAnim": "fire_ads",
@@ -235,7 +250,7 @@
       "reloadEmptyAnim": "reload",
       "raiseAnim": "raise",
       "firstRaiseAnim": "raise",
-      "emptyRaiseAnim": "raise",
+      "emptyRaiseAnim": "raise_empty",
       "dropAnim": "drop",
       "emptyDropAnim": "drop",
       "adsUpAnim": "ads_up",
@@ -255,7 +270,8 @@
       0.0
     ],
     "_ads_offset": "ADS pose nudge along the view axis (BO3 inches, negative = closer/bigger). Rust narrows its viewmodel FOV by 30 deg in ADS, which BO3 can't do, so the gun is pulled 2 in closer instead.",
-    "_drop": "Ryan 22:48: switching away from the AK showed its cocking sped up (drop was the deploy clip reversed at 2x). Now the same 8-frame swing-down as the SAP; Rust has no holster anim."
+    "_drop": "Ryan 22:48: switching away from the AK showed its cocking sped up (drop was the deploy clip reversed at 2x). Now the same 8-frame swing-down as the SAP; Rust has no holster anim.",
+    "_unloaded": "2026-11-21: Rust's unloaded controller states (attack -> idle_unloaded; deploy_unloaded) drive BO3's empty anims, so the loaded arrow (PREFABMESH) stays gone after a shot until the reload, like Rust."
   },
   "_draft": [
     "PIPELINE 5 Rust materials on 1 mesh(es): per-face '@' material entries added (needs the batch 3 patch)",
