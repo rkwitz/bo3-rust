@@ -759,7 +759,7 @@ def build(cfg: dict) -> dict:
                 _nm = bones[bi_]["name"]
                 _wt[_nm[3:] if _nm.startswith("rs_") else _nm] += ww_
         _cand = [(wv, nm) for nm, wv in _wt.items() if nm in gun_leaves and nm in rw_ref]
-        hand_anchor = max(_cand)[1] if _cand else None
+        hand_anchor = max(_cand)[1] if _cand and cfg.get("rigid_hands", True) else None  # HANDSEXACT
         hand_bones = [h for h in hand_path if h not in gun_leaves and h in rw_ref] if hand_anchor else []
         print(f"   rigid hands: {len(hand_bones)} arm bones follow the gun body {hand_anchor}")
 

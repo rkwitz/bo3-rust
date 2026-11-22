@@ -910,6 +910,7 @@ def build_rust_viewmodel(w: dict, ra: dict, ref: Path, bo3: Path, xdir: Path, bl
            "anims": [dict(a, name=f"vm_{name}_{a['name']}")
                      for a in ruststate_anims(rust_controller_anims(ra, ref, clips, w), ra, ref, clips, w)],  # RUSTSTATE
            "ads_pose_clip": ads_pose_clip,  # ADSGRIP
+           "rigid_hands": ra.get("rigid_hands", True),  # HANDSEXACT: false = arms at Rust's exact screen positions
            "projection_k": proj_k, "projection_k_hip": proj_k_hip, "helper_bones": hb,
            "camera_zoom": bool(ads_focal) and (not hb or hb.get("mode") == "near")}  # NEAR_MODE
     # PREFABMESH: the viewmodel prefab tree (rigid meshes on rig bones) + where its meshes are

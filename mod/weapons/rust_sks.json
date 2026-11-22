@@ -217,6 +217,7 @@
     "vo": "rifle"
   },
   "rust_anims": {
+    "rigid_hands": false,
     "_comment": "Drafted by tools/new_weapon.py; offsets copied from the SAR, tune in game.",
     "hands_fbx": "fbx_hands/FBX_Animator/new_hands/new_hands.fbx",
     "gun_fbx": "fbx/FBX_Animator/v_sks_rig/v_sks_rig.fbx",
