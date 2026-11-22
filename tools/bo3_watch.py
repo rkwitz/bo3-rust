@@ -122,13 +122,36 @@ SHOT = re.compile(r"arrow \d+: rust_(crossbow|nailgun)")
 BURST_SHOTS, BURST_FRAMES, BURST_DT = 8, 24, 0.08
 
 
-def burst(screen, rect, tag: str) -> None:
+SPRINT_BURSTS = 4  # SPRINTBURST: bursts on the sprint key per session
+
+
+def sprint_vk() -> int:
+    """SPRINTBURST: the virtual-key code of BO3's sprint bind (players/bindings_0.cfg "+breath_sprint"), else Shift."""
+    names = {"SHIFT": 0x10, "CTRL": 0x11, "ALT": 0x12, "SPACE": 0x20, "TAB": 0x09, "CAPSLOCK": 0x14,
+             "MOUSE4": 0x05, "MOUSE5": 0x06}
+    try:
+        import doctor
+        bo3 = doctor.find_game(doctor.load_env(), "BO3_DIR", "Call of Duty Black Ops III", "BlackOps3.exe")
+        for line in (bo3 / "players" / "bindings_0.cfg").read_text(errors="replace").splitlines():
+            m = re.match(r'\s*bind\s+(\S+)\s+"\+breath_sprint"', line, re.I)
+            if m:
+                k = m.group(1).upper()
+                if k in names:
+                    return names[k]
+                if len(k) == 1 and k.isalnum():
+                    return ord(k)
+    except Exception:
+        pass
+    return 0x10
+
+
+def burst(screen, rect, tag: str, full: bool = False) -> None:
     shots = []
     for i in range(BURST_FRAMES):  # grab first, encode after, so the 80 ms spacing holds
         t0 = time.time()
         img = screen.grab(bbox=rect, all_screens=True)
         w, h = img.size
-        shots.append(img.crop((int(w * 0.2), int(h * 0.2), int(w * 0.8), int(h * 0.8))))
+        shots.append(img if full else img.crop((int(w * 0.2), int(h * 0.2), int(w * 0.8), int(h * 0.8))))
         time.sleep(max(0.0, BURST_DT - (time.time() - t0)))
     for i, img in enumerate(shots):
         img.save(screen.folder / f"burst_{tag}_{i:02d}.jpg", quality=90)
@@ -140,13 +163,28 @@ class ClickBurst:
     def __init__(self, screen, pid: int):
         import threading
         self.screen, self.pid, self.armed, self.count, self.stop = screen, pid, False, 0, False
+        self.sprint_count, self.sprint_key = 0, sprint_vk()  # SPRINTBURST
         threading.Thread(target=self.run, daemon=True).start()
 
     def run(self) -> None:
-        was = False
-        while not self.stop and self.count < BURST_SHOTS:
+        was = was_s = False
+        while not self.stop and (self.count < BURST_SHOTS or self.sprint_count < SPRINT_BURSTS):
+            # SPRINTBURST: the sprint key, armed from the start, full-frame burst
+            sd = bool(user32.GetAsyncKeyState(self.sprint_key) & 0x8000)
+            if sd and not was_s and self.sprint_count < SPRINT_BURSTS:
+                hwnd = user32.GetForegroundWindow()
+                pid = wt.DWORD()
+                user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+                r = main_window(self.pid) if pid.value == self.pid else None
+                if r:
+                    self.sprint_count += 1
+                    try:
+                        burst(self.screen, r, time.strftime("%H%M%S") + f"_sprint{self.sprint_count}", full=True)
+                    except Exception:
+                        pass
+            was_s = sd
             down = bool(user32.GetAsyncKeyState(0x01) & 0x8000)  # VK_LBUTTON
-            if down and not was and self.armed:
+            if down and not was and self.armed and self.count < BURST_SHOTS:
                 hwnd = user32.GetForegroundWindow()
                 pid = wt.DWORD()
                 user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
