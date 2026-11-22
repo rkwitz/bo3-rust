@@ -4,7 +4,8 @@
 // FIRE_SECONDARY) spins it without firing, holding fire spins it and fires once it is up; a spin can't be toggled
 // on/off again within timeBetweenSpinToggle (1.0 s). Rows come from tools/build.py (get_rust_spinup_table: spinUpTime,
 // timeBetweenSpinToggle). The GDT stays Full Auto: this script holds the trigger (DisableWeaponFire) until the barrel
-// is up, and lets it go (EnableWeaponFire) once it is.
+// is up, and lets it go (EnableWeaponFire) once it is. Rust (SpinUpWeapon, IsilDump): progress = clamp01((Time.time -
+// spinStartTime) / spinUpTime) while the entity's spinning flag (0x80000) is set; flag off -> spinStartTime = -1.
 //
 // Dvar bo3_rust_spinup: empty or 1 = on (default), 0 = off.
 
@@ -80,11 +81,7 @@ function on_player_spawned()
 		}
 		else
 		{
-			spin -= S_FRAME / row[ S_UP ];
-			if ( spin < 0.0 )
-			{
-				spin = 0.0;
-			}
+			spin = 0.0;	// Rust: the spinning flag off resets the spin start time (-1), so the next spin starts from 0
 		}
 		if ( spin < 1.0 && !IS_TRUE( self.bo3_rust_spin_blocked ) )
 		{
