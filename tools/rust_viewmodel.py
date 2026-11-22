@@ -1472,7 +1472,7 @@ def build(cfg: dict) -> dict:
     # SPRINTLOWER: Rust's ViewmodelLower (no sprint clip in Rust): pitch the whole viewmodel down about the camera by
     # lowerScale * 25 deg, eased 25 * (1 - e^(-20 t)); BO3 sprint in / loop / out on the idle
     vl = next((c for c in (cfg.get("prefab_tree") or {}).get("components", [])
-               if isinstance(c, dict) and "lowerOnSprint" in c), None)
+               if isinstance(c, dict) and "lowerOnSprint" in c), None) or cfg.get("vm_lower")  # RUNBOB: MGL fallback
     if vl and int(vl.get("lowerOnSprint") or 0) and sprint_src:
         th_r = math.radians(25.0 * float(vl.get("lowerScale", 1.0)))
         sp_poses, sp_fps = sprint_src
@@ -1503,11 +1503,143 @@ def build(cfg: dict) -> dict:
         n_in = max(2, int(round(0.25 * sp_fps)))
         ks = [1.0 - math.exp(-20.0 * i / sp_fps) for i in range(n_in)]
         ks[-1] = 1.0
-        write_anim(f"vm_{name}_sprint_in", [_low(sp_poses[i % len(sp_poses)], th * k) for i, k in enumerate(ks)], sp_fps)
-        write_anim(f"vm_{name}_sprint_loop", [_low(p_, th) for p_ in sp_poses], sp_fps)
-        write_anim(f"vm_{name}_sprint_out", [_low(sp_poses[i % len(sp_poses)], th * (1.0 - k)) for i, k in enumerate(ks)],
-                   sp_fps)
+        vb_ = next((c for c in (cfg.get("prefab_tree") or {}).get("components", [])
+                    if isinstance(c, dict) and "bobSpeedRun" in c), None) or cfg.get("vm_bob")
+        if not vb_:
+            write_anim(f"vm_{name}_sprint_in", [_low(sp_poses[i % len(sp_poses)], th * k) for i, k in enumerate(ks)], sp_fps)
+            write_anim(f"vm_{name}_sprint_loop", [_low(p_, th) for p_ in sp_poses], sp_fps)
+            write_anim(f"vm_{name}_sprint_out", [_low(sp_poses[i % len(sp_poses)], th * (1.0 - k)) for i, k in enumerate(ks)],
+                       sp_fps)
+        else:
+            # RUNBOB: Rust's ViewmodelBob (client code) on the lowered idle, its filters simulated at 240 Hz
+            spd_r, amt_r, lft_r = float(vb_["bobSpeedRun"]), float(vb_["bobAmountRun"]), float(vb_.get("leftOffsetRun") or 0.0)
+            spd_w, amt_w = float(vb_.get("bobSpeedWalk") or 9.0), float(vb_.get("bobAmountWalk") or 0.005)
+            ROT_A, ROT_B = 3.0, 4.0  # ViewmodelBob .ctor 0x38 / 0x3C (not serialized)
+            kf_ = float(locals().get("proj_k") or 1.0) * float(cfg.get("depth_squash") or 1.0)
+            pv_ = ("rs_" + cfg["vm_pivot"]) if cfg.get("vm_pivot") and ("rs_" + cfg["vm_pivot"]) in sp_poses[0] else body
+            T_RUN = [spd_r, amt_r, lft_r, 1.25, 1.0]
+            T_WALK = [spd_w, amt_w, 0.0, 1.0, 1.0]
+            T_STILL = [spd_w, amt_w, 0.0, 1.0, 0.0]
+            DT = 1.0 / 240.0
+
+            def _bstep(st, tg):
+                S, ph, P, A, B = st
+                k5 = min(1.0, DT * 5)
+                S = [S[i] + (tg[i] - S[i]) * k5 for i in range(5)]
+                ph += DT * S[0]
+                off = [4 * S[1] * math.sin(ph + 0.5) - S[2], S[1] * math.sin(2 * ph), 1.2 * S[1] * math.sin(2 * ph)]
+                k3 = min(1.0, DT * 3)
+                P = [P[i] + (off[i] - P[i]) * k3 for i in range(3)]
+                k8 = min(1.0, DT * 8)
+                A += (math.sin(ph + 0.5) * ROT_A * S[3] - A) * k8
+                B += (math.sin(ph + 0.6) * ROT_B * S[3] - B) * k8
+                return (S, ph, P, A, B)
+
+            def _bparams(st):  # (offset right/up/forward m, yaw deg, roll deg) as applied
+                S, ph, P, A, B = st
+                return [S[4] * P[0], S[4] * P[1], S[4] * P[2], A * S[4], B * S[4]]
+
+            def _brun(st, tg, times):  # simulate to each time (s), return params at each
+                out_, t_ = [], 0.0
+                for tt in times:
+                    while t_ < tt - 1e-9:
+                        st = _bstep(st, tg); t_ += DT
+                    out_.append(_bparams(st))
+                return out_, st
+
+            def _bapply(p_, prm):  # Rust's offset + 2 RotateArounds on every part (BO3: x fwd, y left, z up)
+                if not prm or max(abs(x) for x in prm) < 1e-12:
+                    return p_
+                d_ = [prm[2] * INCH * kf_, -prm[0] * INCH, prm[1] * INCH]
+                q_ = p_[pv_][1] if pv_ in p_ else [0.0, 0.0, 0.0]
+                c1 = [0.75 * q_[i] for i in range(3)]
+                a_, b_ = math.radians(-prm[3]), math.radians(-prm[4])  # Unity left-handed -> BO3
+                R1 = [[math.cos(a_), -math.sin(a_), 0.0], [math.sin(a_), math.cos(a_), 0.0], [0.0, 0.0, 1.0]]
+                R2 = [[1.0, 0.0, 0.0], [0.0, math.cos(b_), -math.sin(b_)], [0.0, math.sin(b_), math.cos(b_)]]
+                v1 = mv3(R1, [d_[i] - c1[i] for i in range(3)])
+                v2 = mv3(R2, [v1[i] + c1[i] - q_[i] for i in range(3)])
+                T_ = (mm3(R2, R1), [v2[i] + q_[i] for i in range(3)])
+                return {k: (v if k == "tag_view" else compose(T_, v)) for k, v in p_.items()}
+
+            def _bmix(pa, pb, w):
+                return [pa[i] + (pb[i] - pa[i]) * w for i in range(5)]
+            rest0 = ([spd_w, amt_w, 0.0, 1.0, 0.0], 0.0, [0.0, 0.0, 0.0], 0.0, 0.0)
+            _, steady = _brun(rest0, T_RUN, [20.0])  # sprint steady state
+            idle_len_ = len(sp_poses) / sp_fps
+            nb = min(range(max(1, int(idle_len_ * spd_r / (2 * math.pi)) - 1), int(idle_len_ * spd_r / (2 * math.pi)) + 3),
+                     key=lambda n_: (abs(2 * math.pi * n_ / spd_r * 30 - round(2 * math.pi * n_ / spd_r * 30)), abs(2 * math.pi * n_ / spd_r - idle_len_)))
+            nb = max(1, nb)
+            L_ = 2 * math.pi * nb / spd_r
+            NF = max(2, int(round(L_ * 30)))
+
+            def _idle_at(u):  # the hip idle time-scaled to L (seamless: it loops)
+                x_ = (u / L_) * len(sp_poses)
+                i0 = int(x_) % len(sp_poses); i1 = (i0 + 1) % len(sp_poses); a_ = x_ - int(x_)
+                if a_ < 1e-6:
+                    return sp_poses[i0]
+                return {k: blend(v, sp_poses[i1][k], a_) for k, v in sp_poses[i0].items()}
+            loop_prm, _ = _brun(steady, T_RUN, [L_ * j / NF for j in range(NF + 1)])
+            loop_prm[-1] = loop_prm[0]
+            loop_poses = [_bapply(_low(_idle_at(L_ * j / NF), th), loop_prm[j]) for j in range(NF + 1)]
+            write_anim(f"vm_{name}_sprint_loop", loop_poses, 30)
+            # sprint_in: rest -> sprint at Rust's rates, phase arranged to land on the loop's phase; residual smoothstepped out
+            n_in_ = len(ks)
+            T_in = (n_in_ - 1) / sp_fps
+            in_times = [T_in * i / (n_in_ - 1) for i in range(n_in_)]
+            sim_prm, end_st = _brun(rest0, T_RUN, in_times)
+            ph_end = end_st[1]
+            # shift the starting phase so the clip ends on the loop's first phase (steady[1])
+            rest_ph = (rest0[0], (steady[1] - ph_end) % (2 * math.pi), rest0[2], rest0[3], rest0[4])
+            sim_prm, end_st = _brun(rest_ph, T_RUN, in_times)
+            res_in = max(abs(sim_prm[-1][i] - loop_prm[0][i]) for i in range(5))
+            in_poses = []
+            for i, k in enumerate(ks):
+                w_ = (i / (n_in_ - 1)) ** 2 * (3 - 2 * (i / (n_in_ - 1)))
+                prm = _bmix(sim_prm[i], loop_prm[0], w_) if i < n_in_ - 1 else loop_prm[0]
+                base_ = _low(sp_poses[i % len(sp_poses)], th * k) if i < n_in_ - 1 else _low(_idle_at(0.0), th)
+                in_poses.append(_bapply(base_, prm))
+            write_anim(f"vm_{name}_sprint_in", in_poses, sp_fps)
+            # sprint_out: loop f0 -> still at Rust's rates, ending on the idle f0 (no bob, no lower)
+            out_prm, _ = _brun(steady, T_STILL, in_times)
+            res_out = max(abs(x) for x in out_prm[-1])
+            out_poses = []
+            for i, k in enumerate(ks):
+                w_ = (i / (n_in_ - 1)) ** 2 * (3 - 2 * (i / (n_in_ - 1)))
+                prm = _bmix(out_prm[i], [0.0] * 5, w_) if i else loop_prm[0]
+                base_ = _low(sp_poses[i % len(sp_poses)], th * (1.0 - k)) if i else _low(_idle_at(0.0), th)
+                out_poses.append(_bapply(base_, prm) if i < n_in_ - 1 else sp_poses[0])
+            write_anim(f"vm_{name}_sprint_out", out_poses, sp_fps)
+            amp = lambda j: max(abs(p_[j]) for p_ in loop_prm)  # noqa: E731
+            print(f"   RUNBOB: sprint loop {L_:.3f} s ({nb} bob cycles, {NF} frames), side {amp(0) * INCH:.2f} in, "
+                  f"up {amp(1) * INCH:.2f} in, yaw {amp(3):.2f} deg, roll {amp(4):.2f} deg (pivot {pv_}; in/out residual "
+                  f"{res_in:.4f} / {res_out:.4f} smoothstepped out)")
+            # walkAnim: additive 2-part (tag_view + tag_torso) like the stock vm_ap9_walk_f: its first torso + Rust's walk bob
+            try:
+                _sw = xbin.read_xanim(Path(cfg["ap9_idle"]).with_name("vm_ap9_walk_f.XANIM_BIN"))
+                _swn = [q["name"] for q in _sw["parts"]]
+                _t0 = pose_mat(_sw["frames"][0]["parts"][_swn.index("tag_torso")])
+            except Exception:
+                _t0 = None
+            if _t0:
+                _, wst = _brun(rest0, T_WALK, [20.0])
+                LW = 2 * math.pi * max(1, round(1.2 * spd_w / (2 * math.pi))) / spd_w
+                NW = max(2, int(round(LW * 30)))
+                wprm, _ = _brun(wst, T_WALK, [LW * j / NW for j in range(NW + 1)])
+                wprm[-1] = wprm[0]
+                ident = ([[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]], [0.0, 0.0, 0.0])
+                wa = {"parts": [{"name": "tag_view"}, {"name": "tag_torso"}], "framerate": 30, "frames": [],
+                      "notetracks": []}
+                for j in range(NW + 1):
+                    tp_ = _bapply({"tag_torso": _t0, "rs_pv": _t0}, wprm[j])["tag_torso"]
+                    wa["frames"].append({"index": j, "parts": {0: pose_from(*ident), 1: pose_from(*tp_)}})
+                xbin.write_xanim_bin(wa, out / f"vm_{name}_walk.xanim_bin", comment=f"bo3-rust vm_{name}_walk")
+                report["anims"][f"vm_{name}_walk"] = {"frames": NW + 1, "fps": 30, "length": (NW + 1) / 30}
+                print(f"   RUNBOB: walk additive {LW:.3f} s, side {max(abs(p_[0]) for p_ in wprm) * INCH:.2f} in, "
+                      f"up {max(abs(p_[1]) for p_ in wprm) * INCH:.2f} in, yaw {max(abs(p_[3]) for p_ in wprm):.2f} deg")
+            sprint_loop_len_ = len(loop_poses) / 30.0
         report["sprint_lower"] = {"deg": math.degrees(th), "rust_deg": math.degrees(th_r), "in_out": n_in / sp_fps}
+        if locals().get("sprint_loop_len_"):  # RUNBOB
+            report["sprint_lower"]["loop_len"] = sprint_loop_len_
         print(f"   sprint: Rust ViewmodelLower {math.degrees(th_r):.1f} deg down -> BO3 {math.degrees(th):.1f} deg "
               f"(least squares on the gun points Rust still shows), in/out {n_in / sp_fps:.2f} s")
     (out / f"{name}_rust_anims.json").write_text(json.dumps(report, indent=2))

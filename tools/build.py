@@ -334,7 +334,7 @@ def build_weapon(w: dict, bo3: Path, mod_name: str, stage: Path, blender: Path) 
             for slot, an_ in (("sprintInAnim", "sprint_in"), ("sprintLoopAnim", "sprint_loop"), ("sprintOutAnim", "sprint_out")):
                 anim_fields[slot] = f"vm_{name}_{an_}"
             anim_fields.update({"sprintInTime": f"{sl['in_out']:.3f}", "sprintOutTime": f"{sl['in_out']:.3f}",
-                                "sprintLoopTime": f"{idle_len:.3f}"})
+                                "sprintLoopTime": f"{sl.get('loop_len', idle_len):.3f}"})  # RUNBOB: the bob-periodic loop
         # Quick raise/drop (weapon switches) fell back to the idle clip, so a gun popped into view with no draw
         # (Semi-Auto Pistol, Ryan 2026-11-12). Use the gun's own raise/drop anims there too.
         # ADSRECHAMBER: no ADS cycle clip -> the rechamber anim in ADS too (L96 had none: no bolt cycle when aiming)
@@ -393,6 +393,8 @@ def build_weapon(w: dict, bo3: Path, mod_name: str, stage: Path, blender: Path) 
     if (rust_report or {}).get("ads_focal"):  # camera zoom: BO3's ADS camera zooms the gun like Rust's
         fields.update({f"adsZoom{i}_focalLength": f"{rust_report['ads_focal']:.2f}" for i in (1, 2, 3)})
     fields.update(anim_fields)
+    if f"vm_{name}_walk" in ((rust_report or {}).get("anims") or {}):  # RUNBOB: Rust's walk bob in BO3's walk slot
+        fields["walkAnim"] = f"vm_{name}_walk"
     if wout:
         fields["worldModel"] = wm["xmodel"]
     fields.update(snd_fields)
@@ -864,6 +866,13 @@ def build_rust_viewmodel(w: dict, ra: dict, ref: Path, bo3: Path, xdir: Path, bl
            "camera_zoom": bool(ads_focal) and (not hb or hb.get("mode") == "near")}  # NEAR_MODE
     # PREFABMESH: the viewmodel prefab tree (rigid meshes on rig bones) + where its meshes are
     cfg["prefab_tree"] = ((ATT_CFG.get("_weapons_json") or {}).get(w["rust_weapon"]) or {}).get("viewmodel") or {}
+    # RUNBOB: BaseViewModel.pivot (Rust's bob rotates about it) and the Bob/Lower values when the prefab tree lacks them
+    _pv = ref / "viewmodel_pivot.json"
+    cfg["vm_pivot"] = json.loads(_pv.read_text()).get("pivot") if _pv.exists() else None
+    _vc = ref / "viewmodel_components.json"
+    _vcl = json.loads(_vc.read_text()) if _vc.exists() else []
+    cfg["vm_bob"] = next((c.get("fields") for c in _vcl if c.get("class") == "ViewmodelBob"), None)
+    cfg["vm_lower"] = next((c.get("fields") for c in _vcl if c.get("class") == "ViewmodelLower"), None)
     cfg["ref_dir"] = str(ref)
     # RIGSCALE: the viewmodel rig root's x/y scale (the z part is the depth squash in "depth_scale")
     _sr = (rig.get("chain") or [None, None])[-2] if len(rig.get("chain") or []) >= 2 else None
@@ -913,7 +922,8 @@ def rust_anim_gdt_entries(w: dict, bo3: Path, mgdt: dict, mod_rel: str, report: 
                                                                        "type": "animated"}, "skeleton xmodel")))
     agdt = parse_gdt(bo3 / "xanim_export" / "t7_xanim_viewmodel.gdt")
     for an in report["anims"]:
-        out.append((an, "xanim.gdf", clone(agdt, "vm_ap9_idle", {"filename": path(f"{an}.xanim_bin"),
+        _src = "vm_ap9_walk_f" if an.endswith("_walk") and "vm_ap9_walk_f" in agdt else "vm_ap9_idle"  # RUNBOB: additive walk
+        out.append((an, "xanim.gdf", clone(agdt, _src, {"filename": path(f"{an}.xanim_bin"),
                                                                  "model": path(f"{name}_skeleton.xmodel_bin")}, "xanim")))
     img_dir = Path(report["hands_image"]).parent
     for letter in ("c", "s", "g"):
