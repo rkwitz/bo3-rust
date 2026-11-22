@@ -458,7 +458,10 @@ def build_weapon(w: dict, bo3: Path, mod_name: str, stage: Path, blender: Path) 
             "recoil_pattern": recoil_pattern(data["recoil"]),
             "projectile": (projectile_values(proj, wf, data) + [proj.get("trail_fx", ""),
                                                                  round(proj_tip, 3) if pmesh else 0.0]) if proj else None,
-            "melee": melee_values(w, data, rust_report) if mel else None}
+            "melee": melee_values(w, data, rust_report) if mel else None,
+            # SPINUP2: Rust SpinUpWeapon (Minigun): [spinUpTime, timeBetweenSpinToggle] for _bo3_rust_spinup.gsc
+            "spinup": next(([float(c["spinUpTime"]), float(c.get("timeBetweenSpinToggle") or 0.0)]
+                            for c in (_ent.get("components") or []) if isinstance(c, dict) and c.get("spinUpTime") is not None), None)}
 
 
 def rust_controller_anims(ra: dict, ref: Path, clips: dict, w: dict) -> list:
@@ -1245,6 +1248,10 @@ def write_data_gsh(weapons: list[dict], out: Path) -> None:
     for w in weapons:
         if w.get("melee"):
             L.append(f'\tt["{w["name"]}"] = array( ' + ", ".join(gsc_value(v) for v in w["melee"]) + " );")
+    L += ["\treturn t;", "}", "", "function get_rust_spinup_table()", "{", "\tt = [];"]  # SPINUP2
+    for w in weapons:
+        if w.get("spinup"):
+            L.append(f'\tt["{w["name"]}"] = array( ' + ", ".join(gsc_float(v) for v in w["spinup"]) + " );")
     L += ["\treturn t;", "}", ""]
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text("\r\n".join(L), encoding="latin-1", newline="")

@@ -28,6 +28,7 @@
 #using scripts\zm\_bo3_rust_attach;
 #using scripts\zm\_bo3_rust_bo2;
 #using scripts\zm\_bo3_rust_draw;
+#using scripts\zm\_bo3_rust_spinup;
 #using scripts\shared\flag_shared;
 
 #insert scripts\shared\shared.gsh;
