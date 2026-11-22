@@ -937,6 +937,19 @@ def build_rust_viewmodel(w: dict, ra: dict, ref: Path, bo3: Path, xdir: Path, bl
     try:  # SPRINTLOWER: Rust hip viewmodel camera over BO3's (the bake's camera part, without Rust's rig squash)
         cfg["sprint_cam_ratio"] = math.tan(math.radians(float(pj["rust_vm_hip_vfov"])) / 2) / math.tan(fbh / 2)
         cfg["sprint_bo3_tan"] = math.tan(fbh / 2)
+        # SPRINTEXACT4: Rust's root motion acts in its real camera: the main FOV (rust_fov), the root's x/y scaled by
+        # s = RemapClamped(fov, -28.67, 90, 0.9, 1.3) (BaseViewModel, graphics.vm_fov_scale). f s must equal the hip
+        # bake's camera (rust_vm_hip_vfov); the root ratio is tan(rust_fov / 2) / tan(BO3 hip half vfov)
+        if pj.get("rust_fov"):
+            _rf = float(pj["rust_fov"])
+            _s = 0.9 + 0.4 * min(1.0, max(0.0, (_rf + 28.66886) / 118.66886)) if pj.get("rust_vm_fov_scale", True) else 1.0
+            _fr = 720.0 / math.tan(math.radians(_rf) / 2)
+            _fh = 720.0 / math.tan(math.radians(float(pj["rust_vm_hip_vfov"])) / 2)
+            cfg["sprint_root_ratio"] = math.tan(math.radians(_rf) / 2) / math.tan(fbh / 2)
+            if True:
+                print(f"   SPRINTEXACT4: Rust fov {_rf:g}, vm scale s {_s:.3f}, focal {_fr:.0f} px (1440 high): f s {_fr * _s:.0f} "
+                      f"vs the hip bake's {_fh:.0f} ({100 * (_fr * _s / _fh - 1):+.1f}%); root ratio {cfg['sprint_root_ratio']:.3f} "
+                      f"(was {cfg['sprint_cam_ratio']:.3f})")
     except (NameError, KeyError, TypeError):
         cfg["sprint_cam_ratio"] = None
     report = rust_viewmodel.build(cfg)

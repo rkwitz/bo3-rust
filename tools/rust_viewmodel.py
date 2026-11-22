@@ -1620,6 +1620,7 @@ def build(cfg: dict) -> dict:
         write_anim(aname, poses, fps / step, notes)
         if aname == f"vm_{name}_idle" and not spec.get("ads") and poses:
             sprint_src = (poses, fps / step)  # SPRINTLOWER source: the hip idle as written
+            sprint_rw0 = rws[0] if rws else None  # SPRINTEXACT4b: the idle's first Rust-world frame (aim target)
         report["events"][aname] = [(t / step, n) for t, n in evs] if not spec.get("reverse") else []
     # SPRINTLOWER: Rust's ViewmodelLower (no sprint clip in Rust): pitch the whole viewmodel down about the camera by
     # lowerScale * 25 deg, eased 25 * (1 - e^(-20 t)); BO3 sprint in / loop / out on the idle
@@ -1661,6 +1662,13 @@ def build(cfg: dict) -> dict:
         _pk = float(cfg.get("sprint_cam_ratio") or locals().get("proj_k") or 1.0) * float(cfg.get("depth_squash") or 1.0)
         _pc = list(_pc) if _pc else [0.0, 0.0, 0.0]
         _pd = list(_pd) if _pd else [1.0, 0.0, 0.0]
+        _bm = 1.0  # Bob metres -> Rust camera space units (x INCH)
+        if cfg.get("sprint_root_ratio"):
+            # SPRINTEXACT4: Rust's root motion happens in its real camera (main fov, vm_fov_scale): the camera at the BO3
+            # camera origin looking down +x, depth / root ratio; Bob's metres show at old ratio / new ratio
+            _bm = float(cfg.get("sprint_cam_ratio") or cfg["sprint_root_ratio"]) / float(cfg["sprint_root_ratio"])
+            _pk = float(cfg["sprint_root_ratio"]) * float(cfg.get("depth_squash") or 1.0)
+            _pc, _pd = [0.0, 0.0, 0.0], [1.0, 0.0, 0.0]
 
         def _to_rust(t):  # SPRINTEXACT2: BO3 point -> Rust camera space (camera at the eye, depth / ratio)
             u = [t[i] - _pc[i] for i in range(3)]
@@ -1679,6 +1687,39 @@ def build(cfg: dict) -> dict:
             _anc = max(_gl, key=lambda k: sp_poses[0][k][1][0]) if _gl else body
             print(f"   SPRINTEXACT2: no tag_flash; rigid sprint anchor {_anc} (most forward gun point)")
 
+        # SPRINTEXACT4b: pin the rigid solve at Rust's IronSights targetPoint (the front sight) in the gun-body frame
+        _anc_loc = None
+        _rw0 = locals().get("sprint_rw0")
+        try:
+            _ac = cfg.get("aim_point")
+            if _ac and _rw0 and _ac["bone"] in _rw0 and body in sp_poses[0]:
+                _ey, _tg = aim_target(_rw0)
+                _bt = _rw0[_ac["bone"]][1]
+                _off = [_tg[i] - _bt[i] for i in range(3)]
+                _sqf = locals().get("_sq")
+                _off = _sqf(_off) if (_sqf and proj_k) else _off
+                _tgo = [_bt[i] + _off[i] for i in range(3)]
+                # the written idle = the Rust-world frame moved rigidly (hip delta): solve it on the gun's own bones
+                import numpy as _np
+                _pr = [(l_, "rs_" + l_) for l_ in list(gun_parent) + [body[3:] if body.startswith("rs_") else body]
+                       if l_ in _rw0 and ("rs_" + l_) in sp_poses[0]]
+                _A = _np.array([_rw0[a][1] for a, _ in _pr]); _Bm = _np.array([sp_poses[0][b][1] for _, b in _pr])
+                if len(_pr) >= 3:
+                    _ca, _cb = _A.mean(0), _Bm.mean(0)
+                    _U, _S, _Vt = _np.linalg.svd((_A - _ca).T @ (_Bm - _cb))
+                    _dd = _np.sign(_np.linalg.det(_Vt.T @ _U.T))
+                    _Rk = _Vt.T @ _np.diag([1.0, 1.0, _dd]) @ _U.T
+                    _res = float(_np.abs((_A - _ca) @ _Rk.T + _cb - _Bm).max())
+                    _tw = list(_Rk @ (_np.array(_tgo) - _ca) + _cb)
+                    _anc_loc = compose(invert(sp_poses[0][body]), (sp_poses[0][body][0], _tw))[1]
+                    print(f"   SPRINTEXACT4: rigid sprint anchor = Rust IronSights target ({_ac['bone']}), "
+                          f"{[round(float(c), 2) for c in _tw]} at the idle (rigid fit on {len(_pr)} gun bones, worst {_res:.4f} in)")
+        except Exception as _e:  # noqa: BLE001
+            print(f"   SPRINTEXACT4: no IronSights target ({_e}); anchor {_anc}")
+            _anc_loc = None
+        if _anc_loc is None:
+            print(f"   SPRINTEXACT4: rigid sprint anchor {_anc} (no IronSights target)")
+
         def _root_rigid(p_, rot_, pos_):
             """Rust root transform (rig point p -> pos_ + rot_ p, Rust camera space) solved at the anchor point (the
             muzzle), applied to the whole rig as one rigid BO3 move (SPRINTEXACT2: keeps rigid bones together)."""
@@ -1686,7 +1727,8 @@ def build(cfg: dict) -> dict:
             if a_ not in p_:
                 return p_
             at = p_[a_][1]
-            r2 = [pos_[i] + mv3(rot_, _to_rust(at))[i] for i in range(3)]
+            ap_ = compose(p_[body], (p_[body][0], _anc_loc))[1] if (_anc_loc is not None and body in p_) else at
+            r2 = [pos_[i] + mv3(rot_, _to_rust(ap_))[i] for i in range(3)]
             na = _from_rust(r2)
             # SPRINTEXACT3: orientation = the nearest rotation to the linear part of S M S^-1 at the gun (forward axis
             # body -> muzzle, and up), not Rust's raw rotation (which tilts the depth-stretched BO3 gun too far)
@@ -1712,7 +1754,7 @@ def build(cfg: dict) -> dict:
             up0 = [0.0, 0.0, 1.0]
             F0, F1 = _frame(fw0, up0), _frame(_lin(fw0), _lin(up0))
             Rr = mm3(F1, tr3(F0))
-            ra = mv3(Rr, at)
+            ra = mv3(Rr, ap_)
             D = (Rr, [na[i] - ra[i] for i in range(3)])
             return {k: (v if k in _SPRINT_KEEP else compose(D, v)) for k, v in p_.items()}
 
@@ -1774,7 +1816,7 @@ def build(cfg: dict) -> dict:
                     return p_
                 # SPRINTEXACT2: Rust's ViewmodelBob in Rust camera space (offset, then RotateAround the 75% pivot point
                 # about up, then about forward through the pivot), solved on the gun body and applied rigidly
-                d_ = [prm[2] * INCH, -prm[0] * INCH, prm[1] * INCH]  # Rust m (fwd, right, up) -> in, BO3 axes
+                d_ = [prm[2] * INCH * _bm, -prm[0] * INCH * _bm, prm[1] * INCH * _bm]  # Rust m (fwd, right, up), BO3 axes
                 q_ = _to_rust(p_[pv_][1]) if pv_ in p_ else [0.0, 0.0, 0.0]
                 c1 = [d_[i] + 0.75 * (q_[i] - d_[i]) for i in range(3)]
                 a_, b_ = math.radians(-prm[3]), math.radians(-prm[4])  # Unity left-handed -> BO3
