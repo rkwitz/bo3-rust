@@ -1652,6 +1652,8 @@ def build(cfg: dict) -> dict:
             c_, s_ = math.cos(a), math.sin(a)
             L = ([[c_, 0.0, s_], [0.0, 1.0, 0.0], [-s_, 0.0, c_]], [0.0, 0.0, 0.0])  # BO3 +Y = left: nose down
             return {k: (v if k == "tag_view" else compose(L, v)) for k, v in p_.items()}
+        # SPRINTLOOP: like stock sprint anims, tag_torso / tag_view / the camera tags stay put; the rig bones carry the move
+        _SPRINT_KEEP = {"tag_view", "tag_torso", "tag_ads", "tag_cambone", "tag_camera", "tag_fill_light", "tag_gasmask"}
         # SPRINTEXACT: Rust's exact lowering (no fit): lowerScale x 25 deg about the camera (the eye), through the bake
         th = th_r
         _pc, _pd = locals().get("proj_c"), locals().get("proj_d")
@@ -1670,7 +1672,7 @@ def build(cfg: dict) -> dict:
                 u = mv3(E, u)
                 sd = sum(u[i] * _pd[i] for i in range(3))
                 return [_pc[i] + u[i] + (_pk - 1.0) * sd * _pd[i] for i in range(3)]  # through the bake again
-            return {k: (v if k == "tag_view" else (mm3(E, v[0]), _pt(v[1]))) for k, v in p_.items()}
+            return {k: (v if k in _SPRINT_KEEP else (mm3(E, v[0]), _pt(v[1]))) for k, v in p_.items()}
         print(f"   SPRINTEXACT: lower {math.degrees(th_r):.1f} deg (Rust lowerScale x 25) about the eye "
               f"{[round(c, 2) for c in _pc]}, depth factor {_pk:.3f} along the projection axis")
         n_in = max(2, int(round(0.25 * sp_fps)))
@@ -1732,7 +1734,7 @@ def build(cfg: dict) -> dict:
                 v1 = mv3(R1, [d_[i] - c1[i] for i in range(3)])
                 v2 = mv3(R2, [v1[i] + c1[i] - q_[i] for i in range(3)])
                 T_ = (mm3(R2, R1), [v2[i] + q_[i] for i in range(3)])
-                return {k: (v if k == "tag_view" else compose(T_, v)) for k, v in p_.items()}
+                return {k: (v if k in _SPRINT_KEEP else compose(T_, v)) for k, v in p_.items()}  # SPRINTLOOP
 
             def _bmix(pa, pb, w):
                 return [pa[i] + (pb[i] - pa[i]) * w for i in range(5)]

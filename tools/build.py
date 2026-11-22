@@ -917,6 +917,8 @@ def rust_anim_gdt_entries(w: dict, bo3: Path, mgdt: dict, mod_rel: str, report: 
     agdt = parse_gdt(bo3 / "xanim_export" / "t7_xanim_viewmodel.gdt")
     for an in report["anims"]:
         _src = "vm_ap9_walk_f" if an.endswith("_walk") and "vm_ap9_walk_f" in agdt else "vm_ap9_idle"  # RUNBOB: additive walk
+        if an.endswith("_sprint_loop") and "vm_ap9_sprint_loop" in agdt:  # SPRINTLOOP: loops like stock (looping 1)
+            _src = "vm_ap9_sprint_loop"
         out.append((an, "xanim.gdf", clone(agdt, _src, {"filename": path(f"{an}.xanim_bin"),
                                                                  "model": path(f"{name}_skeleton.xmodel_bin")}, "xanim")))
     img_dir = Path(report["hands_image"]).parent
