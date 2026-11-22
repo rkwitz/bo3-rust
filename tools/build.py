@@ -160,10 +160,23 @@ def convert_textures(w: dict, ref: Path, out: Path) -> dict[str, dict[str, str]]
     # them); AP9 colour maps average ~110, the SAR's ~70, AP9 gloss ~250 vs Rust smoothness ~70-110. These two knobs
     # (mod/weapons/<w>.json "texture_tuning") bring them toward BO3's ranges.
     tune = w.get("texture_tuning", {})
-    gain = float(tune.get("albedo_gain_linear", 1.0))
-    ggam = float(tune.get("gloss_gamma", 1.0))
-    lut_c = [min(255, round(255 * min(1.0, ((i / 255) ** 2.2) * gain) ** (1 / 2.2))) for i in range(256)]
-    lut_g = [round(255 * (i / 255) ** ggam) for i in range(256)]
+    # TEXRULE: one Unity Standard -> BO3 rule for every gun (no per-gun gain / gloss gamma)
+    import numpy as np
+
+    def _lin(a):  # sRGB 0..255 -> linear 0..1
+        a = a / 255.0
+        return np.where(a <= 0.04045, a / 12.92, ((a + 0.055) / 1.055) ** 2.4)
+
+    def _srgb(a):  # linear 0..1 -> sRGB 0..255 uint8
+        a = np.clip(a, 0.0, 1.0)
+        return np.clip(np.round(255.0 * np.where(a <= 0.0031308, a * 12.92, 1.055 * a ** (1 / 2.4) - 0.055)), 0, 255).astype(np.uint8)
+
+    def _gloss(sv):  # Unity smoothness -> BO3 gloss (glossRange 0..17: power 2^(17 g))
+        import math as _m
+        a_ = max(1e-4, (1.0 - sv) ** 2)
+        return min(1.0, max(0.0, _m.log2(max(1.0, 2.0 / (a_ * a_) - 2.0)) / 17.0))
+    lut_c = list(range(256))
+    lut_g = [round(255 * _gloss(i / 255)) for i in range(256)]
     for key, prefix in w["textures"].items():
         if key.startswith("_"):
             continue
@@ -198,6 +211,16 @@ def convert_textures(w: dict, ref: Path, out: Path) -> dict[str, dict[str, str]]
             img.save(p, compression="tiff_lzw")
             maps[letter] = p
         col = Image.open(bc).convert("RGB").point(lut_c * 3)
+        # TEXRULE: Unity's diffuse energy rule (linear): metallic maps albedo x (1 - m) x 0.96; specular maps
+        # albedo x (1 - max(spec))
+        _alb = _lin(np.asarray(col, dtype=np.float64))
+        if sg:
+            _sp = _lin(np.asarray(Image.open(sg).convert("RGB").resize(col.size), dtype=np.float64))
+            _alb = _alb * (1.0 - _sp.max(axis=2, keepdims=True))
+        elif mg:
+            _m = np.asarray(Image.open(mg).convert("RGBA").getchannel("R").resize(col.size), dtype=np.float64)[..., None] / 255.0
+            _alb = _alb * (1.0 - _m) * 0.96
+        col = Image.fromarray(_srgb(_alb), "RGB")
         if ao and tune.get("bake_ao"):
             # Rust darkens bores and seams with the occlusion map; bake it into the colour so holes read as holes
             from PIL import ImageChops
@@ -214,8 +237,10 @@ def convert_textures(w: dict, ref: Path, out: Path) -> dict[str, dict[str, str]]
             # Unity metallic workflow: spec colour = lerp(dielectric 0.04 linear ~ sRGB 56, albedo, metallic)
             im = Image.open(mg).convert("RGBA")
             raw = Image.open(bc).convert("RGB")
-            metal = im.getchannel("R").resize(raw.size)
-            save(Image.composite(raw, Image.new("RGB", raw.size, (56, 56, 56)), metal), "s")
+            # TEXRULE: F0 = lerp(0.04, albedo, metallic) in linear space
+            _m = np.asarray(im.getchannel("R").resize(raw.size), dtype=np.float64)[..., None] / 255.0
+            _f0 = 0.04 * (1.0 - _m) + _lin(np.asarray(raw, dtype=np.float64)) * _m
+            save(Image.fromarray(_srgb(_f0), "RGB"), "s")
             save(im.getchannel("A").point(lut_g), "g")
         if ao:
             save(Image.open(ao).convert("RGB").getchannel("R").point(ao_lut), "o")
@@ -374,6 +399,7 @@ def build_weapon(w: dict, bo3: Path, mod_name: str, stage: Path, blender: Path) 
     map_field = {"c": "colorMap", "n": "normalMap", "g": "cosinePowerMap", "s": "specColorMap", "o": "occMap"}
     for key, maps in tex.items():
         mat_over = {f: "" for f in map_field.values()}
+        mat_over["specColorTint"] = "1 1 1 1"  # TEXRULE: the spec maps are physical F0; no AP9 0.76 tint
         for letter, path in maps.items():
             img_name = f"i_{name}_{key}_{letter}"
             rel = Path(path).relative_to(stage)

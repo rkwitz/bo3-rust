@@ -237,11 +237,6 @@
     "in_box": true,
     "vo": "sniper"
   },
-  "texture_tuning": {
-    "_comment": "Brightness fix: albedo multiplied in linear space (1.8 ~= +30% in sRGB, SAR main 72 -> ~95), gloss = smoothness^0.5 (0.3 -> 0.55). Set both to 1.0 for Rust's raw values.",
-    "albedo_gain_linear": 1.8,
-    "gloss_gamma": 0.5
-  },
   "rust_anims": {
     "_comment": "Drafted by tools/new_weapon.py; offsets copied from the SAR, tune in game.",
     "hands_fbx": "fbx_hands/FBX_Animator/new_hands/new_hands.fbx",
