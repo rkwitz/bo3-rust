@@ -1657,22 +1657,45 @@ def build(cfg: dict) -> dict:
         # SPRINTEXACT: Rust's exact lowering (no fit): lowerScale x 25 deg about the camera (the eye), through the bake
         th = th_r
         _pc, _pd = locals().get("proj_c"), locals().get("proj_d")
-        _pk = float(locals().get("proj_k") or 1.0) * float(cfg.get("depth_squash") or 1.0)
+        # SPRINTEXACT2: Rust's root sits above the rig and its depth squash: un-squash by the camera ratio only
+        _pk = float(cfg.get("sprint_cam_ratio") or locals().get("proj_k") or 1.0) * float(cfg.get("depth_squash") or 1.0)
         _pc = list(_pc) if _pc else [0.0, 0.0, 0.0]
         _pd = list(_pd) if _pd else [1.0, 0.0, 0.0]
 
-        def _low(p_, a):
+        def _to_rust(t):  # SPRINTEXACT2: BO3 point -> Rust camera space (camera at the eye, depth / ratio)
+            u = [t[i] - _pc[i] for i in range(3)]
+            sd = sum(u[i] * _pd[i] for i in range(3))
+            return [u[i] + (1.0 / _pk - 1.0) * sd * _pd[i] for i in range(3)]
+
+        def _from_rust(u):
+            sd = sum(u[i] * _pd[i] for i in range(3))
+            return [_pc[i] + u[i] + (_pk - 1.0) * sd * _pd[i] for i in range(3)]
+
+        # the rigid solve is pinned at the muzzle (tag_flash): Rust's sprint pose shows the front of the gun, so that is
+        # the point kept exactly where Rust's camera shows it; without tag_flash, the most forward gun-body point
+        _anc = "tag_flash" if "tag_flash" in sp_poses[0] else None
+        if not _anc:
+            _gl = [k for k in sp_poses[0] if k.startswith("rs_") and k[3:] in (set(leaf_path) - set(hand_path))]
+            _anc = max(_gl, key=lambda k: sp_poses[0][k][1][0]) if _gl else body
+            print(f"   SPRINTEXACT2: no tag_flash; rigid sprint anchor {_anc} (most forward gun point)")
+
+        def _root_rigid(p_, rot_, pos_):
+            """Rust root transform (rig point p -> pos_ + rot_ p, Rust camera space) solved at the anchor point (the
+            muzzle), applied to the whole rig as one rigid BO3 move (SPRINTEXACT2: keeps rigid bones together)."""
+            a_ = _anc if _anc in p_ else body
+            if a_ not in p_:
+                return p_
+            at = p_[a_][1]
+            r2 = [pos_[i] + mv3(rot_, _to_rust(at))[i] for i in range(3)]
+            na = _from_rust(r2)
+            ra = mv3(rot_, at)
+            D = (rot_, [na[i] - ra[i] for i in range(3)])
+            return {k: (v if k in _SPRINT_KEEP else compose(D, v)) for k, v in p_.items()}
+
+        def _low(p_, a):  # ViewmodelLower: rot *= Euler(lower) about the root (the camera)
             c_, s_ = math.cos(a), math.sin(a)
             E = [[c_, 0.0, s_], [0.0, 1.0, 0.0], [-s_, 0.0, c_]]  # BO3 +Y = left: nose down
-
-            def _pt(t):
-                u = [t[i] - _pc[i] for i in range(3)]
-                sd = sum(u[i] * _pd[i] for i in range(3))
-                u = [u[i] + (1.0 / _pk - 1.0) * sd * _pd[i] for i in range(3)]  # back to Rust's camera space
-                u = mv3(E, u)
-                sd = sum(u[i] * _pd[i] for i in range(3))
-                return [_pc[i] + u[i] + (_pk - 1.0) * sd * _pd[i] for i in range(3)]  # through the bake again
-            return {k: (v if k in _SPRINT_KEEP else (mm3(E, v[0]), _pt(v[1]))) for k, v in p_.items()}
+            return _root_rigid(p_, E, [0.0, 0.0, 0.0])
         print(f"   SPRINTEXACT: lower {math.degrees(th_r):.1f} deg (Rust lowerScale x 25) about the eye "
               f"{[round(c, 2) for c in _pc]}, depth factor {_pk:.3f} along the projection axis")
         n_in = max(2, int(round(0.25 * sp_fps)))
@@ -1725,16 +1748,17 @@ def build(cfg: dict) -> dict:
             def _bapply(p_, prm):  # Rust's offset + 2 RotateArounds on every part (BO3: x fwd, y left, z up)
                 if not prm or max(abs(x) for x in prm) < 1e-12:
                     return p_
-                d_ = [prm[2] * INCH * kf_, -prm[0] * INCH, prm[1] * INCH]
-                q_ = p_[pv_][1] if pv_ in p_ else [0.0, 0.0, 0.0]
-                c1 = [0.75 * q_[i] for i in range(3)]
+                # SPRINTEXACT2: Rust's ViewmodelBob in Rust camera space (offset, then RotateAround the 75% pivot point
+                # about up, then about forward through the pivot), solved on the gun body and applied rigidly
+                d_ = [prm[2] * INCH, -prm[0] * INCH, prm[1] * INCH]  # Rust m (fwd, right, up) -> in, BO3 axes
+                q_ = _to_rust(p_[pv_][1]) if pv_ in p_ else [0.0, 0.0, 0.0]
+                c1 = [d_[i] + 0.75 * (q_[i] - d_[i]) for i in range(3)]
                 a_, b_ = math.radians(-prm[3]), math.radians(-prm[4])  # Unity left-handed -> BO3
                 R1 = [[math.cos(a_), -math.sin(a_), 0.0], [math.sin(a_), math.cos(a_), 0.0], [0.0, 0.0, 1.0]]
                 R2 = [[1.0, 0.0, 0.0], [0.0, math.cos(b_), -math.sin(b_)], [0.0, math.sin(b_), math.cos(b_)]]
-                v1 = mv3(R1, [d_[i] - c1[i] for i in range(3)])
-                v2 = mv3(R2, [v1[i] + c1[i] - q_[i] for i in range(3)])
-                T_ = (mm3(R2, R1), [v2[i] + q_[i] for i in range(3)])
-                return {k: (v if k in _SPRINT_KEEP else compose(T_, v)) for k, v in p_.items()}  # SPRINTLOOP
+                p1 = [c1[i] + mv3(R1, [d_[i] - c1[i] for i in range(3)])[i] for i in range(3)]
+                p2 = [q_[i] + mv3(R2, [p1[i] - q_[i] for i in range(3)])[i] for i in range(3)]
+                return _root_rigid(p_, mm3(R2, R1), p2)
 
             def _bmix(pa, pb, w):
                 return [pa[i] + (pb[i] - pa[i]) * w for i in range(5)]
