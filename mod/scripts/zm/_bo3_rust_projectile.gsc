@@ -605,11 +605,12 @@ function trace_step( a, b, missile )
 		{
 			continue;
 		}
-		head = z GetTagOrigin( "j_head" );
-		if ( !isdefined( head ) )
+		jh = z GetTagOrigin( "j_head" );
+		if ( !isdefined( jh ) )
 		{
-			head = z.origin + ( 0, 0, 64 );
+			jh = z.origin + ( 0, 0, 64 );
 		}
+		head = head_centre( z, jh );
 		s = clamp01( VectorDot( head - a, seg ) / ( len * len ) );
 		closest = a + seg * s;
 		d = Distance( closest, head );
@@ -630,7 +631,7 @@ function trace_step( a, b, missile )
 		else
 		{
 			foot = z.origin + ( 0, 0, 4 );
-			neck = head - ( 0, 0, 8 );
+			neck = jh - ( 0, 0, 8 );
 			cs = seg_capsule( a, seg, foot, neck - foot, BO3R_BODY_RADIUS );
 			if ( cs >= 0 )
 			{
@@ -722,18 +723,41 @@ function seg_dist_sq( p, p0, p1 )
 	return DistanceSquared( p, q );
 }
 
+// The skull centre of a zombie: j_head is the skull base on BO3 rigs, so the head sphere sits at eye height
+// (tag_eye) above it, or 3 in above it on a rig without tag_eye. jh = j_head's position.
+function head_centre( z, jh )
+{
+	e = z GetTagOrigin( "tag_eye" );
+	c = jh + ( 0, 0, 3 );
+	if ( isdefined( e ) && e[2] > jh[2] )
+	{
+		c = ( jh[0], jh[1], e[2] );
+	}
+	if ( !isdefined( level.bo3_rust_head_logged ) )
+	{
+		level.bo3_rust_head_logged = true;
+		up = "none";
+		if ( isdefined( e ) )
+		{
+			up = Int( ( e[2] - jh[2] ) * 2.54 ) + " cm";
+		}
+		bo3_rust_log::log( "head: tag_eye " + up + " above j_head; head sphere centre " + Int( ( c[2] - jh[2] ) * 2.54 ) + " cm above j_head" );
+	}
+	return c;
+}
+
 // Rust DamageUtil.RadiusDamage measures to the target's closest point: our script body capsule + head sphere.
 function zombie_dist( z, at )
 {
-	head = z GetTagOrigin( "j_head" );
-	if ( !isdefined( head ) )
+	jh = z GetTagOrigin( "j_head" );
+	if ( !isdefined( jh ) )
 	{
-		head = z.origin + ( 0, 0, 64 );
+		jh = z.origin + ( 0, 0, 64 );
 	}
 	foot = z.origin + ( 0, 0, 4 );
-	neck = head - ( 0, 0, 8 );
+	neck = jh - ( 0, 0, 8 );
 	d = Sqrt( seg_dist_sq( at, foot, neck ) ) - BO3R_BODY_RADIUS;
-	dh = Distance( at, head ) - BO3R_HEAD_RADIUS;
+	dh = Distance( at, head_centre( z, jh ) ) - BO3R_HEAD_RADIUS;
 	if ( dh < d )
 	{
 		d = dh;
@@ -777,7 +801,7 @@ function head_text( tr )
 		where = "below";
 		dz = 0 - dz;
 	}
-	return ", hit " + tr[ "bo3_rust_loc" ] + " " + Int( tr[ "bo3_rust_head_d" ] * 2.54 ) + " cm from j_head, " + Int( dz * 2.54 ) + " cm " + where + " it";
+	return ", hit " + tr[ "bo3_rust_loc" ] + " " + Int( tr[ "bo3_rust_head_d" ] * 2.54 ) + " cm from the head centre, " + Int( dz * 2.54 ) + " cm " + where + " it";
 }
 
 // ", closest zombie head 12 cm away, 10 cm above it" for the shot log
@@ -1020,8 +1044,8 @@ function hit_location( ent, hit )
 {
 	if ( IsActor( ent ) )
 	{
-		head = ent GetTagOrigin( "j_head" );
-		if ( isdefined( head ) && Distance( hit, head ) <= BO3R_HEAD_RADIUS && hit[2] >= head[2] - 2.0 )
+		jh = ent GetTagOrigin( "j_head" );
+		if ( isdefined( jh ) && Distance( hit, head_centre( ent, jh ) ) <= BO3R_HEAD_RADIUS )
 		{
 			return "head";
 		}

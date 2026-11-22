@@ -132,6 +132,19 @@ function hit_is_head( mod, point, n1, n2, n3 )
 	if ( isdefined( point ) )
 	{
 		h = self GetTagOrigin( "j_head" );
+		if ( isdefined( h ) )
+		{
+			// same skull centre as _bo3_rust_projectile.gsc head_centre(): eye height above j_head (the skull base)
+			e = self GetTagOrigin( "tag_eye" );
+			if ( isdefined( e ) && e[2] > h[2] )
+			{
+				h = ( h[0], h[1], e[2] );
+			}
+			else
+			{
+				h = h + ( 0, 0, 3 );
+			}
+		}
 		if ( isdefined( h ) && Distance( point, h ) <= BO3R_HEAD_SPHERE )
 		{
 			return true;
