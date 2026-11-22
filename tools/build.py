@@ -403,15 +403,6 @@ def build_weapon(w: dict, bo3: Path, mod_name: str, stage: Path, blender: Path) 
     if any(str(c.get("hasADS")) == "0" for c in (_ent.get("components") or []) if isinstance(c, dict)):
         fields["aimDownSight"] = "0"
         print("   no ADS: Rust hasADS 0 -> aimDownSight 0")
-    # SPINUP: Rust's SpinUpWeapon (Minigun): fires only after spinUpTime; right click (FIRE_SECONDARY) spins the
-    # barrel without firing; BO3's minigun fire type does the same (spinMinigunOnADS: the ADS button spins it)
-    _spin = next((c for c in (_ent.get("components") or []) if isinstance(c, dict) and c.get("spinUpTime") is not None), None)
-    if _spin is not None:
-        _sd = 0.833  # Rust's barrel_spin layer: spin_down clip (0.833 s) at state speed 1
-        fields.update({"fireType": "Minigun", "spinUpTime": f"{float(_spin['spinUpTime']):g}",
-                       "spinDownTime": f"{_sd:g}", "spinMinigunOnADS": "1"})
-        print(f"   spin-up: Rust spinUpTime {float(_spin['spinUpTime']):g} s -> fireType Minigun, spinDownTime {_sd:g} s, "
-              f"spinMinigunOnADS 1 (right click spins the barrel)")
     gdf = wgdt[base["weapon_entry"]]["type"]
     proj = w.get("projectile")
     if proj:  # Rust projectile flight (_bo3_rust_projectile.gsc)
