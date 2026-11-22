@@ -388,7 +388,7 @@ def build_weapon(w: dict, bo3: Path, mod_name: str, stage: Path, blender: Path) 
                                      "texture_tuning": w.get("texture_tuning", {})},
                                     rr / pmesh.get("texture_dir", pmesh["from"]), stage / "images" / name))
         pout = stage / "model_export" / name / f"{w['projectile']['model']}.xmodel_bin"
-        pm = projectile_models.obj_to_xmodel(objs[0], pout, f"mtl_{name}_{pkey}")
+        pm = projectile_models.obj_to_xmodel(objs[0], pout, f"mtl_{name}_{pkey}", float(pmesh.get("scale", 1.0)))
         proj_tip = max(v["offset"][0] for v in pm["verts"])  # in, origin -> tip (+X), P_TIP
         pf = gdt_path(f"..\\{mod_rel}\\model_export\\{name}\\{pout.name}")
         out_entries.append((w["projectile"]["model"], "xmodel.gdf",

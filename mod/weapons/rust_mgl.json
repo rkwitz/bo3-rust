@@ -374,7 +374,9 @@
     "mesh": {
       "from": "mgl",
       "obj": "**/glammo/GL_Ammo",
-      "texture": "GLammo"
+      "texture": "GLammo",
+      "scale": 1.2,
+      "_scale": "Rust 40mm_grenade_he.prefab draws GLAmmo at visuals 0.6 x 2.0 = 1.2x (plus a smoke trail). apply_rustvis23.py."
     },
     "explode": {
       "fx": "explosions/fx_exp_generic_aerial_lg",

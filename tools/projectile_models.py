@@ -40,7 +40,8 @@ def _dot(a, b): return sum(a[i] * b[i] for i in range(3))
 def _cross(a, b): return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
 
 
-def obj_to_xmodel(obj: Path, out: Path, material: str) -> dict:
+def obj_to_xmodel(obj: Path, out: Path, material: str, scale: float = 1.0) -> dict:
+    """scale: Rust draws some projectiles bigger than their mesh (prefab transform), e.g. the nail 3.389x."""
     V, VT, VN, F = _read_obj(obj)
     if not V or not F:
         raise SystemExit(f"{obj}: no geometry")
@@ -59,7 +60,7 @@ def obj_to_xmodel(obj: Path, out: Path, material: str) -> dict:
     ey = [0.0, 0.0, 0.0]; ey[o[0]] = 1.0
     ez = _cross(ex, ey)
     to = lambda v: [_dot(v, ex), _dot(v, ey), _dot(v, ez)]
-    P = [[c * INCH for c in to(v)] for v in V]
+    P = [[c * INCH * scale for c in to(v)] for v in V]
     N = [to(n) for n in VN]
     model = {"bones": [{"name": "tag_origin", "parent": -1, "offset": (0.0, 0.0, 0.0),
                         "x": (1.0, 0.0, 0.0), "y": (0.0, 1.0, 0.0), "z": (0.0, 0.0, 1.0)}],

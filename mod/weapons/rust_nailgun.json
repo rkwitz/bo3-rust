@@ -129,7 +129,9 @@
       "from": "_projectiles/nails",
       "obj": "nail_LOD0",
       "texture": "AmmoNG",
-      "texture_dir": "nailgun"
+      "texture_dir": "nailgun",
+      "scale": 3.389,
+      "_scale": "Rust nail.prefab draws the nail mesh under a transform scaled 3.389x (plus a 0.1 s trail). apply_rustvis23.py."
     },
     "_mesh": "Rust OBJ from extract_rust.py --projectiles, made into a static xmodel by tools/projectile_models.py (tip along +X)."
   },
