@@ -700,6 +700,33 @@ def ruststate_anims(anims: list, ra: dict, ref: Path, clips: dict, w: dict) -> l
     return out
 
 
+def raise_sound_layers(ra: dict, ref: Path, rust_report: dict | None, src: str, have: list) -> list:
+    """RAISESOUND: ["stem@t", ...] for the raise sound: the baked raise anim's Rust events that resolve to a WAV
+    (unity_anim.resolve_sound, k = 1); if none and nothing hand-written, the gun's deploy WAV (1P, else -3p)."""
+    import unity_anim as U
+    stems = {f.name.split(" @")[0].rsplit(".", 1)[0] for f in (ref / "audio").glob("*.wav")}
+    got = {s_.partition("@")[0] for s_ in have}
+    out = []
+    for t, ev in ((rust_report or {}).get("events") or {}).get(src, []):
+        st_ = U.resolve_sound(ev, stems, ra.get("event_sounds"))
+        if st_ and st_ not in got:
+            out.append(f"{st_}@{t:.3f}")
+            got.add(st_)
+    if not out and not have:
+        dep = [s_ for s_ in stems if "deploy" in s_.lower()]
+        dep1 = [s_ for s_ in dep if "3p" not in s_.lower()]
+        if dep1 or dep:
+            out.append(f"{min(dep1 or dep, key=len)}@0.000")
+    return out
+
+
+def raise_sound_planned(w: dict, ref: Path) -> bool:
+    """RAISESOUND: will this gun get a raise alias (so its raise anims may carry the sndnt# notetrack)?"""
+    if ((w.get("sounds") or {}).get("simple") or {}).get("raise"):
+        return True
+    return any("deploy" in f.name.lower() for f in (ref / "audio").glob("*.wav"))
+
+
 # RELOADSOUND: BO3 reload slots -> (GDT anim field, sound event name, GDT time field)
 RELOAD_SLOTS = (("reloadAnim", "reload", "reloadTime"), ("reloadEmptyAnim", "reload_empty", "reloadEmptyTime"),
                 ("reloadStartAnim", "reload_start", "reloadStartTime"), ("reloadEndAnim", "reload_end", "reloadEndTime"))
@@ -836,7 +863,8 @@ def build_rust_viewmodel(w: dict, ra: dict, ref: Path, bo3: Path, xdir: Path, bl
            "ads_offset": ra.get("ads_offset", [0, 0, 0]),
            "ads_clip": ra.get("ads_ref_clip"),  # Rust clip the ADS pose is measured on (Compound Bow: idledrawn)
            # RAISE_NOTE: the raise anims carry the raise sound as a notetrack (BO3 never played raiseSound)
-           "raise_notes": {f"vm_{name}_{a_}": f"sndnt#{name}_raise_plr" for a_ in {ra.get("gdt_anims", {}).get(f_) for f_ in ("raiseAnim", "firstRaiseAnim", "emptyRaiseAnim")} if a_},
+           "raise_notes": {f"vm_{name}_{a_}": f"sndnt#{name}_raise_plr" for a_ in {ra.get("gdt_anims", {}).get(f_) for f_ in ("raiseAnim", "firstRaiseAnim", "emptyRaiseAnim")} if a_}
+           if raise_sound_planned(w, ref) else {},  # RAISESOUND: only when the raise alias will exist
            # RELOADSOUND: each reload anim plays its slot's sound (mixed from its Rust events) as a notetrack
            "reload_notes": reload_notes(w, ra),
            "audio_stems": sorted({f.name.split(" @")[0].rsplit(".", 1)[0] for f in (ref / "audio").glob("*.wav")}),
@@ -1356,18 +1384,13 @@ def build_sounds(w: dict, ref: Path, bo3: Path, stage: Path, mod_name: str, rust
     # RAISE_EVENTS: Rust's deploy clip events (bolt back / forward, ...) on the raise sound, timed like the raise
     # anim plays: BO3 scales it to raiseTime; a gun with a draw copy plays Rust's deploy at Rust's speed
     simple = {k_: list(v_) for k_, v_ in cfg.get("simple", {}).items()}
-    src = f"vm_{name}_raise"
-    if rust_report and (rust_report.get("events") or {}).get(src):
-        es = ra.get("event_sounds", {})
-        alen = rust_report["anims"][src]["length"]
-        k = 1.0 if ra.get("draw_copy") else float(w["fields"].get("raiseTime", alen)) / alen
-        have = {s_.partition("@")[0] for s_ in simple.get("raise", [])}
-        extra = [f"{es.get(ev, ev)}@{t * k:.3f}" for t, ev in rust_report["events"][src]
-                 if es.get(ev, ev) not in have and list((ref / "audio").glob(f"{es.get(ev, ev)} @*.wav"))]
-        if extra:
-            for ev_ in ("raise", "first_raise"):
-                simple[ev_] = simple.get(ev_, []) + extra
-            print(f"   raise sound: + {', '.join(extra)} (deploy x{k:.2f})")
+    # RAISESOUND: the raise sound from every Rust event of the baked raise anim (all CHAIN stages), resolved like the
+    # slot sounds, at the baked times; hand-written simple.raise stays; else the gun's deploy WAV (1P, else -3p)
+    extra = raise_sound_layers(ra, ref, rust_report, f"vm_{name}_raise", simple.get("raise", []))
+    if extra:
+        for ev_ in ("raise", "first_raise"):
+            simple[ev_] = simple.get(ev_, []) + extra
+        print(f"   raise sound: + {', '.join(extra)}")
     for event, stems in simple.items():
         # "stem@0.16": start that sound 0.16 s into the event
         layers = [(find_wav(ref, s.partition("@")[0]), float(s.partition("@")[2] or 0), 1.0) for s in stems]
