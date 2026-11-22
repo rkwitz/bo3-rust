@@ -788,7 +788,151 @@ def build(cfg: dict) -> dict:
                         d_ = [w[hb_][1][i] - w[hand_anchor][1][i] for i in range(3)]
                         off = mv3(inv_rar, _sq(mv3(rar, mv3(inv_ra, d_))))
                         out[hb_] = (w[hb_][0], [out[hand_anchor][1][i] + mv3(ra_, off)[i] for i in range(3)])
+            if _rf_collect[0] is not None:  # REFIT: the anim loop refits this anim's frames afterwards
+                _rf_collect[0].append((w, out))
             return out
+
+        # REFIT: one rigid move per frame of the rigid gun + arms onto Rust's camera-zoomed image (P of the true
+        # positions), fitted on the weighted screen error at the hip camera; identity on each anim's first/last frame
+        _rf_collect = [None]
+        _rf_mov = set(gun_parent) | ({hand_anchor} if hand_anchor else set()) | set(hand_bones)
+        _rf_w = {}
+        for vi_, v_ in enumerate(model["verts"]):
+            for bi_, ww_ in v_["weights"]:
+                _nm = bones[bi_]["name"]
+                _lf = _nm[3:] if _nm.startswith("rs_") else None
+                if _lf and ww_ > 0 and _lf in _rf_mov:
+                    _rf_w[_lf] = _rf_w.get(_lf, 0.0) + ww_
+        _rf_cd = sum(proj_c[i] * proj_d[i] for i in range(3))
+        _rf_ht = [-(1.0 - proj_k) * _rf_cd * proj_d[i] for i in range(3)]  # the hip shift (hip_delta below)
+        _rf_f = 960.0 / math.tan(math.radians(37.5))
+        _RF_LR, _RF_LT = math.radians(1.5), 0.3  # per-frame limits: rotation (rad), translation (in)
+
+        def _rf_rot(rv):
+            th = math.sqrt(sum(x * x for x in rv))
+            if th < 1e-12:
+                return [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]
+            x, y, z = (c / th for c in rv); c, s_, C = math.cos(th), math.sin(th), 1 - math.cos(th)
+            return [[c + x * x * C, x * y * C - z * s_, x * z * C + y * s_],
+                    [y * x * C + z * s_, c + y * y * C, y * z * C - x * s_],
+                    [z * x * C - y * s_, z * y * C + x * s_, c + z * z * C]]
+
+        def _rf_scr(p_):
+            q_ = [p_[i] + _rf_ht[i] for i in range(3)]
+            if q_[0] < 0.5:
+                return None
+            return (_rf_f * q_[1] / q_[0], _rf_f * q_[2] / q_[0])
+
+        def _rf_setup(w, out):
+            ks = [k for k in _rf_w if k in w and k in out]
+            if len(ks) < 3:
+                return None
+            tg = {k: P(w[k][1]) for k in ks}
+            wt = {k: _rf_w[k] / max(8.0, tg[k][0] + _rf_ht[0]) ** 2 for k in ks}
+            W = sum(wt.values())
+            ca = [sum(wt[k] * out[k][1][i] for k in ks) / W for i in range(3)]
+            return {"ks": ks, "wt": wt, "W": W, "ca": ca, "tsc": {k: _rf_scr(tg[k]) for k in ks},
+                    "rel": {k: [out[k][1][i] - ca[i] for i in range(3)] for k in ks}}
+
+        def _rf_res(S, x_):
+            R_ = _rf_rot(x_[:3]); r_ = []
+            for k in S["ks"]:
+                m_ = mv3(R_, S["rel"][k]); a_ = _rf_scr([S["ca"][i] + m_[i] + x_[3 + i] for i in range(3)])
+                t_ = S["tsc"][k]
+                if a_ is None or t_ is None:
+                    r_ += [0.0, 0.0]
+                else:
+                    sw = math.sqrt(S["wt"][k]); r_ += [sw * (a_[0] - t_[0]), sw * (a_[1] - t_[1])]
+            return r_
+
+        def _rf_mean(S, x_):  # weighted mean screen error (px)
+            r_ = _rf_res(S, x_)
+            return sum(math.hypot(r_[2 * i], r_[2 * i + 1]) * math.sqrt(S["wt"][k]) for i, k in enumerate(S["ks"])) / S["W"]
+
+        def _rf_solve(S, x0):
+            x = [0.0] * 6
+            e0 = best = _rf_mean(S, x)
+            if x0 is not None:
+                ep_ = _rf_mean(S, x0)
+                if ep_ < best:
+                    x, best = list(x0), ep_
+            lam = 1e-3
+            for _ in range(8):
+                r0 = _rf_res(S, x); J = []
+                for d in range(6):
+                    h = 1e-4 if d < 3 else 1e-3
+                    xp = list(x); xp[d] += h; rp = _rf_res(S, xp)
+                    J.append([(rp[i] - r0[i]) / h for i in range(len(r0))])
+                A = [[sum(J[a][i] * J[b][i] for i in range(len(r0))) for b in range(6)] for a in range(6)]
+                g = [sum(J[a][i] * r0[i] for i in range(len(r0))) for a in range(6)]
+                ok = False
+                for _t in range(6):
+                    M = [[A[a][b] + (lam * (A[a][a] + 1e-9) if a == b else 0.0) for b in range(6)] + [-g[a]] for a in range(6)]
+                    sing = False
+                    for c in range(6):  # Gauss-Jordan
+                        pv = max(range(c, 6), key=lambda r: abs(M[r][c])); M[c], M[pv] = M[pv], M[c]
+                        if abs(M[c][c]) < 1e-15:
+                            sing = True; break
+                        for r in range(6):
+                            if r != c:
+                                f_ = M[r][c] / M[c][c]
+                                M[r] = [M[r][q] - f_ * M[c][q] for q in range(7)]
+                    if sing:
+                        lam *= 10.0; continue
+                    xn = [x[i] + M[i][6] / M[i][i] for i in range(6)]
+                    en = _rf_mean(S, xn)
+                    if en < best:
+                        x, best, lam, ok = xn, en, lam * 0.3, True
+                        break
+                    lam *= 10.0
+                if not ok:
+                    break
+            return e0, best, x
+
+        def _rf_apply(S, out, x):
+            Rf = _rf_rot(x[:3]); ca = S["ca"]
+            new = dict(out)
+            for k in _rf_mov:
+                if k in out:
+                    d_ = mv3(Rf, [out[k][1][i] - ca[i] for i in range(3)])
+                    new[k] = (mm3(Rf, out[k][0]), [ca[i] + d_[i] + x[3 + i] for i in range(3)])
+            return new
+
+        def _rf_step(a, b):  # from a toward b by at most the per-frame limits
+            dr = [b[i] - a[i] for i in range(3)]; dt = [b[3 + i] - a[3 + i] for i in range(3)]
+            nr = math.sqrt(sum(c * c for c in dr)); nt = math.sqrt(sum(c * c for c in dt))
+            kr = min(1.0, _RF_LR / nr) if nr > 1e-12 else 1.0; kt = min(1.0, _RF_LT / nt) if nt > 1e-12 else 1.0
+            return [a[i] + kr * dr[i] for i in range(3)] + [a[3 + i] + kt * dt[i] for i in range(3)]
+
+        def _rf_sequence(aname, pairs, rws):
+            n = len(pairs)
+            Ss = [_rf_setup(w_, o_) for w_, o_ in pairs]
+            if n < 3 or any(S_ is None for S_ in Ss):
+                return rws
+            tgt, e0s, prev = [], [], None
+            for S_ in Ss:
+                e0, best, x = _rf_solve(S_, prev)
+                e0s.append(e0)
+                tgt.append(x if best < e0 else [0.0] * 6)
+                prev = x if best < e0 else None
+            a = [[0.0] * 6]  # first frame: identity
+            for i in range(1, n):
+                a.append(_rf_step(a[-1], tgt[i]))
+            a[-1] = [0.0] * 6
+            mr = max(math.sqrt(sum(c * c for c in v[:3])) for v in a); mt = max(math.sqrt(sum(c * c for c in v[3:])) for v in a)
+            N = max(1, int(math.ceil(max(mr / _RF_LR, mt / _RF_LT))))
+            xs = [[c * min(1.0, (n - 1 - i) / N) for c in a[i]] for i in range(n)]  # ease out to identity at the end
+            e1s = [_rf_mean(Ss[i], xs[i]) for i in range(n)]
+            w0, w1 = max(e0s), max(e1s)
+            if w1 > w0 + 0.5:
+                print(f"   REFIT {aname}: off (worst frame {w0:.0f} -> {w1:.0f} px with it)")
+                return rws
+            out_ = [_rf_apply(Ss[i], rws[i], xs[i]) for i in range(n)]
+            st = max(math.degrees(math.sqrt(sum((xs[i + 1][j] - xs[i][j]) ** 2 for j in range(3)))) for i in range(n - 1))
+            print(f"   REFIT {aname}: worst frame {w0:.0f} -> {w1:.0f} px (mean screen error), max turn "
+                  f"{math.degrees(max(math.sqrt(sum(c * c for c in v[:3])) for v in xs)):.1f} deg, max step {st:.1f} deg/frame, "
+                  f"identity at both ends")
+            return out_
         proj_xref = sum(gun_x) / len(gun_x) if gun_x else proj_c[0]
         print(f"   Rust projection: depth x{proj_k:.3f} about the eye at {[round(c, 2) for c in proj_c]}, "
               f"gun mean depth {proj_xref:.2f} in")
@@ -1252,7 +1396,15 @@ def build(cfg: dict) -> dict:
         if spec.get("max_frames"):
             idx = idx[:int(spec["max_frames"])]
         delta = ads_d if spec.get("ads") else hip_delta
+        _rfc = None  # REFIT: collect this anim's frames, refit them as one sequence
+        if proj_k and "_rf_collect" in dir() and not spec.get("ads") and not spec.get("rust_timeline") and len(idx) > 2:
+            _rfc = []
+            _rf_collect[0] = _rfc
         rws = [rust_world(frames[i]) for i in idx]
+        if _rfc is not None:
+            _rf_collect[0] = None
+            if len(_rfc) == len(rws) and all(_rfc[i][1] is rws[i] for i in range(len(rws))):
+                rws = _rf_sequence(aname, _rfc, rws)
         if spec.get("rebase_to_idle", bool(spec.get("ads"))):
             # Rust's ADS clips (fire_ADS, ...) start from its idle_ADS pose, but BO3's ADS idle is our hip idle clip
             # moved by ads_delta. Shift the whole clip rigidly so its first frame puts the gun where the idle clip
