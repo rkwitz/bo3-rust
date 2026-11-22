@@ -1688,8 +1688,32 @@ def build(cfg: dict) -> dict:
             at = p_[a_][1]
             r2 = [pos_[i] + mv3(rot_, _to_rust(at))[i] for i in range(3)]
             na = _from_rust(r2)
-            ra = mv3(rot_, at)
-            D = (rot_, [na[i] - ra[i] for i in range(3)])
+            # SPRINTEXACT3: orientation = the nearest rotation to the linear part of S M S^-1 at the gun (forward axis
+            # body -> muzzle, and up), not Rust's raw rotation (which tilts the depth-stretched BO3 gun too far)
+
+            def _lin(v):  # linear part of S rot S^-1 (S: depth x _pk along _pd)
+                sd = sum(v[i] * _pd[i] for i in range(3))
+                u = [v[i] + (1.0 / _pk - 1.0) * sd * _pd[i] for i in range(3)]
+                u = mv3(rot_, u)
+                sd = sum(u[i] * _pd[i] for i in range(3))
+                return [u[i] + (_pk - 1.0) * sd * _pd[i] for i in range(3)]
+
+            def _frame(fw, up):  # Gram-Schmidt: columns fw, side, up
+                n = math.sqrt(sum(c * c for c in fw)) or 1.0
+                x = [c / n for c in fw]
+                d = sum(up[i] * x[i] for i in range(3))
+                z = [up[i] - d * x[i] for i in range(3)]
+                n = math.sqrt(sum(c * c for c in z)) or 1.0
+                z = [c / n for c in z]
+                y = [z[1] * x[2] - z[2] * x[1], z[2] * x[0] - z[0] * x[2], z[0] * x[1] - z[1] * x[0]]
+                return [[x[i], y[i], z[i]] for i in range(3)]
+            bt_ = p_[body][1] if body in p_ else [at[0] - 10.0, at[1], at[2]]
+            fw0 = [at[i] - bt_[i] for i in range(3)]
+            up0 = [0.0, 0.0, 1.0]
+            F0, F1 = _frame(fw0, up0), _frame(_lin(fw0), _lin(up0))
+            Rr = mm3(F1, tr3(F0))
+            ra = mv3(Rr, at)
+            D = (Rr, [na[i] - ra[i] for i in range(3)])
             return {k: (v if k in _SPRINT_KEEP else compose(D, v)) for k, v in p_.items()}
 
         def _low(p_, a):  # ViewmodelLower: rot *= Euler(lower) about the root (the camera)
