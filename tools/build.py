@@ -464,6 +464,27 @@ def build_weapon(w: dict, bo3: Path, mod_name: str, stage: Path, blender: Path) 
     if any(str(c.get("hasADS")) == "0" for c in (_ent.get("components") or []) if isinstance(c, dict)):
         fields["aimDownSight"] = "0"
         print("   no ADS: Rust hasADS 0 -> aimDownSight 0")
+    _ns = native_spin(w, REPO / "reference" / "rust" / w.get("rust_weapon", ""))
+    if _ns:
+        # SPINUP4: BO3's native minigun spin; ADS = hip at the nearest-to-no-zoom focal, so aiming only spins it
+        fields.update({"fireType": "Minigun", "spinMinigunOnADS": "1", "spinUpTime": f"{_ns['spin_up']:g}",
+                       "spinDownTime": f"{_ns['spin_down']:g}", "spinRate": f"{_ns['rate']:.1f}", "aimDownSight": "1",
+                       "adsZoom1_focalLength": "15", "adsZoom2_focalLength": "15", "adsZoom3_focalLength": "15",
+                       "adsDofStart": "0", "adsDofEnd": "0"})
+        _stock4 = wgdt[base["weapon_entry"]]["fields"]
+        _hv = lambda k: fields.get(k, _stock4.get(k))  # noqa: E731
+        if _hv("hipSpreadStandMin") is not None:
+            fields["adsSpread"] = _hv("hipSpreadStandMin")
+        if _hv("moveSpeedScale") is not None:
+            fields["adsMoveSpeedScale"] = _hv("moveSpeedScale")
+        _cp = []
+        for k in sorted(set(_stock4) | set(fields)):
+            if k.startswith("hip") and ("Kick" in k or "Idle" in k) and ("ads" + k[3:]) in _stock4 and _hv(k) is not None:
+                fields["ads" + k[3:]] = _hv(k)
+                _cp.append(k[3:])
+        print(f"   SPINUP4: native minigun: spinUpTime {_ns['spin_up']:g}, spinDownTime {_ns['spin_down']:g}, spinRate "
+              f"{_ns['rate']:.1f} deg/frame (Rust {_ns['deg_s']:.0f} deg/s, bone {_ns['bone']}), ADS focal 15 = hip pose, "
+              f"ADS spread/move/kick from hip ({len(_cp)} fields)")
     gdf = wgdt[base["weapon_entry"]]["type"]
     proj = w.get("projectile")
     if proj:  # Rust projectile flight (_bo3_rust_projectile.gsc)
@@ -521,8 +542,9 @@ def build_weapon(w: dict, bo3: Path, mod_name: str, stage: Path, blender: Path) 
                                                                  round(proj_tip, 3) if pmesh else 0.0]) if proj else None,
             "melee": melee_values(w, data, rust_report) if mel else None,
             # SPINUP2: Rust SpinUpWeapon (Minigun): [spinUpTime, timeBetweenSpinToggle] for _bo3_rust_spinup.gsc
-            "spinup": next(([float(c["spinUpTime"]), float(c.get("timeBetweenSpinToggle") or 0.0)]
-                            for c in (_ent.get("components") or []) if isinstance(c, dict) and c.get("spinUpTime") is not None), None)}
+            "spinup": None if native_spin(w, REPO / "reference" / "rust" / w.get("rust_weapon", "")) else  # SPINUP4
+            next(([float(c["spinUpTime"]), float(c.get("timeBetweenSpinToggle") or 0.0)]
+                  for c in (_ent.get("components") or []) if isinstance(c, dict) and c.get("spinUpTime") is not None), None)}
 
 
 def rust_controller_anims(ra: dict, ref: Path, clips: dict, w: dict) -> list:
@@ -799,6 +821,50 @@ def ruststate_anims(anims: list, ra: dict, ref: Path, clips: dict, w: dict) -> l
     return out
 
 
+SPIN_TAGS = ["tag_barrel_spin", "tag_spin", "tag_barrel", "j_barrel", "j_spin"]  # SPINUP4: candidate names
+
+
+def native_spin(w: dict, ref: Path) -> dict | None:
+    """SPINUP4: BO3 native minigun data for a Rust spin-up gun (SpinUpWeapon spinUpTime > 0, hasADS 0), else None."""
+    ent = (((ATT_CFG.get("_weapons_json") or {}).get(w.get("rust_weapon")) or {}).get("entity") or {})
+    comps = [c for c in (ent.get("components") or []) if isinstance(c, dict)]
+    up = next((float(c["spinUpTime"]) for c in comps if c.get("spinUpTime") is not None), 0.0)
+    if up <= 0 or not any(str(c.get("hasADS")) == "0" for c in comps):
+        return None
+    import math as _m
+    import unity_anim as U
+    bone, deg_s = None, 0.0
+    ap = ref / "animator.json"
+    ra = w.get("rust_anims") or {}
+    if ap.exists() and ra.get("gun_avatar"):
+        an = json.loads(ap.read_text(encoding="utf-8"))
+        av = sorted(ref.glob(ra["gun_avatar"] + " @*.json"))
+        for sm in an["state_machines"]:
+            st = next((s for s in sm["states"] if s["name"] == "spin"), None)
+            cl = [b["clip"] for bt in (st or {}).get("blend_trees", []) for b in bt if isinstance(b.get("clip"), str)]
+            hits = sorted((ref / ra.get("clips_dir", "anims")).glob(f"{cl[0]} @*.json")) if cl else []
+            if not (st and hits and av):
+                continue
+            c = U.load_clip(hits[0])
+            mc = c["m_MuscleClip"]
+            L = float(mc["m_StopTime"]) - float(mc["m_StartTime"])
+            fr, _ = U.sample(c, U.load_avatar(av[0]), fps=240)
+            best = (0.0, None)
+            for k in fr[0]:
+                tot, prev = 0.0, fr[0][k][1]
+                for f_ in fr[1:]:
+                    q = f_[k][1]
+                    tot += 2 * _m.degrees(_m.acos(min(1.0, abs(sum(a * b for a, b in zip(prev, q))))))
+                    prev = q
+                if tot > best[0]:
+                    best = (tot, k)
+            if best[1] and L > 0:
+                bone, deg_s = best[1].split("/")[-1], best[0] / L * float(st.get("speed") or 1.0)
+            break
+    return {"spin_up": up, "spin_down": 0.05, "rate": min(90.0, deg_s * 0.05) if deg_s else 1.0, "deg_s": deg_s,
+            "bone": bone}
+
+
 def raise_sound_layers(ra: dict, ref: Path, rust_report: dict | None, src: str, have: list) -> list:
     """RAISESOUND: ["stem@t", ...] for the raise sound: the baked raise anim's Rust events that resolve to a WAV
     (unity_anim.resolve_sound, k = 1); if none and nothing hand-written, the gun's deploy WAV (1P, else -3p)."""
@@ -993,6 +1059,9 @@ def build_rust_viewmodel(w: dict, ra: dict, ref: Path, bo3: Path, xdir: Path, bl
            "camera_zoom": bool(ads_focal) and (not hb or hb.get("mode") == "near")}  # NEAR_MODE
     # PREFABMESH: the viewmodel prefab tree (rigid meshes on rig bones) + where its meshes are
     cfg["prefab_tree"] = ((ATT_CFG.get("_weapons_json") or {}).get(w["rust_weapon"]) or {}).get("viewmodel") or {}
+    _ns = native_spin(w, ref)  # SPINUP4: spin tags on the Rust barrel bone; ADS pose = hip pose
+    if _ns and _ns.get("bone"):
+        cfg.update({"spin_bone": _ns["bone"], "spin_tags": SPIN_TAGS, "ads_as_hip": True})
     cfg["gun_fbx"] = str(ref / ra["gun_fbx"])  # MESHSPACE: raw skinned vertices = Rust's mesh space
     # RUNBOB: BaseViewModel.pivot (Rust's bob rotates about it) and the Bob/Lower values when the prefab tree lacks them
     _pv = ref / "viewmodel_pivot.json"
@@ -1535,20 +1604,35 @@ def build_sounds(w: dict, ref: Path, bo3: Path, stage: Path, mod_name: str, rust
             sounds.mix(layers, p, channels=ch)
             rows.append((f"{name}_{event}_{who}", p, who == "plr"))
 
-    write_aliases(bo3, stage, mod_name, [(alias, rel(p), plr) for alias, p, plr in rows])
+    _loops = set()
+    if native_spin(w, ref):  # SPINUP4: Rust's motor sounds as BO3's minigun spin sounds
+        _st = sorted(f.name.split(" @")[0] for f in (ref / "audio").glob("*.wav"))
+        for ev_, key_ in (("spin_start", "motor-start"), ("spin_loop", "motor-loop-unpitched"), ("spin_stop", "motor-stop")):
+            stem_ = next((s_ for s_ in _st if key_ in s_), None)
+            if not stem_:
+                continue
+            for who, ch in (("plr", 2), ("npc", 1)):
+                p = out / f"{ev_}_{who}.wav"
+                sounds.mix([(find_wav(ref, stem_), 0.0, 1.0)], p, channels=ch)
+                rows.append((f"{name}_{ev_}_{who}", p, who == "plr"))
+                if ev_ == "spin_loop":
+                    _loops.add(f"{name}_{ev_}_{who}")
+            print(f"   SPINUP4: {ev_} <- {stem_}")
+    write_aliases(bo3, stage, mod_name, [(alias, rel(p), plr) for alias, p, plr in rows], loops=_loops)
     a = lambda ev, who: f"{name}_{ev}_{who}"  # noqa: E731
     fields = {"fireSound": a("fire", "npc"), "fireSoundPlayer": a("fire", "plr"),
               "lastShotSound": a("fire", "npc"), "lastShotSoundPlayer": a("fire", "plr")}
     # RELOADSOUND: reloads play by notetrack; blank the GDT reload sounds so the cloned AP9 entry's don't play
     for gdt_field in ("reloadSound", "reloadEmptySound", "reloadStartSound", "reloadEndSound"):
         fields[gdt_field] = ""; fields[gdt_field + "Player"] = ""
-    for gdt_field, ev in (("raiseSound", "raise"), ("firstRaiseSound", "first_raise")):
+    for gdt_field, ev in (("raiseSound", "raise"), ("firstRaiseSound", "first_raise"), ("startSpinSound", "spin_start"),
+                          ("spinLoopSound", "spin_loop"), ("stopSpinSound", "spin_stop")):  # SPINUP4: spin sounds
         if any(r[0] == a(ev, "plr") for r in rows):
             fields[gdt_field] = a(ev, "npc"); fields[gdt_field + "Player"] = a(ev, "plr")
     return fields
 
 
-def write_aliases(bo3: Path, stage: Path, mod_name: str, rows: list, ui: bool = False) -> None:
+def write_aliases(bo3: Path, stage: Path, mod_name: str, rows: list, ui: bool = False, loops: set | None = None) -> None:
     """Append rows (alias, FileSpec, is_player) to sound/aliases/<mod>.csv (columns from your Mod Tools' example
     alias file) and (re)write the sound zone config. ui=True: 2D UI-style sounds (hit marker etc.)."""
     header = (bo3 / "share/raw/sound/aliases/user_aliases.csv").read_text(encoding="latin-1").splitlines()[0].rstrip(",").split(",")
@@ -1571,6 +1655,8 @@ def write_aliases(bo3: Path, stage: Path, mod_name: str, rows: list, ui: bool = 
                     "LimitCount": "6", "LimitType": "oldest", "PitchMin": "-30", "PitchMax": "30",
                     "PanType": "2d" if plr else "3d", "DuckGroup": "snp_wpn_1p" if plr else "",
                     "DistMin": "" if plr else "120", "DistMaxDry": "" if plr else "8000", "DistMaxWet": "" if plr else "10000"}
+        if loops and alias in loops:  # SPINUP4: looping alias (minigun spin loop)
+            vals["Looping"] = "looping"
         lines.append(",".join(vals.get(h, "") for h in header))
     aliases.write_text("\r\n".join(lines) + "\r\n", encoding="latin-1", newline="")  # no "\r\r\n"
     # The sound zone must be named like the fastfile it goes in (zm_mod), and alias files are looked up relative to

@@ -632,6 +632,29 @@ def build(cfg: dict) -> dict:
         r = bind[body][0]
         index[tag] = len(bones); bind[tag] = (r, pos)
         bones.append({"name": tag, "parent": index[body], **pose_from(r, pos)})
+    # SPINUP4: BO3's minigun spins a barrel tag in code: a chain of the candidate tag names under the Rust barrel bone,
+    # on the barrel's axis (+X along the gun), with the barrel's vertices on the last tag, so whichever name the engine
+    # spins turns the barrel
+    _spin_chain = []
+    _sb = ("rs_" + cfg["spin_bone"]) if cfg.get("spin_bone") else None
+    if _sb and _sb in index:
+        _bi = index[_sb]
+        _pts = [v["offset"] for v in model["verts"] if any(b_ == _bi and w_ > 0.5 for b_, w_ in v["weights"])]
+        if _pts:
+            _c = [sum(p[i] for p in _pts) / len(_pts) for i in range(3)]
+            _r = bind[body][0]
+            _par = _bi
+            for tag in cfg.get("spin_tags") or []:
+                if tag in index:
+                    continue
+                index[tag] = len(bones); bind[tag] = (_r, _c)
+                bones.append({"name": tag, "parent": _par, **pose_from(_r, _c)})
+                _spin_chain.append(tag)
+                _par = index[tag]
+            for v in model["verts"]:
+                v["weights"] = [((_par if b_ == _bi else b_), w_) for b_, w_ in v["weights"]]
+            print(f"   SPINUP4: spin tags {' > '.join(_spin_chain)} under {_sb} at {[round(x, 2) for x in _c]}; "
+                  f"{len(_pts)} barrel vertices on {_spin_chain[-1]}")
     for i, b in enumerate(bones):
         b["index"] = i
     for i, v in enumerate(model["verts"]):
@@ -1099,7 +1122,8 @@ def build(cfg: dict) -> dict:
     idle_ap9 = xbin.read_xanim(cfg["ap9_idle"])
     ap9_parts = [p["name"] for p in idle_ap9["parts"]]
     ap9_pose0 = {p["name"]: pose_mat(idle_ap9["frames"][0]["parts"][p["index"]]) for p in idle_ap9["parts"]}
-    keep_ap9 = [n for n in ap9_parts if n in [b["name"] for b in sk_bones[:base_n]]]
+    keep_ap9 = [n for n in ap9_parts if n in [b["name"] for b in sk_bones[:base_n]]
+                and n not in set(cfg.get("spin_tags") or [])]  # SPINUP4: our spin tags, not the AP9's
     hide = (0.0, 0.0, -1000.0)
     def mix(fa, fb, w):
         """Blend two sampled frames ((gun, hands) dicts of path -> (t, q, s) local) by w, per bone (CROSSFADE)."""
@@ -1145,6 +1169,12 @@ def build(cfg: dict) -> dict:
             poses["tag_flash"] = compose(poses[body], rel)
             rel = compose(invert(bind[body]), (bind[body][0], bind["tag_brass"][1]))
             poses["tag_brass"] = compose(poses[body], rel)
+        if _spin_chain and _sb in poses:  # SPINUP4: the barrel held at its bind pose under its parent; tags follow it
+            _pp = [b_["name"] for b_ in bones if b_["index"] == bones[index[_sb]]["parent"]][0]
+            if _pp in poses:
+                poses[_sb] = compose(poses[_pp], compose(invert(bind[_pp]), bind[_sb]))
+            for tag in _spin_chain:
+                poses[tag] = compose(poses[_sb], compose(invert(bind[_sb]), bind[tag]))
         if hb_info and hb_info.get("mode") == "axis":  # Rust's view squash for this frame's camera
             helper_bones.pose_axis(hb_info, bones, bind, poses, torso_delta if ads > 0 else None, ads,
                                    tags=(("tag_flash", body), ("tag_brass", body)))
@@ -1326,6 +1356,8 @@ def build(cfg: dict) -> dict:
     for spec in cfg["anims"] + optic_specs:
         aname, src = spec["name"], spec.get("clip")
         ads_d = spec.get("_ads_delta") or ads_delta  # a sight/scope mod's own ADS move, else the gun's
+        if cfg.get("ads_as_hip"):  # SPINUP4: ADS holds the hip pose (aiming only spins the barrel)
+            ads_d = hip_delta
         if hb_info and ads_d and hb_info.get("mode") != "axis":  # the depth scale's constant part rides on tag_torso
             ads_d = helper_bones.ads_plus(hb_info, ads_d, mv3)
         ap_ = cfg.get("ads_pose_clip")
