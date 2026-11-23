@@ -437,6 +437,14 @@ def build_weapon(w: dict, bo3: Path, mod_name: str, stage: Path, blender: Path) 
             fields[_af] = f"{_t - 0.05:.3f}".rstrip("0").rstrip(".")
             _ra.append(f"{_tf[6:-4] or 'normal'} {_t:g}->{fields[_af]}")
     fields["reloadStartAddTime"] = "0"
+    # LASTSHOT: a dedicated last-shot anim (ruststate_anims) sets lastFireTime to its length, so it ends on the empty idle
+    _ls = (ra or {}).get("gdt_anims", {}).get("lastShotAnim") or ""
+    _lr = ((rust_report or {}).get("ruststate") or {}).get(f"vm_{name}_{_ls}") if _ls.endswith("_last") else None
+    if _lr and _lr.get("length"):
+        import math as _m
+        _lft = max(float(fields.get("fireTime") or 0.0), _m.ceil(float(_lr["length"]) / 0.05 - 1e-6) * 0.05)
+        print(f"   LASTSHOT: lastFireTime {fields.get('lastFireTime')} -> {_lft:.2f} (last-shot anim {float(_lr['length']):.3f} s)")
+        fields["lastFireTime"] = f"{_lft:.2f}"
     print(f"   RELOADADD: ammo at the end of the reload ({'per shell, ' if str(fields.get('segmentedReload', _stock.get('segmentedReload'))) == '1' else ''}"
           f"time -> add): {', '.join(_ra)}")
     # NOADS: Rust's held entity says whether the gun can aim at all (Minigun hasADS 0: hip fire only)
@@ -735,6 +743,44 @@ def ruststate_anims(anims: list, ra: dict, ref: Path, clips: dict, w: dict) -> l
             if fa and rc_ and fa.get("rust_state") and rc_.get("clip") and not (rc_.get("rust_state") or {}).get("from")                     and fa["rust_state"]["to"] == "idle":
                 fa["rust_state"].update(to=rc_["clip"], to_t=float(rc_.get("start") or 0.0), to_state="rechamber start")
                 print(f"   RUSTSTATE {ga[fs]}: ends on the rechamber's first pose ({base(rc_['clip'])} at {fa['rust_state']['to_t']:g} s)")
+    # LASTSHOT: BO3 plays no rechamber after the last round: a last shot sharing a fire anim that doesn't end on idle
+    # gets its own anim, Rust's attack state (whole clip) with its exit + fade into idle
+    for fs, ls in (("fireAnim", "lastShotAnim"), ("adsFireAnim", "adsLastShotAnim")):
+        an = ga.get(ls)
+        if not an or an not in by_name or ga.get(fs) != an:
+            continue
+        fa = out[by_name[an]]
+        rs0 = fa.get("rust_state") or {}
+        if not fa.get("clip") or fa.get("start"):
+            continue
+        s_ = state_of(fa["clip"], bool(fa.get("ads")))
+        # the pose BO3 goes to after the last round: the empty idle; Rust's attack exits into its state (Crossbow:
+        # idle_unloaded) or into idle
+        ea = out[by_name[ga["emptyIdleAnim"]]] if ga.get("emptyIdleAnim") in by_name else None
+        e_clip = ea.get("clip") if ea and ea.get("clip") and base(ea["clip"]) != base(idle_key) else None
+        e_st = state_of(e_clip) if e_clip else None
+        t_e = next((t for t in (s_ or {}).get("transitions", []) if t.get("has_exit_time") and e_st
+                    and t["to"] == e_st["name"]), None)
+        why = ("split clip" if fa.get("end") is not None else "fire+rechamber timeline" if fa.get("rust_timeline")
+               else "ends on the rechamber" if rs0 and rs0.get("to") != "idle"
+               else f"Rust exits into the empty idle ({e_st['name']})" if t_e else None)
+        if not why:
+            continue
+        t = t_e or (out_t(s_) if s_ else None)
+        if not t:
+            print(f"   LASTSHOT {an}: no Rust state with an exit into idle; last shot stays the fire anim")
+            continue
+        nn = f"{an}_last"
+        na = {k: v for k, v in fa.items() if k not in ("end", "start", "end_inclusive", "rust_timeline", "rust_state")}
+        na["name"] = nn
+        na["rust_state"] = {"speed": float(s_.get("speed") or 1.0), "exit": float(t["exit_time"]), "fade": dur(t, s_),
+                            "to": ckey(e_clip) if t_e else "idle", "from": rs0.get("from"), "in_fade": rs0.get("in_fade") or 0.0,
+                            "gdt_time": None, "state": s_["name"], "fit": "rust", "to_state": t["to"]}
+        out.append(na)
+        by_name[nn] = len(out) - 1
+        ga[ls] = nn
+        print(f"   LASTSHOT {ls}: {an} {why} -> {nn} = Rust state {s_['name']} x{na['rust_state']['speed']:g}, exit "
+              f"{t['exit_time']:.3f}, fade {na['rust_state']['fade']:.3f} s into {t['to']}")
     if loop_key and loop_state:
         # report whether Rust's single-round clip starts on the Reload Idle pose (the loop is blended in from it)
         print(f"   RUSTSTATE loop pose: Rust state {loop_state} clip {base(loop_key)}")
