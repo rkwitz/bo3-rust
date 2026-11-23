@@ -32,6 +32,16 @@ function __init__()
 	callback::on_spawned( &on_player_spawned );
 }
 
+function spin_log( msg )  // SPINUP3: one line per spin state change (dvar bo3_rust_spinup_log 0 = quiet)
+{
+	if ( GetDvarString( "bo3_rust_spinup_log" ) == "0" )
+	{
+		return;
+	}
+	PrintLn( "bo3-rust: spin: " + msg );
+	IPrintLn( "bo3-rust: spin: " + msg );
+}
+
 function release()
 {
 	if ( IS_TRUE( self.bo3_rust_spin_blocked ) )
@@ -52,6 +62,7 @@ function on_player_spawned()
 	spin = 0.0;		// 0 = still, 1 = up to speed
 	on = false;
 	toggled = -100000;
+	spin_t0 = 0;
 	while ( true )
 	{
 		name = bo3_rust_recoil::table_name( self GetCurrentWeapon() );
@@ -64,12 +75,35 @@ function on_player_spawned()
 			continue;
 		}
 		row = level.bo3_rust_spinup[ name ];
-		want = self AdsButtonPressed() || self AttackButtonPressed();
+		aim = self AdsButtonPressed();
+		fire = self AttackButtonPressed();
+		want = aim || fire;
 		now = GetTime();
 		if ( want != on && now - toggled >= row[ S_TOGGLE ] * 1000 )
 		{
 			on = want;
 			toggled = now;
+			if ( on )
+			{
+				how = "fire";
+				if ( aim && fire )
+				{
+					how = "aim+fire";
+				}
+				else if ( aim )
+				{
+					how = "aim";
+				}
+				spin_log( name + " on (" + how + "), up in " + row[ S_UP ] + " s" );
+			}
+			else
+			{
+				spin_log( name + " off after " + ( now - spin_t0 ) + " ms (spin reset)" );
+			}
+		}
+		if ( on && spin == 0.0 )
+		{
+			spin_t0 = now;
 		}
 		if ( on )
 		{
@@ -90,6 +124,10 @@ function on_player_spawned()
 		}
 		else if ( spin >= 1.0 )
 		{
+			if ( IS_TRUE( self.bo3_rust_spin_blocked ) )
+			{
+				spin_log( name + " up after " + ( now - spin_t0 ) + " ms: fire released" );
+			}
 			self release();
 		}
 		self.bo3_rust_spin = spin;
