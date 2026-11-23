@@ -162,6 +162,101 @@ def sliver(tri, verts, max_area=0.5, min_area=1e-4) -> bool:
     return au <= 1e-10 and area < max_area
 
 
+def _fbx_skinned_raw(path):
+    """MESHSPACE: {geometry name: raw vertex list} for each skinned geometry of a binary FBX."""
+    import struct, zlib
+    data = Path(path).read_bytes()
+    wide = struct.unpack("<I", data[23:27])[0] >= 7500
+    def node(off):
+        if wide:
+            end, np_, _ = struct.unpack("<QQQ", data[off:off + 24]); off += 24
+        else:
+            end, np_, _ = struct.unpack("<III", data[off:off + 12]); off += 12
+        nl = data[off]; off += 1
+        if end == 0:
+            return None, off
+        name = data[off:off + nl].decode(errors="replace"); off += nl
+        props = []
+        for _ in range(np_):
+            t = chr(data[off]); off += 1
+            if t in "YCIFDL":
+                fmt = {"Y": "<h", "C": "<?", "I": "<i", "F": "<f", "D": "<d", "L": "<q"}[t]; n = struct.calcsize(fmt)
+                props.append(struct.unpack(fmt, data[off:off + n])[0]); off += n
+            elif t in "fdlib":
+                n, enc, cl = struct.unpack("<III", data[off:off + 12]); off += 12
+                raw = data[off:off + cl]; off += cl
+                raw = zlib.decompress(raw) if enc else raw
+                props.append(list(struct.unpack("<%d%s" % (n, {"f": "f", "d": "d", "l": "q", "i": "i", "b": "?"}[t]), raw)))
+            elif t in "SR":
+                n = struct.unpack("<I", data[off:off + 4])[0]; off += 4
+                props.append(data[off:off + n]); off += n
+        kids = []
+        while off < end:
+            k, off = node(off)
+            if k is None:
+                break
+            kids.append(k)
+        return (name, props, kids), end
+    off, top = 27, []
+    while off < len(data) - 160:
+        n, off2 = node(off)
+        if n is None:
+            break
+        top.append(n); off = off2
+    objs = next((n for n in top if n[0] == "Objects"), None)
+    conns = next((n for n in top if n[0] == "Connections"), None)
+    if not objs or not conns:
+        return {}
+    byid = {o[1][0]: o for o in objs[2] if o[1] and isinstance(o[1][0], int)}
+    kids = {}
+    for c in conns[2]:
+        if c[1] and c[1][0] in (b"OO", b"OP"):
+            kids.setdefault(c[1][2], []).append(c[1][1])
+    out = {}
+    for gid, o in byid.items():
+        if o[0] != "Geometry":
+            continue
+        if not any(byid.get(k, ("",))[0] == "Deformer" and byid[k][1][2] == b"Skin" for k in kids.get(gid, [])):
+            continue  # rigid meshes keep the dump (their vertices are in their own object space)
+        V = next((k[1][0] for k in o[2] if k[0] == "Vertices"), None)
+        if V:
+            out[o[1][1].split(b"\x00")[0].decode(errors="replace")] = [V[i:i + 3] for i in range(0, len(V), 3)]
+    return out
+
+
+def _meshspace(dump, fbx):
+    """MESHSPACE: put each skinned gun mesh at its raw FBX vertices (Unity = (-x, y, z)); report what moved."""
+    try:
+        raw = _fbx_skinned_raw(fbx)
+    except Exception as e:  # unreadable FBX: keep the dump
+        print(f"   mesh space: FBX not read ({e})"); return
+    moved = []
+    for me in (dump["files"][1]["meshes"] if len(dump["files"]) > 1 else []):
+        r = raw.get(me["name"])
+        if not r or len(r) != len(me["verts"]):
+            continue
+        U = [blender_to_unity(v["p"]) for v in me["verts"]]
+        T = [[-p[0], p[1], p[2]] for p in r]
+        worst = max(math.dist(u, t) for u, t in zip(U, T))
+        if worst < 1e-4:
+            continue
+        a = []  # per-axis scale dump -> raw, for the normals (Blender transformed them by the inverse transpose)
+        for ax in range(3):
+            n = len(T); mu = sum(u[ax] for u in U) / n; mt = sum(t[ax] for t in T) / n
+            vu = sum((u[ax] - mu) ** 2 for u in U) or 1e-12
+            a.append(sum((u[ax] - mu) * (t[ax] - mt) for u, t in zip(U, T)) / vu)
+        for v, t in zip(me["verts"], T):
+            v["p"] = [-t[0] / 100.0, -t[2] / 100.0, t[1] / 100.0]  # inverse of blender_to_unity
+        if all(x > 0 for x in a):
+            for tri in me.get("tris", []):
+                for c in tri["c"]:
+                    nu = blender_dir_to_unity(c[1]); nu = [nu[i] / a[i] for i in range(3)]
+                    ln = math.sqrt(sum(x * x for x in nu)) or 1.0; nu = [x / ln for x in nu]
+                    c[1] = [-nu[0], -nu[2], nu[1]]
+        moved.append(f"{me['name']} (max {100 * worst / 2.54:.1f} in, axis scale {', '.join(f'{x:.3f}' for x in a)})")
+    print("   mesh space (Rust bind poses): " + ("; ".join(moved) if moved else "dump already matches"))
+
+
 # ---------------------------------------------------------------- build
 SKIP_MESHES = {"v_CharmAnchor"}  # gun-rig meshes never drawn (no material in Rust either)
 
@@ -175,6 +270,8 @@ def build(cfg: dict) -> dict:
     # whose squash differs can set depth_squash = its squash / the SAR's (Bolt: 0.35 / 0.56).
     sp = Space(cfg["camera_offset"], cfg.get("depth_squash", 1.0))
     dump = json.loads(Path(cfg["dump"]).read_text())
+    if cfg.get("gun_fbx"):  # MESHSPACE
+        _meshspace(dump, cfg["gun_fbx"])
     hav, gav = U.load_avatar(cfg["hands_avatar"]), U.load_avatar(cfg["gun_avatar"])
     name = cfg["name"]
 

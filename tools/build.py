@@ -976,6 +976,7 @@ def build_rust_viewmodel(w: dict, ra: dict, ref: Path, bo3: Path, xdir: Path, bl
            "camera_zoom": bool(ads_focal) and (not hb or hb.get("mode") == "near")}  # NEAR_MODE
     # PREFABMESH: the viewmodel prefab tree (rigid meshes on rig bones) + where its meshes are
     cfg["prefab_tree"] = ((ATT_CFG.get("_weapons_json") or {}).get(w["rust_weapon"]) or {}).get("viewmodel") or {}
+    cfg["gun_fbx"] = str(ref / ra["gun_fbx"])  # MESHSPACE: raw skinned vertices = Rust's mesh space
     # RUNBOB: BaseViewModel.pivot (Rust's bob rotates about it) and the Bob/Lower values when the prefab tree lacks them
     _pv = ref / "viewmodel_pivot.json"
     cfg["vm_pivot"] = json.loads(_pv.read_text()).get("pivot") if _pv.exists() else None
