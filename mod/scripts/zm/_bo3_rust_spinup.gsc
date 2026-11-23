@@ -13,6 +13,7 @@
 #using scripts\shared\callbacks_shared;
 #using scripts\shared\system_shared;
 #using scripts\zm\_bo3_rust_recoil;
+#using scripts\zm\_bo3_rust_log;
 
 #insert scripts\shared\shared.gsh;
 
@@ -38,8 +39,7 @@ function spin_log( msg )  // SPINUP3: one line per spin state change (dvar bo3_r
 	{
 		return;
 	}
-	PrintLn( "bo3-rust: spin: " + msg );
-	IPrintLn( "bo3-rust: spin: " + msg );
+	bo3_rust_log::log( "spin: " + msg );  // PrintLn is dev-only (the retail game refuses it)
 }
 
 function release()
