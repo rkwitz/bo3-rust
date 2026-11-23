@@ -129,6 +129,13 @@ function table_name( weapon )
 // or eye_point if there is no such tag or it is implausibly far from the eye.
 function draw_muzzle( eye_point )
 {
+	// apply_drawpath25: drawn on the flight line from the eye, so the path you see is the real one. The
+	// third-person tag_flash is well off the first-person gun (hip: 24 cm low, 21 cm right) and the slide onto the
+	// flight line made nails fly an S. Dvar bo3_rust_draw_muzzle 1 brings the muzzle start back for comparison.
+	if ( GetDvarString( "bo3_rust_draw_muzzle" ) != "1" )
+	{
+		return eye_point;
+	}
 	m = self GetTagOrigin( "tag_flash" );
 	if ( isdefined( m ) && Distance( m, self GetEye() ) <= 60 )
 	{

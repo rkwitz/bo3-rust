@@ -385,7 +385,7 @@
       "_fx": "Stock BO3 airburst; its .efx ships in share/raw/fx/explosions and share/zone_source/modtools_fx.zone lists it, so it can be zoned from a mod."
     },
     "_explode": "damage = Rust 90 x 3.75 (same scale as bullet damage). explode.fx left empty: needs a real BO3 explosion fx name (e.g. the projExplosionEffect of a stock BO3 launcher GDT); a wrong name breaks the build, an empty one just draws no flash.",
-    "trail_fx": "smoke/fx_smk_hunter_crash_trail_small",
-    "_trail_fx": "Rust 40mm_grenade_he.prefab has a Smoke Trail particle system; closest stock BO3 smoke trail. apply_trails24.py."
+    "trail_fx": "smoke/fx_smk_white_md_geotrail",
+    "_trail_fx": "Rust 40mm_grenade_he.prefab has a Smoke Trail particle system. Plain stock smoke trail (same as the rocket); the hunter crash trail from trails24 flared at the gun. apply_drawpath25.py."
   }
 }
