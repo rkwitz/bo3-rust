@@ -424,6 +424,21 @@ def build_weapon(w: dict, bo3: Path, mod_name: str, stage: Path, blender: Path) 
     if wout:
         fields["worldModel"] = wm["xmodel"]
     fields.update(snd_fields)
+    # RELOADADD: the ammo goes in when the reload completes (Rust), one server frame before the reload state ends
+    _stock = wgdt[base["weapon_entry"]]["fields"]
+    _ra = []
+    for _tf, _af in (("reloadTime", "reloadAddTime"), ("reloadEmptyTime", "reloadEmptyAddTime"),
+                     ("reloadQuickTime", "reloadQuickAddTime"), ("reloadQuickEmptyTime", "reloadQuickEmptyAddTime")):
+        try:
+            _t = float(fields.get(_tf, _stock.get(_tf)) or 0.0)
+        except ValueError:
+            continue
+        if _t > 0.05:
+            fields[_af] = f"{_t - 0.05:.3f}".rstrip("0").rstrip(".")
+            _ra.append(f"{_tf[6:-4] or 'normal'} {_t:g}->{fields[_af]}")
+    fields["reloadStartAddTime"] = "0"
+    print(f"   RELOADADD: ammo at the end of the reload ({'per shell, ' if str(fields.get('segmentedReload', _stock.get('segmentedReload'))) == '1' else ''}"
+          f"time -> add): {', '.join(_ra)}")
     # NOADS: Rust's held entity says whether the gun can aim at all (Minigun hasADS 0: hip fire only)
     _ent = (((ATT_CFG.get("_weapons_json") or {}).get(w.get("rust_weapon")) or {}).get("entity") or {})
     if any(str(c.get("hasADS")) == "0" for c in (_ent.get("components") or []) if isinstance(c, dict)):
