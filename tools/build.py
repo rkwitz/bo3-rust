@@ -286,6 +286,18 @@ def build_weapon(w: dict, bo3: Path, mod_name: str, stage: Path, blender: Path) 
 
     rust_report = None
     if ra:
+        # RAISESOUND2: DoEffect events -> the effect prefab's sound (effect_sounds.json); hand-written mappings win
+        _efs = ref / "effect_sounds.json"
+        if _efs.exists():
+            _em = {}
+            for _ev, _v in json.loads(_efs.read_text(encoding="utf-8")).items():
+                _sd = sorted((_v.get("sounds") or {}).items(), key=lambda kv: ("3p" in kv[0].lower(), kv[0]))
+                _st = next((st[0] for _n, st in _sd if st), None)
+                if _st:
+                    _em[_ev] = _st
+            ra["event_sounds"] = {**_em, **(ra.get("event_sounds") or {})}
+            if _em:
+                print(f"   effect sounds (DoEffect -> effect prefab): " + ", ".join(f"{k} -> {v}" for k, v in sorted(_em.items())))
         rust_report = build_rust_viewmodel(w, ra, ref, bo3, xdir, blender, stage)
 
     wm = w.get("worldmodel")
@@ -1428,6 +1440,7 @@ def build_sounds(w: dict, ref: Path, bo3: Path, stage: Path, mod_name: str, rust
     ra = w.get("rust_anims") or {}
     stems_ = {f.name.split(" @")[0].rsplit(".", 1)[0] for f in (ref / "audio").glob("*.wav")}
     played = set()
+    _slot_layers = []  # RAISESOUND2
     for field, event, tf in SOUND_SLOTS:  # SLOTSOUND
         an_ = (ra.get("gdt_anims") or {}).get(field)
         vm_ = f"vm_{name}_{an_}" if an_ else None
@@ -1446,6 +1459,7 @@ def build_sounds(w: dict, ref: Path, bo3: Path, stage: Path, mod_name: str, rust
             print(f"   {event}: no Rust sound events in {vm_}")
             continue
         played.add(vm_)
+        _slot_layers.extend(layers)  # RAISESOUND2: the gun's resolved 1P sounds (for levelling a -3p raise)
         for who, ch in (("plr", 2), ("npc", 1)):
             p = out / f"{event}_{who}.wav"
             sounds.mix(layers, p, channels=ch)
@@ -1493,9 +1507,24 @@ def build_sounds(w: dict, ref: Path, bo3: Path, stage: Path, mod_name: str, rust
         for ev_ in ("raise", "first_raise"):
             simple[ev_] = simple.get(ev_, []) + extra
         print(f"   raise sound: + {', '.join(extra)}")
+    # RAISESOUND2: a -3p fallback in the raise is levelled to the median peak of the gun's resolved 1P sounds
+    def _peak(pth):
+        d_, _c = sounds.load(pth)
+        return max((abs(x) for x in d_), default=0.0)
+    _1p = sorted({str(pp) for pp, _o, _g in _slot_layers if "3p" not in Path(pp).name.lower()}) or \
+        sorted(str(f) for f in (ref / "audio").glob("*.wav") if "3p" not in f.name.lower())
+    _pk = sorted(_peak(Path(f)) for f in _1p)
+    _med = _pk[len(_pk) // 2] if _pk else 0.0
     for event, stems in simple.items():
         # "stem@0.16": start that sound 0.16 s into the event
         layers = [(find_wav(ref, s.partition("@")[0]), float(s.partition("@")[2] or 0), 1.0) for s in stems]
+        if event in ("raise", "first_raise") and _med > 0:
+            for i_, (lp, lo, lg) in enumerate(layers):
+                if "3p" in lp.name.lower() and (pk_ := _peak(lp)) > 0:
+                    layers[i_] = (lp, lo, _med / pk_)
+                    if event == "raise":
+                        print(f"   raise sound: {lp.name.split(' @')[0]} is -3p: peak {pk_:.0f} -> {_med:.0f} (gain x{_med / pk_:.2f}, "
+                              f"median of {len(_pk)} 1P sounds)")
         for who, ch in (("plr", 2), ("npc", 1)):
             p = out / f"{event}_{who}.wav"
             sounds.mix(layers, p, channels=ch)

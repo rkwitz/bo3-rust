@@ -833,6 +833,125 @@ def sound_defs_pass(weapons: list[str], verbose: bool = False) -> int:
     return 0
 
 
+def effect_sounds_pass(weapons: list[str], verbose: bool = False) -> int:
+    """RAISESOUND2: reference/rust/<w>/effect_sounds.json {event: {"prefab", "sounds": {SoundDefinition: [WAV stems]}}}
+    for every AnimationEvents.DoEffect event in the gun's clips: Rust spawns <localFolder>/<effectFolder>/<event>.prefab
+    (the viewmodel's AnimationEvents component), whose components point at SoundDefinitions -> AudioClips. AudioClips
+    not extracted yet are exported to audio/. Read-only on Rust's files; needs UnityPy."""
+    import UnityPy
+    rust = find_rust(doctor.load_env())
+    shared = rust / "Bundles" / "shared"
+    want = {}
+    for w in weapons:
+        ref = REPO / "reference" / "rust" / w
+        vc = ref / "viewmodel_components.json"
+        if not vc.exists():
+            continue
+        ae = next((c["fields"] for c in json.loads(vc.read_text(encoding="utf-8")) if c.get("class") == "AnimationEvents"), None)
+        if not ae or not ae.get("localFolder"):
+            continue
+        evs = set()
+        for f in (ref / "anims").glob("*@*.json"):
+            try:
+                d = json.loads(f.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                continue
+            evs |= {(e.get("data") or "").strip() for e in d.get("m_Events") or [] if e.get("functionName") == "DoEffect"}
+        evs.discard("")
+        for ev in evs:
+            want.setdefault(f"{ae['localFolder']}/{ae.get('effectFolder') or 'effects'}/{ev}.prefab".lower(), []).append((w, ev))
+    if not want:
+        print("no DoEffect events in the given weapons' clips")
+        return 0
+    print(f"[effect-sounds] {len(want)} effect prefabs; loading assetscenes.bundle + content.bundle with UnityPy")
+    sc = _unity_files(UnityPy.load(str(shared / "assetscenes.bundle")))
+    cf = _unity_files(UnityPy.load(str(shared / "content.bundle")))
+
+    def resolve(pp, f):
+        if not isinstance(pp, dict) or not pp.get("m_PathID"):
+            return None, None
+        if pp.get("m_FileID", 0) == 0:
+            return f.objects.get(pp["m_PathID"]), f
+        if pp["m_FileID"] - 1 >= len(f.externals):
+            return None, None
+        ext = f.externals[pp["m_FileID"] - 1].path.replace("\\", "/").split("/")[-1].lower()
+        tf = cf.get(ext) or sc.get(ext)
+        return (tf.objects.get(pp["m_PathID"]) if tf else None), tf
+
+    def pptrs(x):
+        if isinstance(x, dict):
+            if "m_PathID" in x and "m_FileID" in x:
+                yield x
+            else:
+                for v in x.values():
+                    yield from pptrs(v)
+        elif isinstance(x, list):
+            for v in x:
+                yield from pptrs(v)
+    roots = {}
+    for sf in sc.values():
+        for o in sf.objects.values():
+            if o.type.name == "GameObject" and (_unity_name(o) or "").lower() in want:
+                roots[(_unity_name(o) or "").lower()] = (o, sf)
+    found = {}
+    for path, (go_o, sf) in roots.items():
+        sounds, stack, seen = {}, [go_o], set()
+        while stack:
+            go = stack.pop().read_typetree()
+            for c in go.get("m_Component", []):
+                co, cfile = resolve(c["component"], sf)
+                if co is None or co.path_id in seen:
+                    continue
+                seen.add(co.path_id)
+                d = co.read_typetree()
+                for ch in d.get("m_Children", []):
+                    t, tfile = resolve(ch, cfile)
+                    g, _ = resolve(t.read_typetree()["m_GameObject"], tfile) if t is not None else (None, None)
+                    if g is not None:
+                        stack.append(g)
+                if co.type.name != "MonoBehaviour":
+                    continue
+                for pp in pptrs({k: v for k, v in d.items() if k not in ("m_GameObject", "m_Script")}):
+                    so, _ = resolve(pp, cfile)
+                    if so is None or so.type.name != "MonoBehaviour":
+                        continue
+                    sd = so.read_typetree()
+                    if "weightedAudioClips" not in sd:
+                        continue
+                    ids = [x["audioClip"]["m_PathID"] for x in sd.get("weightedAudioClips", [])]
+                    ids += [x["audioClip"]["m_PathID"] for dc in sd.get("distanceAudioClips", []) for x in dc["audioClips"]]
+                    sounds[sd["m_Name"]] = [str(i) for i in ids if i]
+        found[path] = sounds
+    work = REPO / "build" / "effectsounds_work"
+    (work / "cache").mkdir(parents=True, exist_ok=True)
+    studio = Studio(find_studio(), work / "cache", verbose)
+    for w in weapons:
+        out = REPO / "reference" / "rust" / w
+        mine = {ev: path for path, lst in want.items() for w_, ev in lst if w_ == w}
+        if not mine:
+            continue
+        (out / "audio").mkdir(parents=True, exist_ok=True)
+        have = {m.group(1): f.name.rsplit(" @", 1)[0] for f in (out / "audio").glob("*.wav") if (m := WAV_ID_RE.search(f.name))}
+        need = sorted({c for ev, path in mine.items() for cl in (found.get(path) or {}).values() for c in cl} - set(have))
+        if need:
+            studio.run(shared / "audio.bundle", out / "audio", "-m", "export", "-t", "audio", "--filter-by-pathid",
+                       ",".join(need), "-g", "none", "-f", "assetName_pathID", "-r")
+            for f in (out / "audio").glob("*.wav"):  # substring PathID matches: keep only what was asked for
+                m = WAV_ID_RE.search(f.name)
+                if m and m.group(1) not in have and m.group(1) not in need:
+                    f.unlink()
+            have = {m.group(1): f.name.rsplit(" @", 1)[0] for f in (out / "audio").glob("*.wav") if (m := WAV_ID_RE.search(f.name))}
+        res = {ev: {"prefab": path, "found": path in found,
+                    "sounds": {sd: [have[c] for c in cl if c in have] for sd, cl in (found.get(path) or {}).items()}}
+               for ev, path in sorted(mine.items())}
+        (out / "effect_sounds.json").write_text(json.dumps(res, indent=2), encoding="utf-8")
+        print(f"{w}: " + "; ".join(f"{ev} -> " + (", ".join(f"{sd} ({len(st)} wav)" for sd, st in v["sounds"].items())
+                                                    or ("no sound" if v["found"] else "prefab not found"))
+                                    for ev, v in res.items()) + (f"  [{len(need)} WAVs exported]" if need else ""))
+    shutil.rmtree(work, ignore_errors=True)
+    return 0
+
+
 def info_name(i: dict) -> str:
     return Path((i["avatar"]["container"] or "").replace("\\", "/")).stem
 
@@ -911,6 +1030,9 @@ def main() -> int:
     ap.add_argument("--sound-defs", nargs="*", metavar="WEAPON",
                     help="write sound_defs.json (SoundDefinition -> WAV stems) for PlaySoundFirstPerson clip events; "
                          "all extracted weapons if none given")
+    ap.add_argument("--effect-sounds", nargs="*", metavar="WEAPON",  # RAISESOUND2
+                    help="write effect_sounds.json (DoEffect event -> effect prefab -> SoundDefinitions -> WAVs); "
+                         "exports missing WAVs to audio/ (default: every extracted weapon)")
     ap.add_argument("--projectiles", action="store_true",
                     help="extract arrow/nail/dart/rocket models and textures to reference/rust/_projectiles/")
     ap.add_argument("--only", choices=["all", "data", "models", "textures", "audio"], default="all")
@@ -925,6 +1047,9 @@ def main() -> int:
         return inventory(a.verbose)
     if a.projectiles:
         return extract_projectiles(a.verbose)
+    if a.effect_sounds is not None:  # RAISESOUND2
+        return effect_sounds_pass(a.effect_sounds or sorted(d.name for d in (REPO / "reference" / "rust").iterdir()
+                                                            if (d / "weapon_data.json").exists()), a.verbose)
     if a.sound_defs is not None:
         return sound_defs_pass(a.sound_defs or sorted(d.name for d in (REPO / "reference" / "rust").iterdir()
                                                       if (d / "weapon_data.json").exists()), a.verbose)
