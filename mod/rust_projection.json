@@ -19,5 +19,7 @@
   "bo3_ads_focal_c": 11.846,
   "_bo3_ads_focal_c": "BO3's ADS gun camera: tan(hfov / 2) = this / adsZoom focal length (17.9 -> 67 deg; lens test 2026-11-17: 35.8 drew the gun exactly 2.00x). Used by rust_anims \"camera_zoom\".",
   "camera_zoom": true,
-  "_camera_zoom": "2026-11-20: every gun (Ryan approved the AK). Hip baked at Rust's hip camera (k_hip), ADS = BO3's adsZoom focal zoomed by Rust's hip -> ADS ratio."
+  "_camera_zoom": "2026-11-20: every gun (Ryan approved the AK). Hip baked at Rust's hip camera (k_hip), ADS = BO3's adsZoom focal zoomed by Rust's hip -> ADS ratio.",
+  "rust_vm_root_z": 0.7,
+  "_rust_vm_root_z": "Rust's viewmodel root z scale at runtime, used instead of the prefab root's stored z (SKS stores 1.0). Fitted 2026-11-23 on Ryan's Rust SKS idle + reload video."
 }

@@ -925,8 +925,13 @@ def build_rust_viewmodel(w: dict, ra: dict, ref: Path, bo3: Path, xdir: Path, bl
             and not ra.get("no_projection"):
         import math
         squash = 1.0
-        for z in rig.get("depth_scale") or []:
-            squash *= float(z)
+        _ds = [float(z) for z in (rig.get("depth_scale") or [])]
+        _rz = float(pj.get("rust_vm_root_z", 0.7))  # ROOTZ: Rust's runtime root z scale, not the prefab's
+        if _ds and abs(_ds[0] - _rz) > 1e-4:
+            print(f"   root z scale: prefab {_ds[0]:.3f} -> Rust's {_rz:.3f}")
+            _ds[0] = _rz
+        for z in _ds:
+            squash *= z
         fr = math.radians(float(pj["rust_vm_vfov"]) + float(fov_off))
         fb = 2 * math.atan(math.tan(math.radians(float(pj["bo3_ads_vm_hfov"])) / 2) / float(pj.get("aspect", 16 / 9)))
         proj_k = squash * math.tan(fr / 2) / math.tan(fb / 2)
