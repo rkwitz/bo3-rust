@@ -556,7 +556,11 @@ def build_weapon(w: dict, bo3: Path, mod_name: str, stage: Path, blender: Path) 
     ra_ = w.get("rust_anims") or {}
     ads_names = {a["name"] for a in ra_.get("anims", []) if a.get("type") == "ads_blend" or a.get("ads") or a.get("blend_ads")}
     for mid in (rust_report or {}).get("optics", []):
-        of = {k: f"vm_{w['name']}_{v}_{mid}" for k, v in ra_.get("gdt_anims", {}).items() if v in ads_names}
+        _built = ((rust_report or {}).get("anims") or {})
+        # PUMPCYCLE26: anims made after the anim list (LASTSHOT *_last, now also the Pump's fire anims) have per-sight
+        # copies too: use any that was built
+        of = {k: f"vm_{w['name']}_{v}_{mid}" for k, v in ra_.get("gdt_anims", {}).items()
+              if v in ads_names or f"vm_{w['name']}_{v}_{mid}" in _built}
         w["attachment_models"].setdefault(mid, {}).update(of)
         print(f"   {mid}: own ADS anims for {', '.join(sorted(of))}")
     w = dict(w, attachment_sounds=attachments.silenced_sounds(
