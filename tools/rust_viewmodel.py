@@ -656,11 +656,18 @@ def build(cfg: dict) -> dict:
         _pts = [v["offset"] for v in model["verts"] if any(b_ == _bi and w_ > 0.5 for b_, w_ in v["weights"])]
         if _pts:
             _c = [sum(p[i] for p in _pts) / len(_pts) for i in range(3)]
-            _r0 = bind[body][0]
-            # SPINAXIS25: BO3 spins the spin bone about its Z axis: Z along the barrel (the gun's +X), X = the gun's left,
-            # Y = up (columns of the gun-body frame permuted: right-handed)
-            _r = [[_r0[i][1], _r0[i][2], _r0[i][0]] for i in range(3)]
-            _par = _bi
+            # SPINREST26: BO3 replaces the spin tag's local rotation with its code spin (a roll about local X), so
+            # any rotation a tag has against its parent is thrown away in game: SPINUP4 (tags in the gun frame under
+            # the Rust barrel bone) showed the barrels turned 90 deg about up, SPINAXIS25 (Z along the barrel) turned
+            # them 90 deg about left. Now a plain helper bone (not a spin tag name) carries the gun-body frame (+X along
+            # the barrel) at the barrel centre, and every spin tag sits on it with an identity local rotation and zero
+            # offset: at rest the barrels are where they were before SPINUP4, and a roll spins them about the barrel.
+            _r = bind[body][0]
+            _ax = _sb + "_spinaxis"
+            index[_ax] = len(bones); bind[_ax] = (_r, _c)
+            bones.append({"name": _ax, "parent": _bi, **pose_from(_r, _c)})
+            _spin_chain.append(_ax)
+            _par = index[_ax]
             for tag in cfg.get("spin_tags") or []:
                 if tag in index:
                     continue
@@ -670,7 +677,7 @@ def build(cfg: dict) -> dict:
                 _par = index[tag]
             for v in model["verts"]:
                 v["weights"] = [((_par if b_ == _bi else b_), w_) for b_, w_ in v["weights"]]
-            print(f"   SPINUP4: spin tags {' > '.join(_spin_chain)} under {_sb} at {[round(x, 2) for x in _c]}; "
+            print(f"   SPINREST26: spin tags {' > '.join(_spin_chain)} under {_sb} at {[round(x, 2) for x in _c]}; "
                   f"{len(_pts)} barrel vertices on {_spin_chain[-1]}")
     for i, b in enumerate(bones):
         b["index"] = i
