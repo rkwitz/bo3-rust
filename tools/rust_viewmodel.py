@@ -1428,6 +1428,15 @@ def build(cfg: dict) -> dict:
             xbin.write_xanim_bin(a, out / f"{aname}.xanim_bin", comment=f"bo3-rust {aname}")
             report["anims"][aname] = {"frames": n, "fps": 30, "length": n / 30}
             continue
+        if spec.get("type") == "hidden_drop":
+            # DROPFAST: the idle pose with the gun and arms moved out of view (camera tags kept): an instant drop
+            frames, fps, _ = clips[cfg.get("idle_clip", "idle")]
+            p0 = frame_parts(rust_world(frames[0]), hip_delta)
+            keep_ = {"tag_view", "tag_torso", "tag_ads", "tag_cambone", "tag_camera", "tag_fill_light", "tag_gasmask"}
+            ph = {k: (v if k in keep_ else (v[0], [v[1][i] + hide[i] for i in range(3)])) for k, v in p0.items()}
+            write_anim(aname, [ph, ph], 30)
+            report["events"][aname] = []
+            continue
         if spec.get("type") == "pose_raise":
             # stock-style raise/drop from a held pose (the clip's first frame): arms and gun swing up from below
             # together. For guns whose Rust deploy takes a hand off the gun (LR-300 unfolds its stock).

@@ -378,6 +378,9 @@ def build_weapon(w: dict, bo3: Path, mod_name: str, stage: Path, blender: Path) 
         for quick, full in (("quickRaiseAnim", "raiseAnim"), ("quickDropAnim", "dropAnim"), ("adsRechamberAnim", "rechamberAnim")):
             if quick not in ra["gdt_anims"] and full in ra["gdt_anims"]:
                 anim_fields[quick] = f"vm_{name}_{ra['gdt_anims'][full]}"
+        if f"vm_{name}_drop_instant" in ((rust_report or {}).get("anims") or {}):  # DROPFAST: instant, out of view
+            for k_ in ("dropAnim", "quickDropAnim", "emptyDropAnim"):
+                anim_fields[k_] = f"vm_{name}_drop_instant"
         kept = sorted(k for k, v in stock.items() if v in additive)
         print(f"   kept stock additive anims for: {', '.join(kept)}")
     if wout:
@@ -464,6 +467,11 @@ def build_weapon(w: dict, bo3: Path, mod_name: str, stage: Path, blender: Path) 
     if any(str(c.get("hasADS")) == "0" for c in (_ent.get("components") or []) if isinstance(c, dict)):
         fields["aimDownSight"] = "0"
         print("   no ADS: Rust hasADS 0 -> aimDownSight 0")
+    if f"vm_{name}_drop_instant" in ((rust_report or {}).get("anims") or {}):
+        # DROPFAST: the old gun vanishes in one server frame; quickRaise = Rust's deploy at its real speed
+        fields.update({"dropTime": "0.05", "quickDropTime": "0.05", "emptyDropTime": "0.05"})
+        if fields.get("raiseTime"):
+            fields["quickRaiseTime"] = fields["raiseTime"]
     _ns = native_spin(w, REPO / "reference" / "rust" / w.get("rust_weapon", ""))
     if _ns:
         # SPINUP4: BO3's native minigun spin; ADS = hip at the nearest-to-no-zoom focal, so aiming only spins it
@@ -1060,6 +1068,15 @@ def build_rust_viewmodel(w: dict, ra: dict, ref: Path, bo3: Path, xdir: Path, bl
            "camera_zoom": bool(ads_focal) and (not hb or hb.get("mode") == "near")}  # NEAR_MODE
     # PREFABMESH: the viewmodel prefab tree (rigid meshes on rig bones) + where its meshes are
     cfg["prefab_tree"] = ((ATT_CFG.get("_weapons_json") or {}).get(w["rust_weapon"]) or {}).get("viewmodel") or {}
+    # DROPFAST: Rust swaps viewmodels instantly: the drop is a 2-frame anim with the gun out of view
+    cfg["anims"].append({"name": f"vm_{name}_drop_instant", "type": "hidden_drop"})
+    _ap = ref / "animator.json"
+    if _ap.exists():
+        _sm = json.loads(_ap.read_text(encoding="utf-8"))["state_machines"][0]
+        _hs = [s_["name"] for s_ in _sm["states"] if "holster" in s_["name"].lower()]
+        _any = [t_["to"] for t_ in _sm.get("any_state_transitions", []) if "holster" in t_["to"].lower()]
+        print(f"   DROPFAST: Rust holster states {_hs or 'none'}" + (f" (any-state: {_any})" if _any else
+              (" (reached only from idle on a trigger)" if _hs else "")) + " -> instant drop")
     _ns = native_spin(w, ref)  # SPINUP4: spin tags on the Rust barrel bone; ADS pose = hip pose
     if _ns and _ns.get("bone"):
         cfg.update({"spin_bone": _ns["bone"], "spin_tags": SPIN_TAGS, "ads_as_hip": True})
