@@ -335,7 +335,7 @@ def build(cfg: dict) -> dict:
                 for i in range(3):
                     a[i] += u[i]
                 a[3] += 1
-        out = set()
+        out, small, small_votes = set(), [], []
         for (mname, bn), a in acc.items():
             d = deltas.get(bn)
             if not d or not any(abs(c) > 1e-4 for c in d):
@@ -343,8 +343,22 @@ def build(cfg: dict) -> dict:
             b = src_bones[bn]
             f = blender_to_unity([b["matrix"][0][3], b["matrix"][1][3], b["matrix"][2][3]])
             c = [a[i] / a[3] for i in range(3)]
-            if math.dist(c, f) < math.dist(c, [rest[bn][i][3] for i in range(3)]):
+            r_ = [rest[bn][i][3] for i in range(3)]
+            db, dr, dl = math.dist(c, f), math.dist(c, r_), math.dist(f, r_)
+            if dl < 0.0254:
+                # BINDSHIFT26: a sub-inch offset: a part many inches across can't tell bind from rest by its centroid
+                # (Custom SMG joint2, 0.37 in: body, barrel and magazine moved down but grip and stock not, and the
+                # Bolt (charging handle, own bone, no offset) stood 0.37 in proud of the receiver, over the barrel
+                # collar). Decide once per model, from the parts whose centroid sits within the offset of one end
+                # (Python: speedloader 0.04 in from its bind -> shift them all); with none, keep the FBX's arrangement
+                small.append((mname, bn))
+                if min(db, dr) < dl:
+                    small_votes.append(db < dr)
+                continue
+            if db < dr:
                 out.add((mname, bn))
+        if small_votes and sum(small_votes) * 2 > len(small_votes):
+            out.update(small)
         return out
     shift_ok = [shifted_parts(0, arm_bones, hands_rest, bind_deltas[0]),
                 shifted_parts(1, gun_bones, gun_rest, bind_deltas[1])]
