@@ -338,11 +338,15 @@ function fly( p, weapon, muzzle, missile )
 		}
 		offset = muzzle - pos;
 	}
+	prev_pos = pos;	// SMOOTHDRAW25: the last two simulated states, to draw at the exact frame time
+	prev_t = t;
 	while ( t < life )
 	{
 		frame_end += BO3R_FRAME;
 		while ( t < frame_end )
 		{
+			prev_pos = pos;
+			prev_t = t;
 			if ( step > BO3R_STEP )
 			{
 				vel = vel + gravity * step;
@@ -399,7 +403,14 @@ function fly( p, weapon, muzzle, missile )
 		{
 			blend = 0.0;
 		}
-		arrow MoveTo( pos + offset * blend, BO3R_FRAME );
+		// SMOOTHDRAW25: the simulation runs in whole 1/32 or 1/16 s steps past the frame end; draw where it is at
+		// the frame end itself, so the model (and its trail) moves at a steady speed
+		vis = pos;
+		if ( t > prev_t && t > frame_end )
+		{
+			vis = prev_pos + ( pos - prev_pos ) * ( ( frame_end - prev_t ) / ( t - prev_t ) );
+		}
+		arrow MoveTo( vis + offset * blend, BO3R_FRAME );
 		arrow RotateTo( VectorToAngles( vel ), BO3R_FRAME );
 		wait BO3R_FRAME;
 	}
