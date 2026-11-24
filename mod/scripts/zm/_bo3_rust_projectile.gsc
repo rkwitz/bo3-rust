@@ -410,7 +410,17 @@ function fly( p, weapon, muzzle, missile )
 		{
 			vis = prev_pos + ( pos - prev_pos ) * ( ( frame_end - prev_t ) / ( t - prev_t ) );
 		}
-		arrow MoveTo( vis + offset * blend, BO3R_FRAME );
+		// SMOOTHDRAW26: a MoveTo lasting exactly one server frame arrives as the frame ends and the model sits until the
+		// next MoveTo starts (forward, stall, drop with each gravity step). Aim a two-frame move at where the flight
+		// will be a frame after this one (velocity + gravity, no hit test): the next call replaces it halfway, at the
+		// simulated point, so the model never stops. Hits stay on the simulation.
+		blend2 = 1.0 - ( frame_end + BO3R_FRAME ) / BO3R_VISUAL_BLEND;
+		if ( blend2 < 0 )
+		{
+			blend2 = 0.0;
+		}
+		ahead = vis + vel * BO3R_FRAME + gravity * ( 0.5 * BO3R_FRAME * BO3R_FRAME );
+		arrow MoveTo( ahead + offset * blend2, BO3R_FRAME * 2 );
 		arrow RotateTo( VectorToAngles( vel ), BO3R_FRAME );
 		wait BO3R_FRAME;
 	}
