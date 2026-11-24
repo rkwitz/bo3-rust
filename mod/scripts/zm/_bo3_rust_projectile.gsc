@@ -707,6 +707,88 @@ function seg_capsule( p1, d1, p2, d2, radius )
 	return s;
 }
 
+// STICK25: the zombie bone segments an arrow can stick to: [bone it rides, segment end]
+function stick_segments()
+{
+	return array( array( "j_head", "j_neck" ), array( "j_neck", "j_spine4" ), array( "j_spine4", "j_spinelower" ),
+		array( "j_spinelower", "j_mainroot" ), array( "j_shoulder_le", "j_elbow_le" ), array( "j_elbow_le", "j_wrist_le" ),
+		array( "j_shoulder_ri", "j_elbow_ri" ), array( "j_elbow_ri", "j_wrist_ri" ), array( "j_hip_le", "j_knee_le" ),
+		array( "j_knee_le", "j_ankle_le" ), array( "j_hip_ri", "j_knee_ri" ), array( "j_knee_ri", "j_ankle_ri" ) );
+}
+
+// STICK25: closest points of segments p1 + d1 * s and p2 + d2 * t (s, t in 0..1; Ericson 5.1.9) -> array( s, t )
+function closest_st( p1, d1, p2, d2 )
+{
+	r = p1 - p2;
+	aa = VectorDot( d1, d1 );
+	e = VectorDot( d2, d2 );
+	f = VectorDot( d2, r );
+	c = VectorDot( d1, r );
+	b = VectorDot( d1, d2 );
+	s = 0.0;
+	t = 0.0;
+	if ( aa <= 0.0001 )
+	{
+		if ( e > 0.0001 )
+		{
+			t = clamp01( f / e );
+		}
+		return array( 0.0, t );
+	}
+	if ( e <= 0.0001 )
+	{
+		return array( clamp01( ( 0 - c ) / aa ), 0.0 );
+	}
+	denom = aa * e - b * b;
+	if ( denom > 0.0001 )
+	{
+		s = clamp01( ( b * f - c * e ) / denom );
+	}
+	t = ( b * s + f ) / e;
+	if ( t < 0 )
+	{
+		t = 0.0;
+		s = clamp01( ( 0 - c ) / aa );
+	}
+	else if ( t > 1 )
+	{
+		t = 1.0;
+		s = clamp01( ( b - c ) / aa );
+	}
+	return array( s, t );
+}
+
+// STICK25: where an arrow that entered zombie z at entry (flying along unit dir) sits in the body: the flight line's
+// closest pass to the nearest bone segment (looked for from 24 in before the entry to 36 in past it). Returns
+// [ "tip" ] (world point) and [ "bone" ], or undefined when no bone segment passes within 8 in.
+function stick_bone( z, entry, dir )
+{
+	a = entry - dir * 24;
+	d = dir * 60;
+	best = undefined;
+	bd = 8.0;
+	foreach ( sg in stick_segments() )
+	{
+		p0 = z GetTagOrigin( sg[ 0 ] );
+		p1 = z GetTagOrigin( sg[ 1 ] );
+		if ( !isdefined( p0 ) || !isdefined( p1 ) )
+		{
+			continue;
+		}
+		st = closest_st( a, d, p0, p1 - p0 );
+		pl = a + d * st[ 0 ];
+		dist = Distance( pl, p0 + ( p1 - p0 ) * st[ 1 ] );
+		if ( dist < bd )
+		{
+			bd = dist;
+			best = [];
+			best[ "tip" ] = pl;
+			best[ "bone" ] = sg[ 0 ];
+		}
+	}
+	return best;
+}
+
 function max0( v )
 {
 	if ( v < 0 )
@@ -840,6 +922,13 @@ function impact( p, weapon, arrow, tr, from, vel, travelled, draw )
 			tip = p[ P_TIP ];
 		}
 		hit = hit + VectorNormalize( vel ) * ( BO3R_EMBED - tip );
+		// STICK25: in the body: the tip where the flight line passes closest to the nearest bone segment
+		sb = stick_bone( ent, tr[ "position" ], VectorNormalize( vel ) );
+		if ( isdefined( sb ) )
+		{
+			hit = sb[ "tip" ] - VectorNormalize( vel ) * tip;
+			arrow.bo3_rust_stick_bone = sb[ "bone" ];
+		}
 	}
 	arrow MoveTo( hit, BO3R_FRAME );
 	arrow RotateTo( VectorToAngles( vel ), BO3R_FRAME );
@@ -851,6 +940,10 @@ function impact( p, weapon, arrow, tr, from, vel, travelled, draw )
 		if ( loc == "head" )
 		{
 			bone = "j_head";
+		}
+		if ( isdefined( arrow.bo3_rust_stick_bone ) )
+		{
+			bone = arrow.bo3_rust_stick_bone;	// STICK25: ride the bone segment it is in
 		}
 		bone_then = ent GetTagOrigin( bone );
 		dmg = damage_at( p, travelled, draw );
