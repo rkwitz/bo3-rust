@@ -320,8 +320,8 @@
     "helper_bones": null,
     "camera_zoom": true,
     "_camera_zoom": "2026-11-18: Rust's method, BO3 ADS camera zoom (apply_camera_zoom.py); AK + SKS test.",
-    "ads_grip": true,
-    "_ads_grip": "2026-11-21 ADSGRIP test (opt-in, SKS only until it's proven in game; then the rule for all)"
+    "ads_grip": false,
+    "_ads_grip": "2026-11-21 ADSGRIP test (opt-in, SKS only until it's proven in game; then the rule for all). 2026-11-24 NOADSGRIP: off. The Rust bones in the ADS anims mixed every hip anim 50/50 with the idle grip (BO3 always plays the ADS anims), so the reload missed the mag and bolt."
   },
   "_draft": [
     "PIPELINE 4 Rust materials on 1 mesh(es): per-face '@' material entries added (needs the batch 3 patch)",
