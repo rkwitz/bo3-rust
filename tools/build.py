@@ -472,6 +472,19 @@ def build_weapon(w: dict, bo3: Path, mod_name: str, stage: Path, blender: Path) 
         fields.update({"dropTime": "0.05", "quickDropTime": "0.05", "emptyDropTime": "0.05"})
         if fields.get("raiseTime"):
             fields["quickRaiseTime"] = fields["raiseTime"]
+    # ADSCYCLE2: Rust leaves ADS for a cycle whose clip carries IronsightsOff (L96, Bolt): no rechamber in ADS
+    _rcn = ((ra or {}).get("gdt_anims") or {}).get("rechamberAnim")
+    _rcs = next((a_ for a_ in (ra or {}).get("anims", []) if a_.get("name") == _rcn and a_.get("clip")), None)
+    if _rcs:
+        _rref = REPO / "reference" / "rust" / w.get("rust_weapon", "")
+        _hits = sorted((_rref / ra.get("clips_dir", "anims")).glob(f"{_rcs['clip']} @*.json"))
+        _evs = json.loads(_hits[0].read_text(encoding="utf-8")).get("m_Events", []) if _hits else []
+        _off = [round(float(e_["time"]), 3) for e_ in _evs if "ironsightsoff" in ((e_.get("data") or "") + e_.get("functionName", "")).lower()]
+        _on = [round(float(e_["time"]), 3) for e_ in _evs if "ironsightson" in ((e_.get("data") or "") + e_.get("functionName", "")).lower()]
+        if _off:
+            fields["rechamberWhileAds"] = "0"
+            print(f"   ADSCYCLE2: Rust cycle clip {_rcs['clip']} has IronsightsOff at {_off} s, IronsightsOn at {_on} s -> "
+                  f"rechamberWhileAds 0 (leaves ADS for the cycle)")
     _ns = native_spin(w, REPO / "reference" / "rust" / w.get("rust_weapon", ""))
     if _ns:
         # SPINUP4: BO3's native minigun spin; ADS = hip at the nearest-to-no-zoom focal, so aiming only spins it
