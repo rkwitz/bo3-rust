@@ -861,7 +861,8 @@ def native_spin(w: dict, ref: Path) -> dict | None:
             if best[1] and L > 0:
                 bone, deg_s = best[1].split("/")[-1], best[0] / L * float(st.get("speed") or 1.0)
             break
-    return {"spin_up": up, "spin_down": 0.05, "rate": min(90.0, deg_s * 0.05) if deg_s else 1.0, "deg_s": deg_s,
+    # SPINAXIS25: spinRate is per drawn frame: Rust's deg/s at 60 fps (6 barrels: a step under 30 deg doesn't strobe)
+    return {"spin_up": up, "spin_down": 0.05, "rate": min(90.0, deg_s / 60.0) if deg_s else 1.0, "deg_s": deg_s,
             "bone": bone}
 
 

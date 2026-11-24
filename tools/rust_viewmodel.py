@@ -642,7 +642,10 @@ def build(cfg: dict) -> dict:
         _pts = [v["offset"] for v in model["verts"] if any(b_ == _bi and w_ > 0.5 for b_, w_ in v["weights"])]
         if _pts:
             _c = [sum(p[i] for p in _pts) / len(_pts) for i in range(3)]
-            _r = bind[body][0]
+            _r0 = bind[body][0]
+            # SPINAXIS25: BO3 spins the spin bone about its Z axis: Z along the barrel (the gun's +X), X = the gun's left,
+            # Y = up (columns of the gun-body frame permuted: right-handed)
+            _r = [[_r0[i][1], _r0[i][2], _r0[i][0]] for i in range(3)]
             _par = _bi
             for tag in cfg.get("spin_tags") or []:
                 if tag in index:
