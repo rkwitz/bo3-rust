@@ -515,6 +515,22 @@ def build_weapon(w: dict, bo3: Path, mod_name: str, stage: Path, blender: Path) 
             ATT_ZONE.append(f"fx,{proj['explode']['fx']}")
         if proj.get("trail_fx"):  # trail fx PlayFXOnTag'd on the flying model (P_TRAIL_FX)
             ATT_ZONE.append(f"fx,{proj['trail_fx']}")
+    if gdf == "projectileweapon.gdf" and str(fields.get("boltAction")) == "1":
+        # PUMPCYCLE26: BO3 doesn't rechamber a projectileweapon: the Pump (Rust bullets) fired every fireTime (0.25 s:
+        # log shots 427447, 427696, 427946, 428245, 428495 ms) with no pump. Rust's attack state is one clip (shot +
+        # pump) and the next shot waits repeatDelay, so: no bolt action, fireTime = Rust repeatDelay, and the fire
+        # anims are the whole attack clips (the LASTSHOT anims: shot + pump, exit + fade into idle)
+        _rd = float(json.loads((ref / "weapon_data.json").read_text())["summary"]["repeatDelay_s"])
+        _ga = (w.get("rust_anims") or {}).get("gdt_anims") or {}
+        for _fs, _ls in (("fireAnim", "lastShotAnim"), ("adsFireAnim", "adsLastShotAnim")):
+            if fields.get(_ls):
+                fields[_fs] = fields[_ls]
+            if _ga.get(_ls):
+                _ga[_fs] = _ga[_ls]
+        print(f"   PUMPCYCLE26: projectileweapon with boltAction: boltAction 0, fireTime {fields.get('fireTime')} + "
+              f"rechamberTime {fields.get('rechamberTime')} -> Rust repeatDelay {_rd:g} s, fireAnim {fields.get('fireAnim')}, "
+              f"adsFireAnim {fields.get('adsFireAnim')}")
+        fields.update({"boltAction": "0", "fireTime": f"{_rd:g}"})
     mel = w.get("melee")
     if mel:  # Rust melee (_bo3_rust_melee.gsc): the engine fires a tag_origin projectile the script deletes
         fields.update(projectile_gdt_fields({}))
