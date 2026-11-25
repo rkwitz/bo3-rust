@@ -6,8 +6,10 @@
 // Thompson, Custom SMG) follow it shot by shot (get_rust_recoil_patterns()); it restarts after a pause in firing.
 // Other guns kick by a random pitch/yaw in Rust's ranges.
 //
-// Dvar bo3_rust_recoil_style: empty or "classic" = Rust's classic recoil with spray patterns (default),
-// "new" = Rust's newer random "nopattern" recoil (newRecoilOverride). Checked on every shot.
+// Dvar bo3_rust_recoil_style: empty or "new" = the recoil live Rust uses, RecoilProperties.newRecoilOverride
+// (default, RECOILNEW26: Ryan's Rust video, HMLMG climbs up and left = the override's yaw -1.25..-2.5; the classic
+// yaw is +0.5..+0.75, right; Thompson kicks 1.5-2 deg a shot, the classic spray 15 deg over 30 shots), for guns
+// that have one; "classic" = Rust's classic recoil with spray patterns. Checked on every shot.
 // The weapon's own GDT view kick is set to zero, so this is the only camera recoil.
 //
 // Server frames are 0.05 s, so a 0.1 s timeToTake is applied in 2 steps. If that looks steppy, compare with GDT
@@ -104,7 +106,7 @@ function on_player_spawned()
 		// missile_fire handler can run after the kick below has already turned the view this frame
 		self.bo3_rust_kick_time = now;
 		self.bo3_rust_kick_from = self GetPlayerAngles();
-		if ( GetDvarString( "bo3_rust_recoil_style" ) == "new" )
+		if ( GetDvarString( "bo3_rust_recoil_style" ) != "classic" && isdefined( level.bo3_rust_recoil_new[ name ] ) )
 		{
 			self thread kick( level.bo3_rust_recoil_new[ name ], undefined, 0, weapon );
 		}
