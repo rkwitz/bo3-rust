@@ -516,6 +516,8 @@ def build_weapon(w: dict, bo3: Path, mod_name: str, stage: Path, blender: Path) 
         gdf = "projectileweapon.gdf"
         if (proj.get("explode") or {}).get("fx"):  # explosion fx PlayFX'd by the script: must be in the zone
             ATT_ZONE.append(f"fx,{proj['explode']['fx']}")
+        if proj.get("trail"):  # TRAILFX26: Rust's TrailRenderer as a mod-local geometry trail
+            proj["trail_fx"] = write_trail_efx(bo3, stage, name, proj["trail"])
         if proj.get("trail_fx"):  # trail fx PlayFXOnTag'd on the flying model (P_TRAIL_FX)
             ATT_ZONE.append(f"fx,{proj['trail_fx']}")
     if gdf == "projectileweapon.gdf" and str(fields.get("boltAction")) == "1":
@@ -1485,6 +1487,42 @@ def explosive_values(proj: dict, wf: dict, data: dict) -> list:
     ] + list(NO_BULLET)
 
 
+def write_trail_efx(bo3: Path, stage: Path, name: str, trail: dict) -> str:
+    """TRAILFX26: Rust projectiles draw a TrailRenderer (arrows: time 0.1 s, width 0.0797 m tapering to 0, white, alpha
+    0 at the head to 1 by a quarter of its length; nails 0.05 m), read from Rust's assetscenes bundle. BO3 has no trail
+    renderer, so this writes a geometry trail effect from the user's own stock fx\\smoke\\fx_smk_white_md_geotrail.efx
+    (the effect format is plain text): lifetime = Rust's time, width = Rust's width in inches tapering to 0 over the
+    lifetime, white, Rust's alpha ramp, no drift, the plain laser trail material, an element every 10 ms. Written to
+    the stage's fx_raw\\bo3_rust\\; the install copies it to <BO3>\\share\\raw\\fx\\bo3_rust\\. Returns the fx name."""
+    import re as _re
+    src = (bo3 / "share" / "raw" / "fx" / "smoke" / "fx_smk_white_md_geotrail.efx").read_text(encoding="latin-1")
+    w_in = float(trail["width_m"]) * 39.37
+    ms = int(round(float(trail.get("time_s", 0.1)) * 1000))
+
+    def graph(key, scale, rows):
+        body = "\n".join(f"\t\t\t{' '.join(f'{x:g}' for x in r)}" for r in rows)
+        return f"\t{key} {scale:g}\n\t{{\n\t\t{{\n{body}\n\t\t}}\n\t\t{{\n{body}\n\t\t}}\n\t}};"
+
+    def put(text, key, new):
+        m = _re.search(r"\t" + key + r" [^\n]*\n\t\{\n.*?\n\t\};", text, _re.S)
+        if not m:
+            raise SystemExit(f"trail efx template: no {key}")
+        return text[:m.start()] + new + text[m.end():]
+    t = src.replace("lifeSpanMsec 6000 0;", f"lifeSpanMsec {ms} 0;").replace("spawnLooping 100 0;", "spawnLooping 10 0;")
+    t = t.replace("editorFlags looping useRandAlpha useRandSize0 useRandVel1 absVel1;", "editorFlags looping;")
+    for k in ("velGraph1X", "velGraph1Y", "velGraph1Z"):
+        t = put(t, k, graph(k, 0, [(0, 0), (1, 0)]))
+    t = put(t, "sizeGraph0", graph("sizeGraph0", w_in, [(0, 1), (1, 0)]))
+    t = put(t, "colorGraph", graph("colorGraph", 1, [(0, 1, 1, 1), (1, 1, 1, 1)]))
+    t = put(t, "alphaGraph", graph("alphaGraph", 1, [(0, 0), (0.25, 1), (1, 1)]))
+    t = t.replace('"gfx_smk_trail_billow_lit_no_grf"', '"gfx_trail_laser_lit"').replace("trailSplitDist 24;", "trailSplitDist 4;")
+    out = stage / "fx_raw" / "bo3_rust" / f"fx_{name}_trail.efx"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(t, encoding="latin-1", newline="\r\n")
+    print(f"   TRAILFX26: {out.name}: {ms} ms, width {w_in:.2f} in tapering to 0, white, alpha 0 -> 1 by 25%")
+    return f"bo3_rust/fx_{name}_trail"
+
+
 def view_muzzle(xdir: Path, name: str, pj: dict) -> list | None:
     """MUZZLE26: where the first-person gun's muzzle is drawn, as a point in the player's view (BO3 inches: forward,
     left, up from the eye) placed so the WORLD camera shows it on the muzzle's pixel: tag_flash of the built hip idle
@@ -2055,6 +2093,12 @@ def main() -> int:
             shutil.copytree(stage / sub, dest / sub)
     for cfg in stage.glob("*.cfg"):
         shutil.copy2(cfg, dest / cfg.name)
+    # TRAILFX26: our generated effects live under the Mod Tools' raw fx folder, in our own bo3_rust subfolder only
+    fxd = bo3 / "share" / "raw" / "fx" / "bo3_rust"
+    if fxd.exists():
+        shutil.rmtree(fxd)
+    if (stage / "fx_raw" / "bo3_rust").exists():
+        shutil.copytree(stage / "fx_raw" / "bo3_rust", fxd)
     if a.no_link:
         print("done (--no-link)")
         return 0

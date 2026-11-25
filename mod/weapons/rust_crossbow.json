@@ -152,8 +152,8 @@
       "texture": "WoodenArrowNew"
     },
     "_mesh": "Rust OBJ from extract_rust.py --projectiles, made into a static xmodel by tools/projectile_models.py (tip along +X).",
-    "trail_fx": "weapon/fx_trail_fake_bullet",
-    "_trail_fx": "Rust arrow_wooden.prefab has a 0.1 s TrailRenderer; closest stock BO3 streak. apply_trails24.py."
+    "trail": {"width_m": 0.0797, "time_s": 0.1},
+    "_trail": "Rust's arrow TrailRenderer (assetscenes bundle, GameObject 'arrow'): time 0.1 s, width curve 0.0797 m -> 0, white, alpha 0 -> 1 by 25%. TRAILFX26 builds bo3_rust/fx_rust_crossbow_trail from it."
   },
   "zm": {
     "cost": 1000,

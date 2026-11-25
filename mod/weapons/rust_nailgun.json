@@ -134,8 +134,8 @@
       "_scale": "Rust nail.prefab draws the nail mesh under a transform scaled 3.389x (plus a 0.1 s trail). apply_rustvis23.py."
     },
     "_mesh": "Rust OBJ from extract_rust.py --projectiles, made into a static xmodel by tools/projectile_models.py (tip along +X).",
-    "trail_fx": "weapon/fx_trail_fake_bullet",
-    "_trail_fx": "Rust nail.prefab has a 0.1 s TrailRenderer + glow sphere; closest stock BO3 streak. apply_trails24.py."
+    "trail": {"width_m": 0.05, "time_s": 0.1},
+    "_trail": "Rust's nail TrailRenderer: time 0.1 s, width curve 0.05 m -> 0, white, alpha 0 -> 1 by 25% (its glow sphere isn't reproduced). TRAILFX26 builds bo3_rust/fx_rust_nailgun_trail from it."
   },
   "zm": {
     "cost": 1000,
