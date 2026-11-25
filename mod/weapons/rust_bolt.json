@@ -349,8 +349,7 @@
       "bullet"
     ],
     "_drop_bones": "The spare case sits 17 cm beside the gun in every Rust clip (Rust keeps it out of view); our camera showed it floating left in ADS. park_bones: the loose bullet sits inside the gun (reload end pose) outside the reload.",
-    "depth_squash": 0.9,
-    "_depth_squash": "Ryan (2026-11-12, twice): too far from the player. Rust squashes the Bolt to 0.35 view depth vs the SAR's 0.56 (prefab z scales), so it shows 1.6x bigger; the 2.5 in hip pull-in and -2.67 ADS pull are reverted in favour of this. 2026-11-12: 0.625 -> 0.8. BO3 bones are rigid, so squashing depth while the bolt cycle cants the gun pushed the left thumb through the handguard; hip_offset x 4 -> 1.5 keeps it about as close.",
+    "_depth_squash": "2026-11-25 removed (SKELZ26 applies Rust's own skeleton z 0.5 about the skeleton root; no per-gun squash). Was: Ryan (2026-11-12, twice): too far from the player. Rust squashes the Bolt to 0.35 view depth vs the SAR's 0.56 (prefab z scales), so it shows 1.6x bigger; the 2.5 in hip pull-in and -2.67 ADS pull are reverted in favour of this. 2026-11-12: 0.625 -> 0.8. BO3 bones are rigid, so squashing depth while the bolt cycle cants the gun pushed the left thumb through the handguard; hip_offset x 4 -> 1.5 keeps it about as close.",
     "_hip_offset": "Hip pose nudge in BO3 inches (+X forward/away, +Y left, +Z up) for non-ADS anims. Ryan saw too much of the gun at hip: pushed 4 in forward, 0.5 in down.",
     "ads_offset": [
       -3.5,

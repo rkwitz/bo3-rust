@@ -86,7 +86,7 @@ def ours(models: Path, g: str, focal: float):
         if not dom.startswith("rs_"):
             continue
         a = acc.setdefault(dom[3:], [])
-        a.append((focal * -p[1] / p[0], focal * -p[2] / p[0], p[0]))
+        a.append((focal * -p[1] / p[0], focal * -p[2] / p[0], p[0], -p[1], -p[2]))  # px, depth, right/down
     return acc
 
 
@@ -94,6 +94,9 @@ def rust(g: str, fov: float, root_z: float):
     w = json.loads((REPO / "mod" / "weapons" / f"{g}.json").read_text())
     ra = w["rust_anims"]; ref = REPO / "reference" / "rust" / w["rust_weapon"]
     dump = json.loads((REPO / "build" / f"{g}_skinned.json").read_text())
+    if ra.get("gun_fbx"):  # MESHSPACE: the gun's raw skinned vertices in Rust's mesh space, as rust_viewmodel uses them
+        import rust_viewmodel
+        rust_viewmodel._meshspace(dump, str(ref / ra["gun_fbx"]))
     rig = json.loads((ref / "weapon_data.json").read_text()).get("viewmodel_rig") or {}
     cam = np.array(ra["camera_offset"] if isinstance(ra.get("camera_offset"), list) else rig["camera_offset"], float)
     ds = [float(z) for z in (rig.get("depth_scale") or [1.0, 1.0])]
@@ -133,13 +136,55 @@ def rust(g: str, fov: float, root_z: float):
             m = np.eye(4); m[:3, :3] = r
             m[:3, 3] = blender_to_unity([bones[b]["matrix"][0][3], bones[b]["matrix"][1][3], bones[b]["matrix"][2][3]])
             return m
-        K = {b: Wm[b] @ np.linalg.inv(bind(b)) for b in Wm if b in Rm}
+        Kb = {b: Wm[b] @ np.linalg.inv(bind(b)) for b in Wm if b in Rm}
+        Kr = {b: Wm[b] @ np.linalg.inv(Rm[b]) for b in Wm if b in Rm}
+        # Which bind the mesh was authored at, per (mesh, dominant bone), as rust_viewmodel decides it (the dump's
+        # FBX bind is stale for some bones): the FBX bind when the part's vertices sit nearer it than the Avatar
+        # rest and the two are at least 1 in apart, else the rest (BINDSHIFT26: sub-inch offsets voted per model)
+        use_bind, small, votes = set(), [], []
         for me in dump["files"][fi]["meshes"]:
+            acc_ = {}
+            for v in me["verts"]:
+                if v["w"]:
+                    acc_.setdefault(max(v["w"], key=lambda x: x[1])[0], []).append(blender_to_unity(v["p"]))
+            for b, pts in acc_.items():
+                if b not in Rm or b not in bones:
+                    continue
+                c_ = np.mean(pts, axis=0); fb = bind(b)[:3, 3]; rr = Rm[b][:3, 3]
+                db, dr, dl = np.linalg.norm(c_ - fb), np.linalg.norm(c_ - rr), np.linalg.norm(fb - rr)
+                if dl < 1e-4:
+                    continue
+                if dl < 0.0254:
+                    small.append((me["name"], b))
+                    if min(db, dr) < dl:
+                        votes.append(db < dr)
+                elif db < dr:
+                    use_bind.add((me["name"], b))
+        if votes and sum(votes) * 2 > len(votes):
+            use_bind.update(small)
+        for me in dump["files"][fi]["meshes"]:
+            # a rigid prefab mesh on one bone (HMLMG belt bullets) has its vertices in that bone's local space, not
+            # in bind space: all weight on one bone and its centroid nearer the origin than that bone's rest
+            bset = {max(v["w"], key=lambda x: x[1])[0] for v in me["verts"] if v["w"]}
+            local = None
+            if len(bset) == 1:
+                b1 = next(iter(bset))
+                cc = np.mean([blender_to_unity(v["p"]) for v in me["verts"]], axis=0)
+                if b1 in Rm and np.linalg.norm(cc) < np.linalg.norm(cc - Rm[b1][:3, 3]) and np.linalg.norm(Rm[b1][:3, 3]) > 0.02                         and "root" not in b1.lower() and b1 != ra.get("gun_body_bone"):  # the gun's own body is skinned
+                    local = b1
             for v in me["verts"]:
                 if not v["w"]:
                     continue
                 u = np.r_[blender_to_unity(v["p"]), 1.0]
+                if local is not None and local in Wm:
+                    c = s_root * (cam + s_skel * (Wm[local] @ u)[:3])
+                    if c[2] >= 0.01:
+                        acc.setdefault(local, []).append((f * c[0] / c[2], -f * c[1] / c[2], c[2] * 39.37,
+                                                          c[0] * 39.37, -c[1] * 39.37))
+                    continue
                 p = np.zeros(3); tw = 0.0
+                dom_ = max(v["w"], key=lambda x: x[1])[0]
+                K = Kb if (me["name"], dom_) in use_bind else Kr
                 for b, wt in v["w"]:
                     if b in K:
                         p += wt * (K[b] @ u)[:3]; tw += wt
@@ -151,12 +196,14 @@ def rust(g: str, fov: float, root_z: float):
                 dom = max(v["w"], key=lambda x: x[1])[0]
                 if driven and dom not in driven:
                     continue
-                acc.setdefault(dom, []).append((f * c[0] / c[2], -f * c[1] / c[2], c[2] * 39.37))
+                acc.setdefault(dom, []).append((f * c[0] / c[2], -f * c[1] / c[2], c[2] * 39.37,
+                                                c[0] * 39.37, -c[1] * 39.37))
     return acc
 
 
 def compare(g, models, focal, fov, root_z):
     R, O = rust(g, fov, root_z), ours(models, g, focal)
+    f_rust = (H / 2) / math.tan(math.radians(fov) / 2)
     parts = []
     for b in sorted(set(R) & set(O)):
         r = np.array(R[b]); o = np.array(O[b])
@@ -166,7 +213,15 @@ def compare(g, models, focal, fov, root_z):
         # whose vertex count differs by more than 15% isn't the same set of vertices
         if abs(len(o) - len(r)) > 0.15 * len(r):
             continue
-        parts.append((b, len(r), r[:, :2].mean(0), o[:, :2].mean(0), np.median(r[:, 2])))
+        # CHECK2: the screen point of the part's mean 3D position (stable for parts reaching toward the camera,
+        # whose per-vertex projections blow up), each through its own camera; parts nearer than Rust's near plane
+        # (0.05 m) aren't drawn by Rust and are skipped
+        if np.median(r[:, 2]) < 0.05 * 39.37 * 1.0:
+            continue
+        def proj(a_, f_):
+            m_ = a_.mean(0)
+            return np.array([f_ * m_[3] / m_[2], f_ * m_[4] / m_[2]])
+        parts.append((b, len(r), proj(r, f_rust), proj(o, focal), np.median(r[:, 2])))
     if not parts:
         return None
     n = np.array([p[1] for p in parts], float)
