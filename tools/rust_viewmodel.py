@@ -272,7 +272,7 @@ def build(cfg: dict) -> dict:
     # Rust squashes each viewmodel in view depth (prefab root and skeleton root z scales: 0.56 on the SAR/AK,
     # 0.35 on the Bolt, 0.8 on the SKS), which magnifies it on screen. Our offsets were tuned on the SAR, so a gun
     # whose squash differs can set depth_squash = its squash / the SAR's (Bolt: 0.35 / 0.56).
-    sp = Space(cfg["camera_offset"], cfg.get("depth_squash", 1.0), cfg.get("skel_depth_scale", 1.0))
+    sp = Space(cfg["camera_offset"], cfg.get("depth_squash", 1.0))
     dump = json.loads(Path(cfg["dump"]).read_text())
     if cfg.get("gun_fbx"):  # MESHSPACE
         _meshspace(dump, cfg["gun_fbx"])
@@ -795,11 +795,16 @@ def build(cfg: dict) -> dict:
     proj_d = [1.0, 0.0, 0.0]  # squash axis: the gun's aim axis at the reference pose (set below)
     # RIGSCALE: Rust scales the rig root (v_<gun>) in x/y too; BO3 Y = -Unity x, Z = Unity y, about the root
     _ls = [float(c) for c in (cfg.get("rig_lateral_scale") or [1.0, 1.0])]
-    _lo = [0.0, -float(cfg["camera_offset"][0]) * INCH, float(cfg["camera_offset"][1]) * INCH]
+    # SKELZ27: the skeleton root's z scale (depth_scale[1]) with its x/y (RIGSCALE), about the skeleton root (at
+    # camera_offset, forward too): part of the bake P / _sq, so RIGIDGUN applies it to each part's offset at the
+    # reference orientation and parts stay attached when they turn (SKELZ26 did it in Space, along the view, per frame:
+    # offsets stretched with the gun's orientation and parts drifted off on draw/reload)
+    _sz = float(cfg.get("skel_depth_scale", 1.0))
+    _lo = [float(cfg["camera_offset"][2]) * INCH, -float(cfg["camera_offset"][0]) * INCH, float(cfg["camera_offset"][1]) * INCH]
     def _L(t):
-        return [t[0], _lo[1] + _ls[0] * (t[1] - _lo[1]), _lo[2] + _ls[1] * (t[2] - _lo[2])]
+        return [_lo[0] + _sz * (t[0] - _lo[0]), _lo[1] + _ls[0] * (t[1] - _lo[1]), _lo[2] + _ls[1] * (t[2] - _lo[2])]
     def _Llin(v):
-        return [v[0], _ls[0] * v[1], _ls[1] * v[2]]
+        return [_sz * v[0], _ls[0] * v[1], _ls[1] * v[2]]
     def P(t):
         t = _L(t)
         # depth scale by k about the eye along the aim axis: keeps that axis's direction, so the ADS rotation
