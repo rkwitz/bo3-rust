@@ -488,14 +488,13 @@ def build_weapon(w: dict, bo3: Path, mod_name: str, stage: Path, blender: Path) 
     _ns = native_spin(w, REPO / "reference" / "rust" / w.get("rust_weapon", ""))
     if _ns:
         # SPINUP4: BO3's native minigun spin, spun by aiming (Rust's SpinUpWeapon reads the aim button).
-        # AIMSPIN26: aiming is Rust's IronSights state, not the hip pose: Rust's barrel_spin layer runs on
-        # ironsightstrength and its IronSights component (aimPoint, zoomFactor 1.67, fieldOfViewOffset -30) brings the
-        # barrels to the screen centre while it fires (Ryan's Rust guide screenshots: barrel front 77 px right, 254 px
-        # below centre, barrel line at the crosshair; ours fired from the hip pose 270 px left). So ADS is the Rust
-        # ironsight pose and zoom (the normal ADS bake), and adsFire: the gun fires only spun up, a hip shot brings ADS
+        # AIMSPIN27: Rust's spun-up Minigun stays in its hip pose with no zoom (Ryan's Rust video 2026-11-25 13-54-46:
+        # hip 0-4 s and firing 6-9 s, same pose, same view), so ADS = hip pose at the nearest-to-no-zoom focal (SPINUP4);
+        # AIMSPIN26's IronSights pose swung the grip bar over the screen. Aiming or firing spins it (BO3 Minigun)
         fields.update({"fireType": "Minigun", "spinMinigunOnADS": "1", "spinUpTime": f"{_ns['spin_up']:g}",
                        "spinDownTime": f"{_ns['spin_down']:g}", "spinRate": f"{_ns['rate']:.1f}", "aimDownSight": "1",
-                       "adsFire": "1", "adsDofStart": "0", "adsDofEnd": "0"})
+                       "adsZoom1_focalLength": "15", "adsZoom2_focalLength": "15", "adsZoom3_focalLength": "15",
+                       "adsDofStart": "0", "adsDofEnd": "0"})
         _stock4 = wgdt[base["weapon_entry"]]["fields"]
         _hv = lambda k: fields.get(k, _stock4.get(k))  # noqa: E731
         if _hv("hipSpreadStandMin") is not None:
@@ -508,7 +507,7 @@ def build_weapon(w: dict, bo3: Path, mod_name: str, stage: Path, blender: Path) 
                 fields["ads" + k[3:]] = _hv(k)
                 _cp.append(k[3:])
         print(f"   SPINUP4: native minigun: spinUpTime {_ns['spin_up']:g}, spinDownTime {_ns['spin_down']:g}, spinRate "
-              f"{_ns['rate']:.1f} deg/frame (Rust {_ns['deg_s']:.0f} deg/s, bone {_ns['bone']}), AIMSPIN26: ADS = Rust ironsights, adsFire 1, "
+              f"{_ns['rate']:.1f} deg/frame (Rust {_ns['deg_s']:.0f} deg/s, bone {_ns['bone']}), AIMSPIN27: ADS = hip pose, no zoom, "
               f"ADS spread/move/kick from hip ({len(_cp)} fields)")
     gdf = wgdt[base["weapon_entry"]]["type"]
     proj = w.get("projectile")
@@ -1119,7 +1118,7 @@ def build_rust_viewmodel(w: dict, ra: dict, ref: Path, bo3: Path, xdir: Path, bl
               (" (reached only from idle on a trigger)" if _hs else "")) + " -> instant drop")
     _ns = native_spin(w, ref)  # SPINUP4: spin tags on the Rust barrel bone; ADS pose = hip pose
     if _ns and _ns.get("bone"):
-        cfg.update({"spin_bone": _ns["bone"], "spin_tags": SPIN_TAGS})  # AIMSPIN26: ADS = Rust's ironsight pose
+        cfg.update({"spin_bone": _ns["bone"], "spin_tags": SPIN_TAGS, "ads_as_hip": True})  # AIMSPIN27: ADS = hip pose
     cfg["gun_fbx"] = str(ref / ra["gun_fbx"])  # MESHSPACE: raw skinned vertices = Rust's mesh space
     # RUNBOB: BaseViewModel.pivot (Rust's bob rotates about it) and the Bob/Lower values when the prefab tree lacks them
     _pv = ref / "viewmodel_pivot.json"
