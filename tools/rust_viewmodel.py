@@ -939,7 +939,11 @@ def build(cfg: dict) -> dict:
         # REFIT: one rigid move per frame of the rigid gun + arms onto Rust's camera-zoomed image (P of the true
         # positions), fitted on the weighted screen error at the hip camera; identity on each anim's first/last frame
         _rf_collect = [None]
-        _rf_mov = set(gun_parent) | ({hand_anchor} if hand_anchor else set()) | set(hand_bones)
+        # HINGE26: the whole gun moves, its root bones too: the set was the gun bones with a gun parent plus the hand
+        # anchor, so a root that isn't the anchor stayed put while the rest turned (Waterpipe: anchor barrel_pivot,
+        # _ROOT_shotgun left behind, hinge opened up to 0.8 in and the front floated ahead in the 9 deg reload refit)
+        _rf_mov = (set(gun_parent) | {lf for lf in gun_leaves if lf in rw_ref}
+                   | ({hand_anchor} if hand_anchor else set()) | set(hand_bones))
         _rf_w = {}
         for vi_, v_ in enumerate(model["verts"]):
             for bi_, ww_ in v_["weights"]:
