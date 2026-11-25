@@ -774,16 +774,39 @@ function closest_st( p1, d1, p2, d2 )
 // STICK25: where an arrow that entered zombie z at entry (flying along unit dir) sits in the body: the flight line's
 // closest pass to the nearest bone segment (looked for from 24 in before the entry to 36 in past it). Returns
 // [ "tip" ] (world point) and [ "bone" ], or undefined when no bone segment passes within 8 in.
-function stick_bone( z, entry, dir )
+function stick_bone( z, entry, dir, head )
 {
 	a = entry - dir * 24;
 	d = dir * 60;
 	best = undefined;
 	bd = 8.0;
-	foreach ( sg in stick_segments() )
+	segs = stick_segments();
+	jh = z GetTagOrigin( "j_head" );
+	if ( isdefined( jh ) )
+	{
+		// HEADSTICK26: the skull, j_head (its base) up through the head sphere's centre to its top: a head hit embeds
+		// in the head on j_head like a body hit on its bone (it used to stay on the 7 in sphere, outside the head,
+		// or take the nearest arm/neck segment and ride that)
+		hc = head_centre( z, jh );
+		top = hc + VectorNormalize( hc - jh ) * 3;
+		if ( isdefined( head ) && head )
+		{
+			segs = [];	// a head hit stays in the head, however far the flight line passes from the skull axis
+			bd = 1000.0;
+		}
+		segs[ segs.size ] = array( "j_head", "@head_top" );
+	}
+	foreach ( sg in segs )
 	{
 		p0 = z GetTagOrigin( sg[ 0 ] );
-		p1 = z GetTagOrigin( sg[ 1 ] );
+		if ( sg[ 1 ] == "@head_top" )
+		{
+			p1 = top;
+		}
+		else
+		{
+			p1 = z GetTagOrigin( sg[ 1 ] );
+		}
 		if ( !isdefined( p0 ) || !isdefined( p1 ) )
 		{
 			continue;
@@ -936,7 +959,7 @@ function impact( p, weapon, arrow, tr, from, vel, travelled, draw )
 		}
 		hit = hit + VectorNormalize( vel ) * ( BO3R_EMBED - tip );
 		// STICK25: in the body: the tip where the flight line passes closest to the nearest bone segment
-		sb = stick_bone( ent, tr[ "position" ], VectorNormalize( vel ) );
+		sb = stick_bone( ent, tr[ "position" ], VectorNormalize( vel ), tr[ "bo3_rust_loc" ] == "head" );
 		if ( isdefined( sb ) )
 		{
 			hit = sb[ "tip" ] - VectorNormalize( vel ) * tip;
@@ -982,7 +1005,15 @@ function impact( p, weapon, arrow, tr, from, vel, travelled, draw )
 			bone_now = ent GetTagOrigin( bone );
 			if ( isdefined( bone_then ) && isdefined( bone_now ) )
 			{
-				arrow.origin = hit + ( bone_now - bone_then );
+				// HEADSTICK26: a fresh model, so no MoveTo of the flight is still running once it's linked (that
+				// dragged it toward a stale world point while the zombie moved: head -> arm -> head); LinkTo takes
+				// the offset from the bone once, here
+				still = Spawn( "script_model", hit + ( bone_now - bone_then ) );
+				still SetModel( arrow.model );
+				still.angles = VectorToAngles( vel );
+				still NotSolid();
+				arrow Delete();
+				arrow = still;
 				arrow LinkTo( ent, bone );
 			}
 			else
