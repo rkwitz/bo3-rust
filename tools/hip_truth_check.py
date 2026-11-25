@@ -141,7 +141,7 @@ def rust(g: str, fov: float, root_z: float):
         # Which bind the mesh was authored at, per (mesh, dominant bone), as rust_viewmodel decides it (the dump's
         # FBX bind is stale for some bones): the FBX bind when the part's vertices sit nearer it than the Avatar
         # rest and the two are at least 1 in apart, else the rest (BINDSHIFT26: sub-inch offsets voted per model)
-        use_bind, small, votes = set(), [], []
+        use_bind, small, votes, groups = set(), [], [], {}
         for me in dump["files"][fi]["meshes"]:
             acc_ = {}
             for v in me["verts"]:
@@ -158,8 +158,14 @@ def rust(g: str, fov: float, root_z: float):
                     small.append((me["name"], b))
                     if min(db, dr) < dl:
                         votes.append(db < dr)
-                elif db < dr:
-                    use_bind.add((me["name"], b))
+                else:  # BINDSHIFT27: one mesh's parts with the same offset decide together (vertex-weighted)
+                    key = (me["name"], tuple(np.round(fb - rr, 3)))
+                    g_ = groups.setdefault(key, [0, 0, []])
+                    g_[0 if db < dr else 1] += len(pts)
+                    g_[2].append((me["name"], b))
+        for yes, no, members in groups.values():
+            if yes > no:
+                use_bind.update(members)
         if votes and sum(votes) * 2 > len(votes):
             use_bind.update(small)
         for me in dump["files"][fi]["meshes"]:

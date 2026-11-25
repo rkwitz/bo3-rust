@@ -339,7 +339,7 @@ def build(cfg: dict) -> dict:
                 for i in range(3):
                     a[i] += u[i]
                 a[3] += 1
-        out, small, small_votes = set(), [], []
+        out, small, small_votes, groups = set(), [], [], {}
         for (mname, bn), a in acc.items():
             d = deltas.get(bn)
             if not d or not any(abs(c) > 1e-4 for c in d):
@@ -359,8 +359,16 @@ def build(cfg: dict) -> dict:
                 if min(db, dr) < dl:
                     small_votes.append(db < dr)
                 continue
-            if db < dr:
-                out.add((mname, bn))
+            # BINDSHIFT27: parts of one mesh whose bones share the same offset are one rigid piece of a whole-rig
+            # offset: they shift together, by the vertex-weighted majority (SKS: every bone 3.15 in off; the bayonet's
+            # centroid sat nearer its rest and it alone stayed, 3.15 in forward of the gun)
+            key = (mname, tuple(round(c_, 3) for c_ in d))
+            g_ = groups.setdefault(key, [0, 0, []])
+            g_[0 if db < dr else 1] += a[3]
+            g_[2].append((mname, bn))
+        for (mname, _d), (yes, no, members) in groups.items():
+            if yes > no:
+                out.update(members)
         if small_votes and sum(small_votes) * 2 > len(small_votes):
             out.update(small)
         return out
@@ -667,6 +675,15 @@ def build(cfg: dict) -> dict:
             # the barrel) at the barrel centre, and every spin tag sits on it with an identity local rotation and zero
             # offset: at rest the barrels are where they were before SPINUP4, and a roll spins them about the barrel.
             _r = bind[body][0]
+            # SPINAXIS27: Rust's spin clip turns the barrel bone about its own Unity X through the bone's origin
+            # (= the gun frame's +X here); the vertex centroid sat 0.82 in off that line (the cluster mesh isn't
+            # symmetric), so the barrels wobbled as they spun. The helper sits on the true axis, nearest the centroid
+            _ox = [_r[i][0] for i in range(3)]
+            _o = bind[_sb][1]
+            _s = sum((_c[i] - _o[i]) * _ox[i] for i in range(3))
+            _off = math.sqrt(sum((_c[i] - _o[i] - _s * _ox[i]) ** 2 for i in range(3)))
+            _c = [_o[i] + _s * _ox[i] for i in range(3)]
+            print(f"   SPINAXIS27: spin axis through the Rust barrel bone origin; helper moved {_off:.3f} in onto it")
             _ax = _sb + "_spinaxis"
             index[_ax] = len(bones); bind[_ax] = (_r, _c)
             bones.append({"name": _ax, "parent": _bi, **pose_from(_r, _c)})
