@@ -14,9 +14,11 @@
 #using scripts\shared\system_shared;
 
 #insert scripts\shared\shared.gsh;
-#insert scripts\zm\_bo3_rust_data.gsh;
 
 #namespace bo3_rust_tracers;
+
+// after #namespace, like the other scripts: the header's functions must be in this namespace
+#insert scripts\zm\_bo3_rust_data.gsh;
 
 #define BO3R_TRACER_FRAMES	60	// server frames a line stays (20 per s: 3 s)
 
