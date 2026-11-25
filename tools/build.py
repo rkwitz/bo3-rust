@@ -1025,6 +1025,7 @@ def build_rust_viewmodel(w: dict, ra: dict, ref: Path, bo3: Path, xdir: Path, bl
         raise SystemExit(f"no camera_offset for {name}: set it in the weapon json or re-run tools/extract_rust.py")
     # Rust projection bake (mod/rust_projection.json): k from the gun's Rust FOV offset and depth squash
     proj_k = proj_k_hip = ads_focal = None
+    skel_z = 1.0  # SKELZ26
     pj_path = REPO / "mod" / "rust_projection.json"
     pj = json.loads(pj_path.read_text()) if pj_path.exists() else {}
     wd = json.loads((ref / "weapon_data.json").read_text())
@@ -1044,8 +1045,11 @@ def build_rust_viewmodel(w: dict, ra: dict, ref: Path, bo3: Path, xdir: Path, bl
         if _ds and abs(_ds[0] - _rz) > 1e-4:
             print(f"   root z scale: prefab {_ds[0]:.3f} -> Rust's {_rz:.3f}")
             _ds[0] = _rz
-        for z in _ds:
-            squash *= z
+        # SKELZ26: only the prefab root's z scale (about the camera) goes into k; the skeleton root's z scale
+        # (depth_scale[1]) is applied by rust_viewmodel's Space about the skeleton root, where Rust applies it (it was
+        # folded into k as if about the camera: guns whose skeleton root sits forward of the camera drew too big)
+        skel_z = _ds[1] if len(_ds) > 1 else 1.0
+        squash = _ds[0] if _ds else 1.0
         fr = math.radians(float(pj["rust_vm_vfov"]) + float(fov_off))
         fb = 2 * math.atan(math.tan(math.radians(float(pj["bo3_ads_vm_hfov"])) / 2) / float(pj.get("aspect", 16 / 9)))
         proj_k = squash * math.tan(fr / 2) / math.tan(fb / 2)
@@ -1091,6 +1095,7 @@ def build_rust_viewmodel(w: dict, ra: dict, ref: Path, bo3: Path, xdir: Path, bl
            "drop_bones": ra.get("drop_bones", []),
            "park_bones": ra.get("park_bones", []),
            "depth_squash": ra.get("depth_squash", 1.0),
+           "skel_depth_scale": skel_z if proj_k else 1.0,  # SKELZ26
            "park_clip": next((a["clip"] for a in ra["anims"] if a.get("name") == "reload" and a.get("clip")), None),
            "ap9_skeleton": str(bo3 / "model_export/weapons_t7/ap9_gremlin/wpn_t7_smg_ap9_skeleton.XMODEL_BIN"),
            "ap9_idle": str(bo3 / "xanim_export/t7_viewmodels/ap9/vm_ap9_idle.XANIM_BIN"),

@@ -121,12 +121,15 @@ def blend(a, b, t):
 
 # ---------------------------------------------------------------- space conversion
 class Space:
-    def __init__(self, camera_offset, depth=1.0):
+    def __init__(self, camera_offset, depth=1.0, skel_z=1.0):
         self.c = camera_offset
         self.depth = float(depth)  # rust_anims.depth_squash: forward (view-depth) scale about the camera
+        # SKELZ26: the skeleton root's own z scale (weapon_data viewmodel_rig depth_scale[1]) works about the skeleton
+        # root, which sits at camera_offset, not about the camera: Unity point = root * (offset + skeleton_scale * u)
+        self.skel_z = float(skel_z)
 
     def point(self, u):
-        p = [u[0] + self.c[0], u[1] + self.c[1], (u[2] + self.c[2]) * self.depth]
+        p = [u[0] + self.c[0], u[1] + self.c[1], (u[2] * self.skel_z + self.c[2]) * self.depth]
         return [p[2] * INCH, -p[0] * INCH, p[1] * INCH]
 
     def dir(self, u):
@@ -269,7 +272,7 @@ def build(cfg: dict) -> dict:
     # Rust squashes each viewmodel in view depth (prefab root and skeleton root z scales: 0.56 on the SAR/AK,
     # 0.35 on the Bolt, 0.8 on the SKS), which magnifies it on screen. Our offsets were tuned on the SAR, so a gun
     # whose squash differs can set depth_squash = its squash / the SAR's (Bolt: 0.35 / 0.56).
-    sp = Space(cfg["camera_offset"], cfg.get("depth_squash", 1.0))
+    sp = Space(cfg["camera_offset"], cfg.get("depth_squash", 1.0), cfg.get("skel_depth_scale", 1.0))
     dump = json.loads(Path(cfg["dump"]).read_text())
     if cfg.get("gun_fbx"):  # MESHSPACE
         _meshspace(dump, cfg["gun_fbx"])
