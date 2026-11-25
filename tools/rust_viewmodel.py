@@ -1779,8 +1779,14 @@ def build(cfg: dict) -> dict:
         if spec.get("name") in cfg.get("reload_notes", {}) and not spec.get("reverse"):
             # RELOADSOUND: the reload sound (mixed from these Rust events by build.py) as a notetrack sound
             stems_ = set(cfg.get("audio_stems") or [])
-            if any(U.resolve_sound(n, stems_, cfg.get("event_sounds")) for _t, n in evs):
-                notes = [(0, cfg["reload_notes"][spec["name"]])] + notes
+            # EVENTSOUND26: one sound per Rust event, at that event's frame (build.py writes <alias>_<i>), not one
+            # mix from frame 0: BO3 restarts a fire anim on the next shot and Rust's events past that point never
+            # fire, so the SPAS-12's rack (frame 12) only plays after the last shot, as in Rust
+            base_ = cfg["reload_notes"][spec["name"]]
+            ev_notes = [(int(round(t * fps / step)), f"{base_[:-4]}_{i}_plr")
+                        for i, (t, n) in enumerate([e for e in evs if U.resolve_sound(e[1], stems_, cfg.get("event_sounds"))])]
+            if ev_notes:
+                notes = ev_notes + notes
             else:
                 print(f"   {aname}: reload sound: none (no Rust sound event resolves to a WAV)")
         write_anim(aname, poses, fps / step, notes)

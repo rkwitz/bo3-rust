@@ -1585,11 +1585,15 @@ def build_sounds(w: dict, ref: Path, bo3: Path, stage: Path, mod_name: str, rust
             continue
         played.add(vm_)
         _slot_layers.extend(layers)  # RAISESOUND2: the gun's resolved 1P sounds (for levelling a -3p raise)
-        for who, ch in (("plr", 2), ("npc", 1)):
-            p = out / f"{event}_{who}.wav"
-            sounds.mix(layers, p, channels=ch)
-            rows.append((f"{name}_{event}_{who}", p, who == "plr"))
-        print(f"   {event}: {len(layers)} Rust events over {alen * k:.2f} s (anim x{k:.2f}) -> notetrack sndnt#{name}_{event}_plr")
+        # EVENTSOUND26: one alias per Rust event (rust_viewmodel puts sndnt#<gun>_<event>_<i>_plr at its frame), so a
+        # fire anim cut by the next shot drops the later sounds, as Rust's events do
+        for i, (wav_, t_, g_) in enumerate(layers):
+            for who, ch in (("plr", 2), ("npc", 1)):
+                p = out / f"{event}_{i}_{who}.wav"
+                sounds.mix([(wav_, 0.0, g_)], p, channels=ch)
+                rows.append((f"{name}_{event}_{i}_{who}", p, who == "plr"))
+        print(f"   {event}: {len(layers)} Rust events over {alen * k:.2f} s -> notetracks sndnt#{name}_{event}_0..{len(layers) - 1}_plr "
+              f"at {', '.join(f'{t_:.2f}' for _w, t_, _g in layers)} s")
     for event, rc in ({} if True else cfg.get("reloads", {})).items():  # RELOADSOUND: old path off
         # segmented (shell-by-shell) reloads: reload_start / reload_end entries name their own GDT anim field
         gdt_anim = rc.get("gdt_anim", "reloadAnim")
