@@ -2006,17 +2006,6 @@ def main() -> int:
 
     print("\n[scripts] generated weapon data")
     write_data_gsh(recoil_rows, stage / "scripts" / "zm" / "_bo3_rust_data.gsh")
-    # GSCCALLS: the linker doesn't resolve script calls (build 18 linked clean, then the game stopped on an
-    # "Unresolved external get_rust_muzzle_table"): check our calls against our definitions before linking
-    import check_gsc_calls
-    _gs = sorted(list(MOD_SRC.rglob("*.gsc")) + list(MOD_SRC.rglob("*.csc"))
-                 + list((REPO / "testmap").rglob("*.gsc")) + list((REPO / "testmap").rglob("*.csc")))
-    _gp = check_gsc_calls.check(_gs, [stage, REPO / "mod", REPO / "testmap"])
-    for _p in _gp:
-        print("   GSC CALL: " + _p)
-    if _gp:
-        raise SystemExit(f"check_gsc_calls: {len(_gp)} unresolved call(s) in our scripts (see above)")
-    print(f"   check_gsc_calls: {len(_gs)} scripts, every call to our functions resolves")
     import scope_overlays  # Rust's full-screen 4x/8x scope overlays
     ov_zone = write_2d_materials(stage, mod_name, scope_overlays.items(stage), gdt_name="rust_scope_overlays")
     # adsOverlayShader names the image (i_<name>), so the images are zoned too, ahead of their materials
@@ -2037,6 +2026,17 @@ def main() -> int:
     check_dev_only_calls(stage / "scripts")
     print("   no dev-only calls outside /# #/")
 
+    # GSCCALLS: the linker doesn't resolve script calls (build 18 linked clean, then the game stopped on an
+    # "Unresolved external get_rust_muzzle_table"): check our calls against our definitions before linking, once every generated header (data, attach, pools) is written
+    import check_gsc_calls
+    _gs = sorted(list(MOD_SRC.rglob("*.gsc")) + list(MOD_SRC.rglob("*.csc"))
+                 + list((REPO / "testmap").rglob("*.gsc")) + list((REPO / "testmap").rglob("*.csc")))
+    _gp = check_gsc_calls.check(_gs, [stage, REPO / "mod", REPO / "testmap"])
+    for _p in _gp:
+        print("   GSC CALL: " + _p)
+    if _gp:
+        raise SystemExit(f"check_gsc_calls: {len(_gp)} unresolved call(s) in our scripts (see above)")
+    print(f"   check_gsc_calls: {len(_gs)} scripts, every call to our functions resolves")
     if a.stage_only:
         print(f"\ndone (--stage-only): {stage}")
         return 0
