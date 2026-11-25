@@ -39,6 +39,19 @@ def curve(c):
     if mc: out['curve'] = [(round(k['time'], 3), round(k['value'], 3)) for k in mc]
     if c.get('minScalar') is not None: out['min'] = c.get('minScalar')
     return out
+def gradient(g):
+    """Unity Gradient -> {'color': [(t, r, g, b)], 'alpha': [(t, a)]} (key times 0..65535 -> 0..1)."""
+    if not isinstance(g, dict): return None
+    nc, na = g.get('m_NumColorKeys', 0), g.get('m_NumAlphaKeys', 0)
+    k = lambda i: g.get(f'key{i}') or {}
+    return {'color': [(round(g.get(f'ctime{i}', 0) / 65535, 3), round(k(i).get('r', 1), 3), round(k(i).get('g', 1), 3), round(k(i).get('b', 1), 3)) for i in range(nc)],
+            'alpha': [(round(g.get(f'atime{i}', 0) / 65535, 3), round(k(i).get('a', 1), 3)) for i in range(na)]}
+def mmgrad(c):
+    """MinMaxGradient: mode 0 colour, 1 gradient, 2 two colours, 3 two gradients, 4 random colour."""
+    if not isinstance(c, dict): return None
+    col = lambda x: [round(x.get(q, 1), 3) for q in 'rgba'] if isinstance(x, dict) else None
+    return {'mode': c.get('minMaxState'), 'max': gradient(c.get('maxGradient')), 'min': gradient(c.get('minGradient')),
+            'maxColor': col(c.get('maxColor')), 'minColor': col(c.get('minColor'))}
 result = {}
 for key, guid in GUIDS.items():
     path = g2p.get(guid)
@@ -80,11 +93,29 @@ for key, guid in GUIDS.items():
                     'rate': curve((ps.get('EmissionModule') or {}).get('rateOverTime')),
                     'shape': {k: (ps.get('ShapeModule') or {}).get(k) for k in ('type', 'radius', 'angle')},
                     'sizeOverLife': curve(((ps.get('SizeModule') or {}).get('curve'))) if (ps.get('SizeModule') or {}).get('enabled') else None,
-                    'sheet': {k: (ps.get('UVModule') or {}).get(k) for k in ('enabled', 'tilesX', 'tilesY')}}
+                    'sheet': {k: (ps.get('UVModule') or {}).get(k) for k in ('enabled', 'tilesX', 'tilesY', 'animationType', 'cycles')},
+                    'startColor': mmgrad(m.get('startColor')),
+                    'startRotation': curve(m.get('startRotation')),
+                    'randomizeRotationDirection': m.get('randomizeRotationDirection'),
+                    'gravitySource': m.get('gravitySource')}
+            uv = ps.get('UVModule') or {}
+            if uv.get('enabled'):
+                info['sheet'].update({'frameOverTime': curve(uv.get('frameOverTime')), 'startFrame': curve(uv.get('startFrame'))})
+            cm = ps.get('ColorModule') or {}
+            info['colorOverLife'] = mmgrad(cm.get('gradient')) if cm.get('enabled') else None
+            rm = ps.get('RotationModule') or {}
+            info['rotationOverLife'] = curve(rm.get('curve')) if rm.get('enabled') else None
+            lv = ps.get('ClampVelocityModule') or {}
+            info['limitVelocity'] = {'magnitude': curve(lv.get('magnitude')), 'dampen': lv.get('dampen'), 'drag': curve(lv.get('drag'))} if lv.get('enabled') else None
+            vm = ps.get('VelocityModule') or {}
+            info['velocityOverLife'] = {a: curve(vm.get(a)) for a in ('x', 'y', 'z', 'speedModifier')} if vm.get('enabled') else None
+            info['shape']['arc'] = (ps.get('ShapeModule') or {}).get('arc')
+            info['shape']['radiusThickness'] = (ps.get('ShapeModule') or {}).get('radiusThickness')
             if 'ParticleSystemRenderer' in comps:
                 r, rf = comps['ParticleSystemRenderer']
                 rd = r.read_typetree()
                 info['render_mode'] = rd.get('m_RenderMode')
+                info['velocity_scale'] = rd.get('m_VelocityScale'); info['length_scale'] = rd.get('m_LengthScale')
                 mats = []
                 for mp in rd.get('m_Materials', []):
                     mo, mf = resolve(mp, rf)
@@ -97,7 +128,16 @@ for key, guid in GUIDS.items():
                             td = to.read_typetree()
                             tx.append({'slot': t['Key'], 'name': td.get('m_Name'), 'w': td.get('m_Width'), 'h': td.get('m_Height'), 'pathid': to.path_id})
                     cols = {(c[0] if isinstance(c, (list, tuple)) else c['Key']): (c[1] if isinstance(c, (list, tuple)) else c['Value']) for c in md.get('m_SavedProperties', {}).get('m_Colors', [])}
-                    mats.append({'name': md.get('m_Name'), 'textures': tx, 'colors': {k: v for k, v in cols.items() if 'Color' in k or 'Tint' in k}})
+                    so, _ = resolve(md.get('m_Shader'), mf)
+                    shader = None
+                    try:
+                        shader = so.read_typetree().get('m_ParsedForm', {}).get('m_Name') if so is not None else None
+                    except Exception:  # noqa: BLE001
+                        pass
+                    fl = {(c[0] if isinstance(c, (list, tuple)) else c['Key']): (c[1] if isinstance(c, (list, tuple)) else c['Value']) for c in md.get('m_SavedProperties', {}).get('m_Floats', [])}
+                    mats.append({'name': md.get('m_Name'), 'shader': shader, 'keywords': md.get('m_ValidKeywords') or md.get('m_ShaderKeywords'),
+                                 'floats': {k: v for k, v in fl.items() if any(s in k for s in ('Emis', 'Intens', 'Bright', 'Alpha', 'Soft', 'Mode', 'Blend', 'Cutoff', 'Exposure'))},
+                                 'textures': tx, 'colors': {k: v for k, v in cols.items() if 'Color' in k or 'Tint' in k}})
                 info['materials'] = mats
                 if rd.get('m_Mesh', {}).get('m_PathID'):
                     mo, _ = resolve(rd['m_Mesh'], rf)
@@ -109,3 +149,17 @@ out = Path(__file__).resolve().parents[1] / 'reference' / 'rust' / '_fx' / 'expl
 out.parent.mkdir(parents=True, exist_ok=True)
 out.write_text(json.dumps(result, indent=1, default=str))
 print('->', out)
+
+# the drawn systems' textures (colour, emission) at full size, for tools/build.py's EXPLOSIONFX
+want = sorted({str(t['pathid']) for v in result.values() for s in v['systems'] for m in s.get('materials', [])
+               for t in m['textures'] if t['slot'] in ('_MainTex', '_EmissionMap') and m['name'] != 'Default-ParticleSystem'})
+work = out.parent / '_work'; (work / 'cache').mkdir(parents=True, exist_ok=True)
+have = {p.stem.rsplit('@', 1)[-1] for p in (out.parent / 'textures').glob('*.png')}
+want = [w for w in want if w not in have]
+st = E.Studio(E.find_studio(), work / 'cache', False)
+for tb in (sorted(shared.glob('textures.*.bundle')) if want else []):
+    st.run(tb, out.parent / 'textures', '-m', 'export', '-t', 'tex2d', '--filter-by-pathid', ','.join(want),
+           '-g', 'none', '-f', 'assetName_pathID', '-r')
+import shutil
+shutil.rmtree(work, ignore_errors=True)
+print('textures ->', out.parent / 'textures', len(list((out.parent / 'textures').glob('*'))))

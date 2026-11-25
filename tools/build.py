@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import os
 import re
 import shutil
@@ -514,6 +515,12 @@ def build_weapon(w: dict, bo3: Path, mod_name: str, stage: Path, blender: Path) 
     if proj:  # Rust projectile flight (_bo3_rust_projectile.gsc)
         fields.update(projectile_gdt_fields(proj))
         gdf = "projectileweapon.gdf"
+        _ex = proj.get("explode") or {}
+        if _ex.get("rust_fx") and os.environ.get("BO3_RUST_STOCK_EXPLOSION_FX", "") in ("", "0"):
+            # EXPLOSIONFX: Rust's own explosion, generated from its prefab; explode.fx (stock) is the fallback:
+            # set explode.rust_fx to "" or BO3_RUST_STOCK_EXPLOSION_FX=1 to build with it instead
+            _ex["fx"], _fz = write_explosion_fx(bo3, stage, mod_name, name, _ex["rust_fx"])
+            ATT_ZONE.extend(z for z in _fz if z not in ATT_ZONE)  # materials shared by both explosions: once
         if (proj.get("explode") or {}).get("fx"):  # explosion fx PlayFX'd by the script: must be in the zone
             ATT_ZONE.append(f"fx,{proj['explode']['fx']}")
         if proj.get("trail"):  # TRAILFX26: Rust's TrailRenderer as a mod-local geometry trail
@@ -1524,6 +1531,311 @@ def write_trail_efx(bo3: Path, stage: Path, name: str, trail: dict) -> str:
     out.write_text(t, encoding="latin-1", newline="\r\n")
     print(f"   TRAILFX26: {out.name}: {ms} ms, width {w_in:.2f} in tapering to 0, white, alpha 0 -> 1 by 25%")
     return f"bo3_rust/fx_{name}_trail"
+
+
+# ------------------------------------------------------------------ EXPLOSIONFX
+# Rust's explosion prefabs (rocket_explosion, 40mm_he_explosion) as BO3 effects, generated here from the Rust data
+# tools/extract_rust_fx.py writes to reference/rust/_fx (explosions.json + the sheets' textures, never in git).
+# Stock templates, all read from the user's Mod Tools at build time:
+#   materials/images: texture_assets\gfx.gdt (Effect category), FX_TEMPLATES below
+#   effect elements: share\raw\fx\explosions\fx_exp_generic_aerial_lg.efx (its "exp_smk_core_2" billboard element)
+# Unit choices (stated once, not tuned per gun):
+#   size: Rust startSize is the quad's full width (m); a BO3 sprite's size is its half width (in)
+#   gravity: an efx's gravity is a percentage of the game's 800 in/s^2 (stock values run 0..100)
+#   velocity graphs: in/s = value x scale (stock keeps values in -0.5..0.5, so scale = 2 x the top speed)
+#   emission: Rust _EmissionScale x FX_EMISSIVE_UNIT -> scaleRGB (BO3's stock flames use 256 where Rust's use 4)
+#   images are premultiplied (BO3's effect blend is src + dst x (1 - a): alpha 0 with colour is additive, as the
+#   stock fxt_debris_embers.tif shows)
+FX_TEMPLATES = {"emissive": "gfx_fire_flame_base_1_anim_em", "lit": "gfx_smk_billow_sm_anim_lit",
+                "distortion": "gfx_distort_ring_hvy"}
+FX_EMISSIVE_UNIT = 64.0
+FX_GDT: dict[str, tuple[str, str, dict]] = {}  # every generated fx image/material -> source_data/rust_fx.gdt
+
+
+def _fx_curve_eval(keys, t):
+    """Linear through Unity curve keys [(t, v)] (exported rounded), clamped at the ends."""
+    if not keys:
+        return 1.0
+    if t <= keys[0][0]:
+        return keys[0][1]
+    for (t0, v0), (t1, v1) in zip(keys, keys[1:]):
+        if t <= t1:
+            return v0 + (v1 - v0) * ((t - t0) / (t1 - t0) if t1 > t0 else 0.0)
+    return keys[-1][1]
+
+
+def _fx_range(c, default=0.0):
+    """Unity MinMaxCurve -> (lo, hi): mode 0 constant (scalar), 3 random between two constants (min..scalar),
+    1/2 curves (scalar x the curve's first value)."""
+    if not isinstance(c, dict):
+        return default, default
+    m, s = c.get("mode"), float(c.get("scalar") or 0.0)
+    if m == 3:
+        lo = float(c.get("min") or 0.0)
+        return min(lo, s), max(lo, s)
+    if m in (1, 2) and c.get("curve"):
+        return s * c["curve"][0][1], s * c["curve"][0][1]
+    return s, s
+
+
+def _fx_curve_scaled(c, t):
+    """A MinMaxCurve's value at t (curves: scalar x curve(t); constants: the constant)."""
+    if not isinstance(c, dict):
+        return None
+    if c.get("mode") in (1, 2) and c.get("curve"):
+        return float(c["scalar"]) * _fx_curve_eval(c["curve"], t)
+    return _fx_range(c)[1]
+
+
+def _fx_grad(g, t):
+    """Unity Gradient {'color': [(t, r, g, b)], 'alpha': [(t, a)]} at t -> (r, g, b, a)."""
+    if not g:
+        return 1.0, 1.0, 1.0, 1.0
+    cols = g.get("color") or [(0, 1, 1, 1)]
+    rgb = [_fx_curve_eval([(k[0], k[1 + i]) for k in cols], t) for i in range(3)]
+    return (*rgb, _fx_curve_eval([tuple(k) for k in (g.get("alpha") or [(0, 1)])], t))
+
+
+def _fx_colour_curves(s, mat):
+    """Two (min, max) colour-over-life curves [(t, r, g, b, a)]: start colour x colour over lifetime x the material's
+    _TintColor alpha (Rust's VertexLit/Additive particle shaders multiply it in). With _ApplyColorToEmission 0 an
+    emissive material's rgb stays white (Rust doesn't tint its emission, only fades it)."""
+    sc, cl = s.get("startColor") or {}, s.get("colorOverLife")
+    fl = mat.get("floats") or {}
+    tint_a = float(((mat.get("colors") or {}).get("_TintColor") or {}).get("a", 1.0))
+    no_tint = fl.get("_ApplyColorToEmission") == 0.0 and fl.get("_EmissionScale", 0) > 0
+    if sc.get("mode") == 2:
+        starts = [sc.get("minColor") or [1, 1, 1, 1], sc.get("maxColor") or [1, 1, 1, 1]]
+    else:
+        starts = [sc.get("maxColor") or [1, 1, 1, 1]] * 2
+    grads = [None, None]
+    if cl:
+        grads = [cl.get("min") if cl.get("mode") == 3 else cl.get("max"), cl.get("max")]
+    out = []
+    for st, gr in zip(starts, grads):
+        ts = sorted({0.0, 1.0} | {round(k[0], 3) for k in ((gr or {}).get("color") or [])}
+                    | {round(k[0], 3) for k in ((gr or {}).get("alpha") or [])})
+        rows = []
+        for t in ts:
+            r, g, b, a = _fx_grad(gr, t)
+            col = (1.0, 1.0, 1.0) if no_tint else (st[0] * r, st[1] * g, st[2] * b)
+            rows.append((t, *[min(max(x, 0.0), 1.0) for x in col], min(max(st[3] * a * tint_a, 0.0), 1.0)))
+        out.append(rows)
+    return out
+
+
+def _fx_speed_profile(s, v0):
+    """Speed (m/s) over normalised life for a particle launched at v0: Rust's drag (exp(-drag t)) and, when it
+    dampens, its limit-velocity curve (speed clamped to it). Uses the mean lifetime."""
+    life = sum(_fx_range(s.get("lifetime"), 1.0)) / 2
+    lv = s.get("limitVelocity") or {}
+    drag = sum(_fx_range(lv.get("drag"))) / 2 if lv else 0.0
+    damp = float(lv.get("dampen") or 0.0) if lv else 0.0
+    rows = []
+    for i in range(9):
+        t = i / 8
+        v = v0 * math.exp(-drag * t * life)
+        if damp > 0.0 and lv.get("magnitude"):
+            lim = _fx_curve_scaled(lv["magnitude"], t)
+            if lim is not None and lim > 0:
+                v = min(v, lim)
+        rows.append((t, v))
+    return rows
+
+
+def _fx_material(s, gfx, stage, mod_name, tex_dir, zone):
+    """The BO3 effect material for one Rust particle system's renderer material (None: not drawn as a sprite).
+    Rust 6-point lit + emission map -> emissive (emission + the dark base colour, masked by the base alpha);
+    Additive -> emissive with alpha 0; VertexLit/6-point without emission -> lit blend; Refraction -> distortion."""
+    import numpy as np
+    from PIL import Image
+    m = (s.get("materials") or [{}])[0]
+    if not m.get("textures") or m.get("name") == "Default-ParticleSystem":
+        return None
+    tx = {t["slot"]: t for t in m["textures"]}
+
+    def load(slot):
+        t = tx.get(slot)
+        if not t:
+            return None
+        f = next(iter(sorted(tex_dir.glob(f"{t['name']} @{t['pathid']}.png"))), None)
+        if f is None:
+            raise SystemExit(f"EXPLOSIONFX: {t['name']} (pathid {t['pathid']}) not in {tex_dir}; run tools/extract_rust_fx.py")
+        return np.asarray(Image.open(f).convert("RGBA")).astype(np.float32) / 255.0
+    sheet = s.get("sheet") or {}
+    cols, rows = (int(sheet.get("tilesX") or 1), int(sheet.get("tilesY") or 1)) if sheet.get("enabled") else (1, 1)
+    shader = (m.get("shader") or "").lower()
+    fl = m.get("floats") or {}
+    name = "rust_fx_" + re.sub(r"[^a-z0-9]+", "_", m["name"].lower()).strip("_")
+    zone.append(f"material,{name}")
+    if name in FX_GDT:
+        return name
+    base = load("_MainTex")
+    if "refraction" in shader:
+        # Rust refracts through its ring: the ring mask's gradient as the distortion offset (0.5 = none), mask as alpha
+        msk = base[..., :3].max(-1)
+        gy, gx = np.gradient(msk)
+        n = max(float(np.abs(np.stack([gx, gy])).max()), 1e-6)
+        out = np.stack([0.5 - 0.5 * gx / n, 0.5 - 0.5 * gy / n, np.full_like(msk, 0.5), msk], -1)
+        kind, extra = "distortion", {}
+    elif "additive" in shader:
+        out = np.concatenate([base[..., :3] * base[..., 3:], np.zeros_like(base[..., :1])], -1)
+        kind, extra = "emissive", {"scaleRGB": f"{FX_EMISSIVE_UNIT:g}"}
+    elif fl.get("_EmissionScale", 0) > 0 and "_EmissionMap" in tx:
+        em, e = load("_EmissionMap"), float(fl["_EmissionScale"])
+        a = base[..., 3:]
+        out = np.concatenate([np.clip((em[..., :3] + base[..., :3] / e) * a, 0, 1), a], -1)
+        kind, extra = "emissive", {"scaleRGB": f"{e * FX_EMISSIVE_UNIT:g}"}
+    else:
+        a = base[..., 3:]
+        out = np.concatenate([base[..., :3] * a, a], -1)
+        kind, extra = "lit", {}
+    d = stage / "images" / "fx"
+    d.mkdir(parents=True, exist_ok=True)
+    Image.fromarray((out * 255 + 0.5).astype(np.uint8), "RGBA").save(d / f"{name}.tif", compression="tiff_lzw")
+    tmat = FX_TEMPLATES[kind]
+    atlas = {"textureAtlasColumnCount": str(cols), "textureAtlasRowCount": str(rows)}
+    img = clone(gfx, gfx[tmat]["fields"]["colorMap"], {"baseImage": gdt_path(f"mods\\{mod_name}\\images\\fx\\{name}.tif"),
+                                                       "mipBase": "1", **atlas}, "fx image")
+    FX_GDT[f"i_{name}"] = (f"i_{name}", "image.gdf", img)
+    FX_GDT[name] = (name, "material.gdf", clone(gfx, tmat, {"colorMap": f"i_{name}", **atlas, **extra}, "fx material"))
+    return name
+
+
+def _fx_graph(key, scale, curves):
+    """An efx graph block: two curves of rows (t, v...)."""
+    body = []
+    for c in curves:
+        body += ["\t\t{"] + [f"\t\t\t{' '.join(f'{x:.6g}' for x in r)}" for r in c] + ["\t\t}"]
+    return f"\t{key} {scale:.6g}\n\t{{\n" + "\n".join(body) + "\n\t};"
+
+
+def _fx_put(text, key, new):
+    m = re.search(r"\t" + key + r" [^\n]*\n\t\{\n.*?\n\t\};", text, re.S)
+    if not m:
+        raise SystemExit(f"EXPLOSIONFX: efx template has no {key} graph")
+    return text[:m.start()] + new + text[m.end():]
+
+
+def _fx_set(text, key, value):
+    new, n = re.subn(r"(?m)^\t" + key + r"\b[^\n]*;$", f"\t{key} {value};".replace(" ;", ";"), text, count=1)
+    if not n:
+        raise SystemExit(f"EXPLOSIONFX: efx template has no {key}")
+    return new
+
+
+def _fx_element(tmpl, s, mat, idx):
+    """One Rust particle system -> one one-shot billboard element, cloned from the stock template element."""
+    life = _fx_range(s.get("lifetime"), 1.0)
+    size = _fx_range(s.get("size"), 1.0)
+    speed = _fx_range(s.get("speed"), 0.0)
+    grav = _fx_range(s.get("gravity"), 0.0)
+    rot = _fx_range(s.get("startRotation"), 0.0)
+    cnt = _fx_range((s.get("bursts") or [[0, {"mode": 0, "scalar": 1}]])[0][1], 1.0)
+    shape = s.get("shape") or {}
+    sphere = shape.get("type") == 0
+    rad = float((shape.get("radius") or {}).get("value") or 0.0) * IN_PER_M
+    ang = math.radians(float(shape.get("angle") or 0.0))
+    sol = s.get("sizeOverLife")
+    sol_t = sorted({0.0, 1.0} | {k[0] for k in ((sol or {}).get("curve") or [])})
+
+    def solv(t):
+        return _fx_curve_scaled(sol, t) if sol else 1.0
+    half = [x * IN_PER_M / 2 for x in size]
+    smax = max(half[1] * max(solv(t) for t in sol_t), 0.01)
+    size_curves = [[(t, half[0] * solv(t) / smax) for t in sol_t], [(t, half[1] * solv(t) / smax) for t in sol_t]]
+    vmax = max(speed[1], 1e-3) * IN_PER_M
+    vc = [[(t, v * IN_PER_M / (2 * vmax)) for t, v in _fx_speed_profile(s, v0)] for v0 in speed]
+    zero = [[(0, 0), (1, 0)], [(0, 0), (1, 0)]]
+    sheet = s.get("sheet") or {}
+    behav = "startFixed"
+    if sheet.get("enabled"):
+        behav = ("startRandom" if (sheet.get("startFrame") or {}).get("mode") == 3 else "startFixed") + " playOverLife loopOnlyNTimes"
+    colours = _fx_colour_curves(s, (s.get("materials") or [{}])[0])
+    leaf = re.sub(r"[^a-z0-9]+", "_", s["path"].split("/")[-1].lower()).strip("_")
+    t = tmpl
+    t = _fx_set(t, "name", f'"{idx:02d}_{leaf}"')
+    t = _fx_set(t, "editorFlags", "useRandColor useRandAlpha useRandSize0 useRandVel0 modColorByAlpha absVel1")
+    t = _fx_set(t, "flags", "spawnRelative " + ("spawnOffsetSphere runRelToOffset" if sphere else "spawnOffsetNone runRelToSpawn") + " drawPastFog")
+    t = _fx_set(t, "spawnOneShot", f"{int(round(cnt[0]))} {int(round(cnt[1] - cnt[0]))}")
+    t = _fx_set(t, "lifeSpanMsec", f"{int(round(life[0] * 1000))} {int(round((life[1] - life[0]) * 1000))}")
+    t = _fx_set(t, "spawnOffsetRadius", f"0 {rad:.4g}" if sphere else "0 0")
+    t = _fx_set(t, "spawnFrustumCullRadius", f"{max(smax * 2, 100):.0f}")
+    t = _fx_set(t, "initialRot", f"{math.degrees(rot[0]):.4g} {math.degrees(rot[1] - rot[0]):.4g}")
+    g_pct = 9.81 * IN_PER_M / 800 * 100
+    t = _fx_set(t, "gravity", f"{grav[0] * g_pct:.4g} {(grav[1] - grav[0]) * g_pct:.4g}")
+    t = _fx_set(t, "atlasBehavior", behav)
+    t = _fx_set(t, "atlasFps", "0")
+    if sphere:  # radial: X runs along the spawn offset's direction
+        t = _fx_put(t, "velGraph0X", _fx_graph("velGraph0X", 2 * vmax, vc))
+        t = _fx_put(t, "velGraph0Y", _fx_graph("velGraph0Y", 0, zero))
+        t = _fx_put(t, "velGraph0Z", _fx_graph("velGraph0Z", 0, zero))
+    else:  # cone about the effect's up axis (PlayFX's default up is world up), Rust's cone angle as the side spread
+        sp = math.sin(ang)
+        side = [[(x, v * sp) for x, v in vc[1]], [(x, -v * sp) for x, v in vc[1]]]
+        t = _fx_put(t, "velGraph0X", _fx_graph("velGraph0X", 2 * vmax, side))
+        t = _fx_put(t, "velGraph0Y", _fx_graph("velGraph0Y", 2 * vmax, side))
+        t = _fx_put(t, "velGraph0Z", _fx_graph("velGraph0Z", 2 * vmax, [[(x, v * math.cos(ang)) for x, v in c] for c in vc]))
+    for k in ("velGraph1X", "velGraph1Y", "velGraph1Z", "rotGraph"):
+        t = _fx_put(t, k, _fx_graph(k, 0, zero))
+    t = _fx_put(t, "sizeGraph0", _fx_graph("sizeGraph0", smax, size_curves))
+    t = _fx_put(t, "sizeGraph1", _fx_graph("sizeGraph1", smax, size_curves))
+    t = _fx_put(t, "scaleGraph", _fx_graph("scaleGraph", 1, [[(0, 1), (1, 1)], [(0, 1), (1, 1)]]))
+    t = _fx_put(t, "colorGraph", _fx_graph("colorGraph", 1, [[r[:4] for r in c] for c in colours]))
+    t = _fx_put(t, "alphaGraph", _fx_graph("alphaGraph", 1, [[(r[0], r[4]) for r in c] for c in colours]))
+    t = re.sub(r"\telemSpawnSound\n\t\{\n.*?\n\t\};", "\telemSpawnSound\n\t{\n\t};", t, flags=re.S)
+    t = re.sub(r"\tbillboardSprite\n\t\{\n.*?\n\t\};", f'\tbillboardSprite\n\t{{\n\t\t"{mat}"\n\t}};', t, flags=re.S)
+    return t, rad + smax + vmax * life[1]
+
+
+def write_explosion_fx(bo3: Path, stage: Path, mod_name: str, wname: str, key: str) -> tuple[str, list[str]]:
+    """EXPLOSIONFX: Rust's explosion prefab <key> (reference/rust/_fx/explosions.json) -> fx_raw/bo3_rust/
+    fx_<wname>_explosion.efx + its images (images/fx) and materials (source_data/rust_fx.gdt). Every drawn sprite
+    system becomes a one-shot billboard element with Rust's burst count, lifetime, start size x size over lifetime,
+    start speed (radial for Rust's sphere shapes, up a cone for its cone shapes) with its drag/limit-velocity,
+    gravity, start rotation, colour/alpha over lifetime and texture sheet. Not converted yet: the mesh debris (Rust
+    renders gib meshes), the ground dust Rust's collision raycasters spawn where they hit, and Rust's sheet timing
+    curves (BO3 plays a sheet evenly over the life). Returns (fx name, zone lines)."""
+    data = REPO / "reference" / "rust" / "_fx" / "explosions.json"
+    if not data.exists():
+        raise SystemExit(f"EXPLOSIONFX: {data} missing; run python tools/extract_rust_fx.py")
+    ex = json.loads(data.read_text())
+    if key not in ex:
+        raise SystemExit(f"EXPLOSIONFX: no '{key}' in {data} (have {', '.join(ex)})")
+    gfx = parse_gdt(bo3 / "texture_assets" / "gfx.gdt")
+    src = (bo3 / "share" / "raw" / "fx" / "explosions" / "fx_exp_generic_aerial_lg.efx").read_text(encoding="latin-1")
+    first = src.rfind("\n{\n", 0, src.index("\tname "))
+    head = src[:first + 1]  # header + the element list's opening brace, as the stock file has it
+    i = src.index('name "exp_smk_core_2"')
+    tmpl = src[src.rfind("\n{\n", 0, i) + 1: src.index("\n}\n", i) + 2]
+    zone, elems, reach, notes = [], [], 100.0, []
+    for s in ex[key]["systems"]:
+        parts = s["path"].split("/")
+        if any(p.startswith("Raycasters") for p in parts):
+            if not parts[-1].startswith("Raycasters"):
+                notes.append(f"{parts[-1]} (on ground hit)")
+            continue
+        if s.get("render_mode") == 4:
+            notes.append(f"{parts[-1]} (mesh)")
+            continue
+        mat = _fx_material(s, gfx, stage, mod_name, data.parent / "textures", zone)
+        if not mat:
+            continue
+        el, r = _fx_element(tmpl, s, mat, len(elems))
+        elems.append(el)
+        reach = max(reach, r)
+    b = f"{reach:.0f}"
+    head = _fx_set(head, "efBoundingBoxMin", f"-{b} -{b} -{b}")
+    head = _fx_set(head, "efBoundingBoxMax", f"{b} {b} {b}")
+    out = stage / "fx_raw" / "bo3_rust" / f"fx_{wname}_explosion.efx"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(head + "\n\n" + "\n\n".join(elems), encoding="latin-1", newline="\r\n")
+    gdir = stage / "source_data"
+    gdir.mkdir(parents=True, exist_ok=True)
+    (gdir / "rust_fx.gdt").write_text(gdt_text(list(FX_GDT.values())), encoding="latin-1", newline="")
+    print(f"   EXPLOSIONFX: {out.name}: {len(elems)} elements from Rust {ex[key]['prefab'].split('/')[-1]}"
+          + (f"; not yet: {', '.join(notes)}" if notes else ""))
+    return f"bo3_rust/fx_{wname}_explosion", sorted(set(zone))
 
 
 def view_muzzle(xdir: Path, name: str, pj: dict) -> list | None:

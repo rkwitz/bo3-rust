@@ -380,6 +380,8 @@
     },
     "explode": {
       "fx": "explosions/fx_exp_generic_aerial_lg",
+      "rust_fx": "mgl_40mm_he",
+      "_rust_fx": "EXPLOSIONFX: tools/build.py generates Rust's own explosion from reference/rust/_fx/explosions.json[\"mgl_40mm_he\"] (tools/extract_rust_fx.py). fx is the stock fallback: set rust_fx to \"\" or BO3_RUST_STOCK_EXPLOSION_FX=1 to build with it.",
       "sound": "rust_mgl_explode_npc",
       "damage": 338,
       "_fx": "Stock BO3 airburst; its .efx ships in share/raw/fx/explosions and share/zone_source/modtools_fx.zone lists it, so it can be zoned from a mod."
