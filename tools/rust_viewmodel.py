@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import json
 import math
+import os
 from pathlib import Path
 
 import unity_anim as U
@@ -817,7 +818,11 @@ def build(cfg: dict) -> dict:
         dd = [_tl[i] - proj_c[i] for i in range(3)]
         dn = math.sqrt(sum(x * x for x in dd)) or 1.0
         dd = [x / dn for x in dd]
-        if dd[0] >= math.cos(math.radians(30.0)):  # same 30 deg sanity test as the ADS aim
+        # VIEWSQUASH26: Rust squashes the rig along its CAMERA's depth (prefab/skeleton root z scale), not along the
+        # gun's aim axis; the reference pose is the hip pose, where the aim axis can be far off the view (Minigun 15.1
+        # deg, HMLMG 7.4, Crossbow 5.9): squashing along it slid those guns sideways and up at hip against Rust's video.
+        # The ADS turn is measured after the bake, so the sights still line up. PROJ_AIM_AXIS=1 restores the old axis.
+        if os.environ.get("PROJ_AIM_AXIS") == "1" and dd[0] >= math.cos(math.radians(30.0)):
             proj_d = dd
         print(f"   projection axis {math.degrees(math.acos(max(-1.0, min(1.0, proj_d[0])))):.1f} deg off the view axis")
         rest = [pose_mat(b) for b in bones]
