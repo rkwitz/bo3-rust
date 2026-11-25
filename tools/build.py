@@ -582,6 +582,9 @@ def build_weapon(w: dict, bo3: Path, mod_name: str, stage: Path, blender: Path) 
             "projectile": (projectile_values(proj, wf, data) + [proj.get("trail_fx", ""),
                                                                  round(proj_tip, 3) if pmesh else 0.0]) if proj else None,
             "melee": melee_values(w, data, rust_report) if mel else None,
+            # MUZZLE26: the first-person muzzle in view space (hip, ADS) for drawn projectiles and shot lines
+            "muzzle": view_muzzle(stage / "model_export" / name, name,
+                                  json.loads((REPO / "mod" / "rust_projection.json").read_text())),
             # SPINUP2: Rust SpinUpWeapon (Minigun): [spinUpTime, timeBetweenSpinToggle] for _bo3_rust_spinup.gsc
             "spinup": None if native_spin(w, REPO / "reference" / "rust" / w.get("rust_weapon", "")) else  # SPINUP4
             next(([float(c["spinUpTime"]), float(c.get("timeBetweenSpinToggle") or 0.0)]
@@ -1474,7 +1477,61 @@ def explosive_values(proj: dict, wf: dict, data: dict) -> list:
     ] + list(NO_BULLET)
 
 
+def view_muzzle(xdir: Path, name: str, pj: dict) -> list | None:
+    """MUZZLE26: where the first-person gun's muzzle is drawn, as a point in the player's view (BO3 inches: forward,
+    left, up from the eye) placed so the WORLD camera shows it on the muzzle's pixel: tag_flash of the built hip idle
+    (frame 0) and of the full ADS pose (idle + ads_up's last frame, as BO3 layers them), its left/up offsets scaled by
+    tan(world hfov / 2) / tan(viewmodel hfov / 2) (BO3 draws the gun with its own viewmodel camera). The server's
+    GetTagOrigin("tag_flash") is the third-person gun (24 cm low, 21 cm right at hip), which is why drawn projectiles
+    had been moved to the eye (DRAWPATH25)."""
+    import math
+    sk_p, idle_p, up_p = (xdir / f"{name}_skeleton.xmodel_bin", xdir / f"vm_{name}_idle.xanim_bin",
+                          xdir / f"vm_{name}_ads_up.xanim_bin")
+    if not (sk_p.exists() and idle_p.exists()):
+        return None
+    from rust_viewmodel import pose_mat, compose, invert
+    sk = xbin.read_xmodel(sk_p)
+    names = [b["name"] for b in sk["bones"]]
+    if "tag_flash" not in names:
+        return None
+    par = [b["parent"] for b in sk["bones"]]
+    bindw = [pose_mat(b) for b in sk["bones"]]
+
+    def world(layers):  # BO3 layering: a layer's parts override; a part's parent from that layer, else the bind
+        local = [compose(invert(bindw[p]), bindw[i]) if p >= 0 else bindw[i] for i, p in enumerate(par)]
+        for a, fi in layers:
+            pw = {a["parts"][int(k)]["name"]: pose_mat(v) for k, v in a["frames"][fi]["parts"].items()} \
+                if isinstance(a["frames"][fi]["parts"], dict) else \
+                {a["parts"][k]["name"]: pose_mat(v) for k, v in enumerate(a["frames"][fi]["parts"])}
+            for n, wp in pw.items():
+                if n in names:
+                    i = names.index(n); p = par[i]
+                    pn = names[p] if p >= 0 else None
+                    pa = pw[pn] if pn in pw else (bindw[p] if p >= 0 else None)
+                    local[i] = compose(invert(pa), wp) if pa else wp
+        w_ = [None] * len(names)
+        for i, p in enumerate(par):
+            w_[i] = compose(w_[p], local[i]) if p >= 0 else local[i]
+        return w_[names.index("tag_flash")][1]
+    idle = xbin.read_xanim(idle_p)
+    hip = world([(idle, 0)])
+    ads = hip
+    if up_p.exists():
+        up = xbin.read_xanim(up_p)
+        ads = world([(idle, 0), (up, len(up["frames"]) - 1)])
+    asp = float(pj.get("aspect", 1.7778))
+    wf = float(pj.get("bo3_world_fov", 80.0))  # cg_fov: horizontal FOV of a 4:3 screen (BO3 is Hor+)
+    w_half = math.atan(math.tan(math.radians(wf / 2)) * asp / (4.0 / 3.0))
+    out = []
+    for p_, vm in ((hip, pj.get("bo3_hip_vm_hfov", 75.0)), (ads, pj.get("bo3_ads_vm_hfov", 67.0))):
+        k = math.tan(w_half) / math.tan(math.radians(float(vm) / 2))
+        out.append((round(p_[0], 3), round(p_[1] * k, 3), round(p_[2] * k, 3)))
+    return out
+
+
 def gsc_value(v) -> str:
+    if isinstance(v, tuple):
+        return "( " + ", ".join(gsc_float(x) for x in v) + " )"
     if isinstance(v, list):
         return "array( " + ", ".join(gsc_value(x) for x in v) + " )"
     return f'"{v}"' if isinstance(v, str) else gsc_float(v)
@@ -1521,6 +1578,10 @@ def write_data_gsh(weapons: list[dict], out: Path) -> None:
     for w in weapons:
         if w.get("spinup"):
             L.append(f'\tt["{w["name"]}"] = array( ' + ", ".join(gsc_float(v) for v in w["spinup"]) + " );")
+    L += ["\treturn t;", "}", "", "function get_rust_muzzle_table()", "{", "\tt = [];"]  # MUZZLE26
+    for w in weapons:
+        if w.get("muzzle"):
+            L.append(f'\tt["{w["name"]}"] = ' + gsc_value(list(w["muzzle"])) + ";")
     L += ["\treturn t;", "}", ""]
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text("\r\n".join(L), encoding="latin-1", newline="")

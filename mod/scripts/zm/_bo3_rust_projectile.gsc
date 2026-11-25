@@ -127,21 +127,13 @@ function table_name( weapon )
 
 // self = player. Where the drawn projectile starts: the muzzle of the gun in the player's hands (tag_flash),
 // or eye_point if there is no such tag or it is implausibly far from the eye.
-function draw_muzzle( eye_point )
+function draw_muzzle( eye_point, weapon )
 {
-	// apply_drawpath25: drawn on the flight line from the eye, so the path you see is the real one. The
-	// third-person tag_flash is well off the first-person gun (hip: 24 cm low, 21 cm right) and the slide onto the
-	// flight line made nails fly an S. Dvar bo3_rust_draw_muzzle 1 brings the muzzle start back for comparison.
-	if ( GetDvarString( "bo3_rust_draw_muzzle" ) != "1" )
-	{
-		return eye_point;
-	}
-	m = self GetTagOrigin( "tag_flash" );
-	if ( isdefined( m ) && Distance( m, self GetEye() ) <= 60 )
-	{
-		return m;
-	}
-	return eye_point;
+	// MUZZLE26: drawn from the first-person muzzle (Rust draws projectiles from the gun's MuzzlePoint) and blended
+	// onto the flight from the eye over BO3R_VISUAL_BLEND (fly(): offset); hits stay on the eye-line flight.
+	// DRAWPATH25 had moved the start to the eye because GetTagOrigin( "tag_flash" ) is the third-person gun
+	// (24 cm low, 21 cm right at hip), which made nails fly an S. bo3_rust_draw_muzzle 0 = start at the eye.
+	return self bo3_rust_tracers::view_muzzle( weapon, eye_point );
 }
 
 function on_player_spawned()
@@ -169,7 +161,7 @@ function on_player_spawned()
 			missile thread delete_next_frame();
 		}
 		// Rust draws the projectile from the gun's muzzle and blends it onto the eye-line flight (fly(): offset)
-		muzzle = self draw_muzzle( muzzle );
+		muzzle = self draw_muzzle( muzzle, weapon );
 		p = level.bo3_rust_projectile[ name ];
 		if ( p[ P_BULLET ] > 0 )
 		{
