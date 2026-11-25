@@ -894,6 +894,38 @@ def build(cfg: dict) -> dict:
         for i, b in enumerate(bones[1:], 1):
             r, t = ref[i][0], P(ref[i][1])
             b.update(pose_from(r, t)); bind[b["name"]] = (r, t)
+        if _spin_chain:
+            # SPINAXIS27b: the bake squashed the barrel mesh in depth but not the bones' rotations, so the cluster's
+            # own axis is tilted from the helper's X (Minigun 2.9 deg: it wobbled as it spun). Spin about the baked
+            # cluster's axis: the principal axis of its vertices (its 6-fold symmetry axis), Z = the old up made
+            # perpendicular, for the helper and every spin tag (positions unchanged)
+            _li = index[_spin_chain[-1]]
+            _pts2 = [v["offset"] for v in model["verts"] if max(v["weights"], key=lambda x: x[1])[0] == _li]
+            if len(_pts2) > 10:
+                _m = [sum(p[k] for p in _pts2) / len(_pts2) for k in range(3)]
+                _C = [[sum((p[a] - _m[a]) * (p[c] - _m[c]) for p in _pts2) for c in range(3)] for a in range(3)]
+                _r0 = bind[_spin_chain[0]][0]
+                _v = [_r0[k][0] for k in range(3)]
+                _x0 = list(_v)
+                for _ in range(200):
+                    _w = [sum(_C[a][c] * _v[c] for c in range(3)) for a in range(3)]
+                    _nn = math.sqrt(sum(x * x for x in _w)) or 1.0
+                    _v = [x / _nn for x in _w]
+                if sum(_v[k] * _x0[k] for k in range(3)) < 0:
+                    _v = [-x for x in _v]
+                _up = [_r0[k][2] for k in range(3)]
+                _dz = sum(_up[k] * _v[k] for k in range(3))
+                _z = [_up[k] - _dz * _v[k] for k in range(3)]
+                _zn = math.sqrt(sum(x * x for x in _z)) or 1.0
+                _z = [x / _zn for x in _z]
+                _y = [_z[1] * _v[2] - _z[2] * _v[1], _z[2] * _v[0] - _z[0] * _v[2], _z[0] * _v[1] - _z[1] * _v[0]]
+                _rn = [[_v[k], _y[k], _z[k]] for k in range(3)]
+                for tg in _spin_chain:
+                    _t = bind[tg][1]
+                    bind[tg] = (_rn, _t)
+                    bones[index[tg]].update(pose_from(_rn, _t))
+                print(f"   SPINAXIS27b: spin axis = the baked barrel cluster's axis, "
+                      f"{math.degrees(math.acos(max(-1.0, min(1.0, sum(_v[k] * _x0[k] for k in range(3)))))):.2f} deg from the bone X")
         _rust_world = rust_world
         # RIGIDGUN: each gun bone (gun avatar only) keeps its offset from its parent squashed as at the reference
         # pose and carried by the parent's current rotation, top-down, so a tilted gun stays one rigid body
