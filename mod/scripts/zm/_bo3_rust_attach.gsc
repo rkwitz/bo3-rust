@@ -42,12 +42,12 @@
 #define A_ADS_ONLY	2	// the recoil change only counts while aiming (Rust: scopes, needsOnForEffects)
 #define BOX_GIVE_WINDOW_MS	3000	// a box gun given this soon after the player took one from the box is swapped
 
+// QUIETATTACH26: no start-up log lines (Ryan: attachments are dropped from play; the "attachments: ..." messages
+// filled the screen at every game start)
 function start()
 {
-	bo3_rust_log::log( "attachments: start" );
 	if ( isdefined( level.bo3_rust_attach_started ) )
 	{
-		bo3_rust_log::log( "attachments: already started" );
 		return;
 	}
 	level.bo3_rust_attach_started = true;
@@ -56,7 +56,6 @@ function start()
 	level.bo3_rust_attach_names = get_rust_attach_names();
 	level.bo3_rust_attach_capacity = get_rust_attach_capacity();
 	level.bo3_rust_box_rolls = [];
-	bo3_rust_log::log( "attachments: tables loaded" );
 
 	// chain whatever the map already had
 	level.bo3_rust_prev_box_spawned = level.func_magicbox_weapon_spawned;
@@ -70,24 +69,6 @@ function start()
 
 	callback::on_spawned( &on_player_spawned );
 	level thread watch_give_dvar();
-	bo3_rust_log::log( "attachments: " + GetArrayKeys( level.bo3_rust_attach_slots ).size + " Rust guns take attachments" );
-	level thread report_supported();
-}
-
-// Diagnostics: what the game thinks each Rust gun supports (empty = the linker didn't build its attachments).
-function report_supported()
-{
-	wait 5;
-	foreach ( name in GetArrayKeys( level.bo3_rust_attach_slots ) )
-	{
-		w = GetWeapon( name );
-		s = "?";
-		if ( isdefined( w ) && isdefined( w.supportedattachments ) )
-		{
-			s = w.supportedattachments.size + ": " + att_list( w.supportedattachments );
-		}
-		bo3_rust_log::log( "attachments: " + name + " supports " + s );
-	}
 }
 
 // "rust_ak" for rust_ak / rust_ak_zm / rust_ak_upgraded
