@@ -587,6 +587,9 @@ def build_weapon(w: dict, bo3: Path, mod_name: str, stage: Path, blender: Path) 
             "projectile": (projectile_values(proj, wf, data) + [proj.get("trail_fx", ""),
                                                                  round(proj_tip, 3) if pmesh else 0.0]) if proj else None,
             "melee": melee_values(w, data, rust_report) if mel else None,
+            # SEMIFIRE27: Rust's repeatDelay for a non-automatic gun (BaseProjectile needs a new press after it)
+            "semi": (None if (data.get("summary") or {}).get("automatic", True) or mel
+                     else (float((data.get("summary") or {}).get("repeatDelay_s") or 0.0) or None)),
             # MUZZLE26: the first-person muzzle in view space (hip, ADS) for drawn projectiles and shot lines
             "muzzle": view_muzzle(stage / "model_export" / name, name,
                                   json.loads((REPO / "mod" / "rust_projection.json").read_text())),
@@ -1624,6 +1627,10 @@ def write_data_gsh(weapons: list[dict], out: Path) -> None:
     for w in weapons:
         if w.get("spinup"):
             L.append(f'\tt["{w["name"]}"] = array( ' + ", ".join(gsc_float(v) for v in w["spinup"]) + " );")
+    L += ["\treturn t;", "}", "", "function get_rust_semi_table()", "{", "\tt = [];"]  # SEMIFIRE27
+    for w in weapons:
+        if w.get("semi"):
+            L.append(f'\tt["{w["name"]}"] = {gsc_float(w["semi"])};')
     L += ["\treturn t;", "}", "", "function get_rust_muzzle_table()", "{", "\tt = [];"]  # MUZZLE26
     for w in weapons:
         if w.get("muzzle"):

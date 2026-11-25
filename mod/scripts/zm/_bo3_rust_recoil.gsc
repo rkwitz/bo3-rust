@@ -46,6 +46,7 @@ function __init__()
 	level.bo3_rust_recoil = get_rust_recoil_table();
 	level.bo3_rust_recoil_new = get_rust_recoil_table_new();
 	level.bo3_rust_recoil_patterns = get_rust_recoil_patterns();
+	level.bo3_rust_semi = get_rust_semi_table();	// SEMIFIRE27
 	callback::on_spawned( &on_player_spawned );
 }
 
@@ -104,6 +105,12 @@ function on_player_spawned()
 
 		// the aim before this kick: _bo3_rust_projectile.gsc fires its script projectiles from it, because its
 		// missile_fire handler can run after the kick below has already turned the view this frame
+		// SEMIFIRE27: Rust fires a non-automatic gun only on a press made after repeatDelay; BO3 remembers a press
+		// made during the delay and fires it when the delay ends (the Pump shot again after the pump on its own)
+		if ( isdefined( level.bo3_rust_semi[ name ] ) && GetDvarString( "bo3_rust_semi_buffer" ) != "1" )
+		{
+			self thread semi_no_buffer( level.bo3_rust_semi[ name ], weapon );
+		}
 		self.bo3_rust_kick_time = now;
 		self.bo3_rust_kick_from = self GetPlayerAngles();
 		if ( GetDvarString( "bo3_rust_recoil_style" ) != "classic" && isdefined( level.bo3_rust_recoil_new[ name ] ) )
@@ -184,4 +191,48 @@ function rr( lo, hi )
 		return RandomFloatRange( lo, hi );
 	}
 	return lo;
+}
+
+// SEMIFIRE27: self = player, just fired a Rust non-automatic gun with repeat delay `delay` s. A fire press during the
+// delay doesn't count (Rust's BaseProjectile only fires on a fresh press once the delay is over): if the button is
+// pressed at any time in the delay, firing stays off from then until the button is let go after the delay.
+function semi_no_buffer( delay, weapon )
+{
+	self notify( "bo3_rust_semi" );
+	self endon( "bo3_rust_semi" );
+	self endon( "disconnect" );
+	self endon( "death" );
+	end = GetTime() + Int( delay * 1000 );
+	// the press that fired this shot: wait for its release first (holding it through the delay is not a new press)
+	while ( self AttackButtonPressed() && GetTime() < end )
+	{
+		WAIT_SERVER_FRAME;
+	}
+	blocked = false;
+	while ( GetTime() < end )
+	{
+		if ( !blocked && self AttackButtonPressed() )
+		{
+			blocked = true;
+			self DisableWeaponFire();
+		}
+		WAIT_SERVER_FRAME;
+		if ( self GetCurrentWeapon() != weapon )
+		{
+			break;
+		}
+	}
+	if ( !blocked && self AttackButtonPressed() )
+	{
+		blocked = true;	// still held from the shot: BO3 would fire again the moment the delay ends
+		self DisableWeaponFire();
+	}
+	if ( blocked )
+	{
+		while ( self AttackButtonPressed() )
+		{
+			WAIT_SERVER_FRAME;
+		}
+		self EnableWeaponFire();
+	}
 }
