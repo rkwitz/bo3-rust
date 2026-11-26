@@ -1667,7 +1667,8 @@ def _fx_material(s, gfx, stage, mod_name, tex_dir, zone):
     shader = (m.get("shader") or "").lower()
     fl = m.get("floats") or {}
     name = "rust_fx_" + re.sub(r"[^a-z0-9]+", "_", m["name"].lower()).strip("_")
-    zone.append(f"material,{name}")
+    # no material zone line: the fx pulls it in with its effect usage ("ei/..."); a zone line builds it as a plain
+    # material too, which needs techniques (depth prepass, unlit) the effect techsets don't have: shader error
     if name in FX_GDT:
         return name
     base = load("_MainTex")
@@ -1692,6 +1693,7 @@ def _fx_material(s, gfx, stage, mod_name, tex_dir, zone):
         kind, extra = "lit", {}
     d = stage / "images" / "fx"
     d.mkdir(parents=True, exist_ok=True)
+    out, cols, rows = _fx_pow2_atlas(out, cols, rows)
     Image.fromarray((out * 255 + 0.5).astype(np.uint8), "RGBA").save(d / f"{name}.tif", compression="tiff_lzw")
     tmat = FX_TEMPLATES[kind]
     atlas = {"textureAtlasColumnCount": str(cols), "textureAtlasRowCount": str(rows)}
@@ -1700,6 +1702,36 @@ def _fx_material(s, gfx, stage, mod_name, tex_dir, zone):
     FX_GDT[f"i_{name}"] = (f"i_{name}", "image.gdf", img)
     FX_GDT[name] = (name, "material.gdf", clone(gfx, tmat, {"colorMap": f"i_{name}", **atlas, **extra}, "fx material"))
     return name
+
+
+def _fx_pow2(n):
+    return 1 << max(int(n) - 1, 0).bit_length()
+
+
+def _fx_pow2_atlas(img, cols, rows):
+    """BO3 effect atlases must be a power of 2 on both axes (linker: "is a 6 x 7 atlas, which is not a power of 2"):
+    Rust's frames, in order, into a power-of-2 grid of power-of-2 cells (each frame resampled to the cell; both
+    engines stretch a frame over the quad, so the cell's aspect doesn't matter). The element plays only the first
+    cols x rows entries (atlasEntryCount). Returns (image, grid cols, grid rows)."""
+    import numpy as np
+    from PIL import Image
+    n = cols * rows
+    h, w = img.shape[:2]
+    fw, fh = w // cols, h // rows
+    cw, ch = _fx_pow2(fw) // (2 if _fx_pow2(fw) > fw else 1), _fx_pow2(fh) // (2 if _fx_pow2(fh) > fh else 1)
+    gc = _fx_pow2(cols)
+    gr = _fx_pow2(-(-n // gc))
+    if (gc, gr, cw, ch) == (cols, rows, fw, fh):
+        return img, cols, rows
+    out = np.zeros((gr * ch, gc * cw, 4), np.float32)
+    for i in range(n):
+        r, c = divmod(i, cols)
+        fr = img[r * fh:(r + 1) * fh, c * fw:(c + 1) * fw]
+        if (fw, fh) != (cw, ch):
+            fr = np.stack([np.asarray(Image.fromarray(fr[..., k]).resize((cw, ch), Image.LANCZOS)) for k in range(4)], -1)
+        R, C = divmod(i, gc)
+        out[R * ch:(R + 1) * ch, C * cw:(C + 1) * cw] = np.clip(fr, 0, 1)
+    return out, gc, gr
 
 
 def _fx_graph(key, scale, curves):
@@ -1766,6 +1798,10 @@ def _fx_element(tmpl, s, mat, idx):
     t = _fx_set(t, "gravity", f"{grav[0] * g_pct:.4g} {(grav[1] - grav[0]) * g_pct:.4g}")
     t = _fx_set(t, "atlasBehavior", behav)
     t = _fx_set(t, "atlasFps", "0")
+    if sheet.get("enabled"):
+        nfr = int(sheet.get("tilesX") or 1) * int(sheet.get("tilesY") or 1)
+        if nfr != _fx_pow2(sheet.get("tilesX") or 1) * _fx_pow2(-(-nfr // _fx_pow2(sheet.get("tilesX") or 1))):
+            t = _fx_set(t, "atlasEntryCount", str(nfr))  # Rust's frames only, not the pow-2 grid's empty cells
     if sphere:  # radial: X runs along the spawn offset's direction
         t = _fx_put(t, "velGraph0X", _fx_graph("velGraph0X", 2 * vmax, vc))
         t = _fx_put(t, "velGraph0Y", _fx_graph("velGraph0Y", 0, zero))
