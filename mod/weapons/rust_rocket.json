@@ -297,12 +297,12 @@
     },
     "_mesh": "Rust's rockets share one shape; the HV mesh with the basic rocket's rpg_rocket_standard texture.",
     "explode": {
-      "fx": "explosions/fx_exp_generic_aerial_lg",
+      "fx": "explosions/fx_exp_grenade_default",
       "rust_fx": "rocket",
-      "_rust_fx": "EXPLOSIONFX: tools/build.py generates Rust's own explosion from reference/rust/_fx/explosions.json[\"rocket\"] (tools/extract_rust_fx.py). fx is the stock fallback: set rust_fx to \"\" or BO3_RUST_STOCK_EXPLOSION_FX=1 to build with it.",
+      "_rust_fx": "EXPLOSIONFX: tools/build.py generates Rust's own explosion from reference/rust/_fx/explosions.json[\"rocket\"] (tools/extract_rust_fx.py). Played only with the dvar bo3_rust_rustfx 1; fx (BO3's frag grenade explosion, in the zm base fastfile) is the default.",
       "sound": "rust_rocket_explode_npc",
       "damage": 675,
-      "_fx": "Stock BO3 airburst; its .efx ships in share/raw/fx/explosions and share/zone_source/modtools_fx.zone lists it, so it can be zoned from a mod.",
+      "_fx": "BO3's grenade explosion: not in share/raw, but the zm base zone has it (a mod zone line for it links empty, no error), so PlayFX finds it.",
       "radius_m": 3.5,
       "min_radius_m": 1.0
     },

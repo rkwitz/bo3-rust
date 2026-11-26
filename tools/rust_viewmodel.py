@@ -866,11 +866,13 @@ def build(cfg: dict) -> dict:
         hands_mi = next((i for i, m in enumerate(model["materials"]) if m["name"] == cfg.get("hands_material")), -1)
         gun_v = {c["vert"] for f in model["faces"] if f["material"] != hands_mi for c in f["corners"]}
         gun_x = []
+        _pre_pos = []  # SPINROUND28: each vertex at the reference pose before the bake
         for vi, v in enumerate(model["verts"]):
             acc = [0.0, 0.0, 0.0]
             for bi, w in v["weights"]:
                 q = mv3(deltas[bi][0], v["offset"])
                 acc = [acc[j] + w * (q[j] + deltas[bi][1][j]) for j in range(3)]
+            _pre_pos.append(acc)
             if vi in gun_v:
                 gun_x.append(acc[0])
             if vi not in gun_v:  # HANDSHAPE: arm vertices ride their baked bones with their own shape
@@ -926,6 +928,46 @@ def build(cfg: dict) -> dict:
                     bones[index[tg]].update(pose_from(_rn, _t))
                 print(f"   SPINAXIS27b: spin axis = the baked barrel cluster's axis, "
                       f"{math.degrees(math.acos(max(-1.0, min(1.0, sum(_v[k] * _x0[k] for k in range(3)))))):.2f} deg from the bone X")
+                # SPINROUND28: the bake isn't a rotation-symmetric map about the barrel axis (the perspective part
+                # scales each point by its depth and the depth squash runs along the view, not the barrel), so the
+                # cluster came out oval (Minigun: 2nd harmonic of its outline 0.17 in on a 2 in radius at the rear):
+                # an oval spinning wobbles about any axis. Rebuild every spinning vertex from its pre-bake position in
+                # cylinder coordinates about Rust's spin axis: along-axis distance -> where P puts that axis point
+                # (measured along the baked spin axis), radius x P's mean sideways scale there, same angle (pre-bake
+                # helper Y/Z -> baked Y/Z). Round about the line the engine spins it on, whatever the bake did.
+                _hi = index[_spin_chain[0]]
+                _o0, _a0 = ref[_hi][1], [ref[_hi][0][k][0] for k in range(3)]
+                _e1, _e2 = [ref[_hi][0][k][1] for k in range(3)], [ref[_hi][0][k][2] for k in range(3)]
+                _ob = bind[_spin_chain[0]][1]
+                _idx = [vi for vi, v in enumerate(model["verts"]) if max(v["weights"], key=lambda x: x[1])[0] == _li]
+                _gc = {}
+
+                def _gscale(sv):
+                    key = round(sv, 2)
+                    if key not in _gc:
+                        ap = [_o0[k] + sv * _a0[k] for k in range(3)]
+                        pa = P(ap)
+                        ls = []
+                        for e in (_e1, _e2):
+                            pb = P([ap[k] + 0.25 * e[k] for k in range(3)])
+                            dv = [(pb[k] - pa[k]) / 0.25 for k in range(3)]
+                            da = sum(dv[k] * _v[k] for k in range(3))
+                            ls.append(math.sqrt(sum((dv[k] - da * _v[k]) ** 2 for k in range(3))))
+                        _gc[key] = (sum((pa[k] - _ob[k]) * _v[k] for k in range(3)), sum(ls) / 2)
+                    return _gc[key]
+                _mv = 0.0
+                for vi in _idx:
+                    A = _pre_pos[vi]
+                    d0 = [A[k] - _o0[k] for k in range(3)]
+                    s0 = sum(d0[k] * _a0[k] for k in range(3))
+                    c1 = sum(d0[k] * _e1[k] for k in range(3))
+                    c2 = sum(d0[k] * _e2[k] for k in range(3))
+                    tb, g = _gscale(s0)
+                    nw = tuple(_ob[k] + tb * _v[k] + g * (c1 * _y[k] + c2 * _z[k]) for k in range(3))
+                    _mv = max(_mv, math.sqrt(sum((nw[k] - model["verts"][vi]["offset"][k]) ** 2 for k in range(3))))
+                    model["verts"][vi]["offset"] = nw
+                print(f"   SPINROUND28: {len(_idx)} spinning vertices rebuilt round about the spin axis "
+                      f"(moved up to {_mv:.3f} in)")
         _rust_world = rust_world
         # RIGIDGUN: each gun bone (gun avatar only) keeps its offset from its parent squashed as at the reference
         # pose and carried by the parent's current rotation, top-down, so a tilted gun stays one rigid body

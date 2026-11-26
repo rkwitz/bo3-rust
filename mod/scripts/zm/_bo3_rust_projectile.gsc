@@ -72,6 +72,7 @@
 #define P_BULLET			30	// 1 = a gun bullet: no model, hurts on arrival, gone on any hit
 #define P_TRAIL_FX			31	// fx played on the flying model's tag_origin ("" = none), weapon JSON projectile.trail_fx
 #define P_TIP				32	// in from the model's origin to its tip (build.py, from the exported mesh)
+#define P_RUST_FX			33	// Rust's own explosion fx (EXPLOSIONFX), played instead of P_EXPLODE_FX with the dvar bo3_rust_rustfx 1
 #define BO3R_EMBED			3.0		// in an arrow/nail tip goes into a zombie past the entry point
 #define BO3R_LOG_SHOTS		40	// shots per session written to the bo3-rust log
 
@@ -1062,9 +1063,14 @@ function explode( p, weapon, arrow, at )
 	{
 		arrow Delete();
 	}
-	if ( p[ P_EXPLODE_FX ] != "" )
+	fx = p[ P_EXPLODE_FX ];
+	if ( p.size > P_RUST_FX && p[ P_RUST_FX ] != "" && GetDvarInt( "bo3_rust_rustfx" ) == 1 )
 	{
-		PlayFX( p[ P_EXPLODE_FX ], at );
+		fx = p[ P_RUST_FX ];
+	}
+	if ( fx != "" )
+	{
+		PlayFX( fx, at );
 	}
 	if ( p[ P_EXPLODE_SOUND ] != "" )
 	{

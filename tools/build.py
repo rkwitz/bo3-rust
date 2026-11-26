@@ -517,10 +517,12 @@ def build_weapon(w: dict, bo3: Path, mod_name: str, stage: Path, blender: Path) 
         gdf = "projectileweapon.gdf"
         _ex = proj.get("explode") or {}
         if _ex.get("rust_fx") and os.environ.get("BO3_RUST_STOCK_EXPLOSION_FX", "") in ("", "0"):
-            # EXPLOSIONFX: Rust's own explosion, generated from its prefab; explode.fx (stock) is the fallback:
-            # set explode.rust_fx to "" or BO3_RUST_STOCK_EXPLOSION_FX=1 to build with it instead
-            _ex["fx"], _fz = write_explosion_fx(bo3, stage, mod_name, name, _ex["rust_fx"])
-            ATT_ZONE.extend(z for z in _fz if z not in ATT_ZONE)  # materials shared by both explosions: once
+            # EXPLOSIONFX: Rust's own explosion, generated from its prefab, as an alternative the script plays only
+            # with the dvar bo3_rust_rustfx 1 (P_RUST_FX; build 24 drew it as a small black cloud). explode.fx (a
+            # stock effect) is the default. BO3_RUST_STOCK_EXPLOSION_FX=1 skips generating it.
+            proj["rust_fx_name"], _fz = write_explosion_fx(bo3, stage, mod_name, name, _ex["rust_fx"])
+            ATT_ZONE.extend(z for z in _fz if z not in ATT_ZONE)
+            ATT_ZONE.append(f"fx,{proj['rust_fx_name']}")
         if (proj.get("explode") or {}).get("fx"):  # explosion fx PlayFX'd by the script: must be in the zone
             ATT_ZONE.append(f"fx,{proj['explode']['fx']}")
         if proj.get("trail"):  # TRAILFX26: Rust's TrailRenderer as a mod-local geometry trail
@@ -592,7 +594,8 @@ def build_weapon(w: dict, bo3: Path, mod_name: str, stage: Path, blender: Path) 
             "recoil_new": recoil_values(data.get("recoil_new_override") or data["recoil"]),
             "recoil_pattern": recoil_pattern(data["recoil"]),
             "projectile": (projectile_values(proj, wf, data) + [proj.get("trail_fx", ""),
-                                                                 round(proj_tip, 3) if pmesh else 0.0]) if proj else None,
+                                                                 round(proj_tip, 3) if pmesh else 0.0,
+                                                                 proj.get("rust_fx_name", "")]) if proj else None,
             "melee": melee_values(w, data, rust_report) if mel else None,
             # SEMIFIRE27: Rust's repeatDelay for a non-automatic gun (BaseProjectile needs a new press after it)
             "semi": (None if (data.get("summary") or {}).get("automatic", True) or mel
@@ -1540,7 +1543,7 @@ def write_trail_efx(bo3: Path, stage: Path, name: str, trail: dict) -> str:
 #   materials/images: texture_assets\gfx.gdt (Effect category), FX_TEMPLATES below
 #   effect elements: share\raw\fx\explosions\fx_exp_generic_aerial_lg.efx (its "exp_smk_core_2" billboard element)
 # Unit choices (stated once, not tuned per gun):
-#   size: Rust startSize is the quad's full width (m); a BO3 sprite's size is its half width (in)
+#   size: Rust startSize is the quad's full width (m) = the BO3 sprite size (in) (build 24 used half: "tiny")
 #   gravity: an efx's gravity is a percentage of the game's 800 in/s^2 (stock values run 0..100)
 #   velocity graphs: in/s = value x scale (stock keeps values in -0.5..0.5, so scale = 2 x the top speed)
 #   emission: Rust _EmissionScale x FX_EMISSIVE_UNIT -> scaleRGB (BO3's stock flames use 256 where Rust's use 4)
@@ -1773,7 +1776,7 @@ def _fx_element(tmpl, s, mat, idx):
 
     def solv(t):
         return _fx_curve_scaled(sol, t) if sol else 1.0
-    half = [x * IN_PER_M / 2 for x in size]
+    half = [x * IN_PER_M for x in size]
     smax = max(half[1] * max(solv(t) for t in sol_t), 0.01)
     size_curves = [[(t, half[0] * solv(t) / smax) for t in sol_t], [(t, half[1] * solv(t) / smax) for t in sol_t]]
     vmax = max(speed[1], 1e-3) * IN_PER_M
@@ -1853,6 +1856,9 @@ def write_explosion_fx(bo3: Path, stage: Path, mod_name: str, wname: str, key: s
             continue
         if s.get("render_mode") == 4:
             notes.append(f"{parts[-1]} (mesh)")
+            continue
+        if "refraction" in ((s.get("materials") or [{}])[0].get("shader") or "").lower():
+            notes.append(f"{parts[-1]} (refraction: drew as a black ring)")
             continue
         mat = _fx_material(s, gfx, stage, mod_name, data.parent / "textures", zone)
         if not mat:
@@ -1988,7 +1994,7 @@ def write_data_gsh(weapons: list[dict], out: Path) -> None:
     out.write_text("\r\n".join(L), encoding="latin-1", newline="")
     # models _bo3_rust_projectile.gsc SetModels: a script model must be #precache'd (and in the zone) or it draws nothing
     pm = sorted({w["projectile"][17] for w in weapons if w.get("projectile")} - {"tag_origin"})
-    pfx = sorted({w["projectile"][i] for w in weapons if w.get("projectile") for i in (23, 31)
+    pfx = sorted({w["projectile"][i] for w in weapons if w.get("projectile") for i in (23, 31, 33)
                   if len(w["projectile"]) > i} - {""})
     (out.parent / "_bo3_rust_projectile_models.gsh").write_text(
         "\r\n".join(["// Generated by tools/build.py: #precache for every projectile model (mod/weapons/*.json projectile.model)."]
