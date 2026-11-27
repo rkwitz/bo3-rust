@@ -119,6 +119,19 @@ def blend(a, b, t):
     return mat_from_quat(slerp(quat_from(ra), quat_from(rb), t)), [ta[i] + t * (tb[i] - ta[i]) for i in range(3)]
 
 
+def _left_gun(at_exit, at_target) -> bool:
+    """A part that left the gun (a fired arrow, an ejected case, a shell Rust parks out of sight) isn't pulled into the
+    next pose over the exit fade: it would fly across the view. Both offsets are in the gun body's frame.
+    SHELLSTASH28: only when one end is well outside the other (6 in further from the gun body): the M4's shells 2/4
+    end the reload in the magazine tube, 7 in from their stash in the receiver but no further from the gun, and were
+    left there for BO3 to pull across, through the bottom of the gun. The Waterpipe's shell (parked 15 in away at
+    idle) still snaps."""
+    if math.dist(at_exit, at_target) <= 6.0:
+        return False
+    de, dt = math.sqrt(sum(c * c for c in at_exit)), math.sqrt(sum(c * c for c in at_target))
+    return abs(de - dt) > 6.0
+
+
 # ---------------------------------------------------------------- space conversion
 class Space:
     def __init__(self, camera_offset, depth=1.0, skel_z=1.0, skel_rot=None):
@@ -1768,7 +1781,7 @@ def build(cfg: dict) -> dict:
             if lf_ in ce_ and lf_ in ref0_:  # parts that left the gun (ejected case) are not pulled back
                 ib_s, ib_t = invert(ce_[lf_]), invert(ref0_[lf_])
                 gone_ = {b for b, v in ce_.items() if b in ref0_ and b not in hand_path
-                         and math.dist(compose(ib_s, v)[1], compose(ib_t, ref0_[b])[1]) > 6.0}
+                         and _left_gun(compose(ib_s, v)[1], compose(ib_t, ref0_[b])[1])}
 
             def _tl_pose(u):
                 pa_ = _tl_at(A_, fa_, min(ea_, u * sa_))
@@ -1857,7 +1870,7 @@ def build(cfg: dict) -> dict:
             if to_p and body_ in src_e and body_ in to_p:  # parts that left the gun (fired / ejected) stay where they are
                 ib_s, ib_t = invert(src_e[body_]), invert(to_p[body_])
                 for b, v in src_e.items():
-                    if b in to_p and b not in hand_path and math.dist(compose(ib_s, v)[1], compose(ib_t, to_p[b])[1]) > 6.0:
+                    if b in to_p and b not in hand_path and _left_gun(compose(ib_s, v)[1], compose(ib_t, to_p[b])[1]):
                         gone_.add(b)
             n_ = max(2, int(round(T_ * 30)) + 1)
             new_ = []

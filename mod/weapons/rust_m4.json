@@ -319,5 +319,10 @@
   "attachments_exclude": [
     "scope8x"
   ],
-  "_attachments_exclude": "2026-11-13: 8x scope (dualoptic) off again: with fix4 the 20:11 map failed at load (\"could not find alt weapon rust_m4_zm for attachment dualoptic_rust_m4_zm\"); the 18:57 setup without it loads."
+  "_attachments_exclude": "2026-11-13: 8x scope (dualoptic) off again: with fix4 the 20:11 map failed at load (\"could not find alt weapon rust_m4_zm for attachment dualoptic_rust_m4_zm\"); the 18:57 setup without it loads.",
+  "projectile": {
+    "_comment": "BULLETSG28: Rust pellet flight like the Pump (_bo3_rust_projectile.gsc: Rust's speed, drag, drop, aim cone, pellet spread and damage falloff to 25%). As a BO3 hitscan shotgun its pellets ended at minDamageRange (20 m for the DB/Waterpipe), so nothing hit past it; Rust's pellets fly on at 25% damage until they drop.",
+    "bullet": true,
+    "lifetime": 3
+  }
 }

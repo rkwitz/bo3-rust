@@ -346,5 +346,10 @@
   "texture_from": [
     "waterpipe"
   ],
-  "_shell_texture": "Ryan (2026-11-12 19:23): DB reload shells had the wrong texture (they used the gun's 'main' atlas). Rust's shell material is shotgun_shell; its texture ships with the Waterpipe (Shotgunshell), as for the Blunderbuss."
+  "_shell_texture": "Ryan (2026-11-12 19:23): DB reload shells had the wrong texture (they used the gun's 'main' atlas). Rust's shell material is shotgun_shell; its texture ships with the Waterpipe (Shotgunshell), as for the Blunderbuss.",
+  "projectile": {
+    "_comment": "BULLETSG28: Rust pellet flight like the Pump (_bo3_rust_projectile.gsc: Rust's speed, drag, drop, aim cone, pellet spread and damage falloff to 25%). As a BO3 hitscan shotgun its pellets ended at minDamageRange (20 m for the DB/Waterpipe), so nothing hit past it; Rust's pellets fly on at 25% damage until they drop.",
+    "bullet": true,
+    "lifetime": 3
+  }
 }

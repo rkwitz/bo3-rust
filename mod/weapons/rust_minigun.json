@@ -216,12 +216,15 @@
       },
       {
         "name": "reload",
-        "sequence": [
-          {
-            "clip": "deploy",
-            "stretch": 3.5
-          }
-        ]
+        "clip": "deploy",
+        "crossfade": {
+          "speed": 0.92,
+          "exit": 0.95,
+          "fade": 0.567,
+          "to": "idle @7565006729865209715",
+          "t1": null
+        },
+        "_reload": "Rust's reload state plays its spin_up clip (barrels only; with write defaults the rest of the rig falls to its rest pose), so the deploy stands in. RELOADEND28: it now hands over to the idle like Rust's deploy -> idle transition (exit 0.95, 0.2 x 2.83 s = 0.567 s fade), slowed x0.92 to the 3.5 s reload; the stretched copy ended on the deploy's last pose, 8 in off the idle, and the gun jumped when BO3 went back to idle."
       },
       {
         "name": "raise",

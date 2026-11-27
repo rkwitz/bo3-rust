@@ -193,46 +193,27 @@ function rr( lo, hi )
 	return lo;
 }
 
-// SEMIFIRE27: self = player, just fired a Rust non-automatic gun with repeat delay `delay` s. A fire press during the
-// delay doesn't count (Rust's BaseProjectile only fires on a fresh press once the delay is over): if the button is
-// pressed at any time in the delay, firing stays off from then until the button is let go after the delay.
+// SEMIFIRE28: self = player, just fired a Rust non-automatic gun with repeat delay `delay` s. Rust only fires on a fresh
+// press once the delay is over, so a press during the delay must not queue a shot. SEMIFIRE27 blocked only once it saw
+// the button down on a server frame: BO3 latches a press in the weapon state the instant it happens (a quick tap
+// between two polls, or one before DisableWeaponFire, still fired right after the cock). Now firing is off from the
+// shot itself until the delay is over AND the button is up, so any press in the delay lands while firing is off
+// and is dropped; the anims and the rechamber play as before.
 function semi_no_buffer( delay, weapon )
 {
 	self notify( "bo3_rust_semi" );
 	self endon( "bo3_rust_semi" );
 	self endon( "disconnect" );
-	self endon( "death" );
+	self DisableWeaponFire();
 	end = GetTime() + Int( delay * 1000 );
-	// the press that fired this shot: wait for its release first (holding it through the delay is not a new press)
-	while ( self AttackButtonPressed() && GetTime() < end )
+	while ( GetTime() < end && IsAlive( self ) && self GetCurrentWeapon() == weapon )
 	{
 		WAIT_SERVER_FRAME;
 	}
-	blocked = false;
-	while ( GetTime() < end )
+	// a press held over the end of the delay isn't a new press (Rust): wait for the release
+	while ( IsAlive( self ) && self AttackButtonPressed() && self GetCurrentWeapon() == weapon )
 	{
-		if ( !blocked && self AttackButtonPressed() )
-		{
-			blocked = true;
-			self DisableWeaponFire();
-		}
 		WAIT_SERVER_FRAME;
-		if ( self GetCurrentWeapon() != weapon )
-		{
-			break;
-		}
 	}
-	if ( !blocked && self AttackButtonPressed() )
-	{
-		blocked = true;	// still held from the shot: BO3 would fire again the moment the delay ends
-		self DisableWeaponFire();
-	}
-	if ( blocked )
-	{
-		while ( self AttackButtonPressed() )
-		{
-			WAIT_SERVER_FRAME;
-		}
-		self EnableWeaponFire();
-	}
+	self EnableWeaponFire();
 }

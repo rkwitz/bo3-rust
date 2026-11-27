@@ -310,5 +310,10 @@
     "CHECK reload event 'pfx_open_barrel_smoke' has no matching WAV (silent)",
     "PIPELINE rust_anims.event_sounds maps clip events to WAVs; build_sounds must apply it",
     "CHECK shotgun: 20 pellets x 34 dmg; Rust's 12.0 deg pellet spread isn't mapped to a BO3 field yet (uses the cloned SMG spread)"
-  ]
+  ],
+  "projectile": {
+    "_comment": "BULLETSG28: Rust pellet flight like the Pump (_bo3_rust_projectile.gsc: Rust's speed, drag, drop, aim cone, pellet spread and damage falloff to 25%). As a BO3 hitscan shotgun its pellets ended at minDamageRange (20 m for the DB/Waterpipe), so nothing hit past it; Rust's pellets fly on at 25% damage until they drop.",
+    "bullet": true,
+    "lifetime": 3
+  }
 }
