@@ -2477,17 +2477,18 @@ def main() -> int:
     ov_zone = write_2d_materials(stage, mod_name, scope_overlays.items(stage), gdt_name="rust_scope_overlays")
     # adsOverlayShader names the image (i_<name>), so the images are zoned too, ahead of their materials
     ATT_ZONE.extend(["image,i_" + z.split(",mtl_", 1)[1] for z in ov_zone] + ov_zone)
-    write_attachment_tables(bo3, stage, built_jsons, ATT_ZONE)
-    import attachment_models
-    attachment_models.write_gdt(stage, gdt_text)
-    attachments.weaponfull_zone(stage, built_jsons, ATT_ZONE)  # attachment guns link with their variants
     import weapon_map
     pools = weapon_map.write_gsh([w["name"] for w in recoil_rows], stage / "scripts" / "zm" / "_bo3_rust_pools.gsh")
     print(f"   weapon map: {len(pools['walls'])} BO3 guns -> Rust, box {pools['box']}, start pistol '{pools['start']}'")
     # CHALK28: the wall-buy chalk outlines show the Rust gun that replaces each BO3 gun (tools/chalk_art.py)
+    # (before the zone lines are written by write_attachment_tables / weaponfull_zone)
     import chalk_art
     print("\n[chalk] wall-buy outlines")
     ATT_ZONE.extend(chalk_art.write(stage, mod_name, bo3, pools["walls"], gdt_text, parse_gdt, gdt_path))
+    write_attachment_tables(bo3, stage, built_jsons, ATT_ZONE)
+    import attachment_models
+    attachment_models.write_gdt(stage, gdt_text)
+    attachments.weaponfull_zone(stage, built_jsons, ATT_ZONE)  # attachment guns link with their variants
     for w in recoil_rows:
         print(f"   {w['name']}: cost {w['zm'].get('cost')}, walls {w['zm'].get('walls')}, recoil {w['recoil']}"
               + (f", spray pattern {len(w['recoil_pattern']) // 2} shots" if w.get("recoil_pattern") else ""))
