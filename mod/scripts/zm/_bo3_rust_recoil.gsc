@@ -158,15 +158,11 @@ function kick( r, pattern, shot, weapon )
 		speed = 1.0;
 	}
 	scale *= 1.0 + r[ R_MOVE_PENALTY ] * speed;
-	// RECOILSCALE28: Ryan's setting, every gun, pitch and yaw, hip and ADS. Default 0.5 (Ryan 2026-11-27: half of
-	// Rust's recoil); 1.0 = exact Rust
+	// RECOILSCALE28: Ryan's setting, every gun, pitch and yaw, hip and ADS (unset = 1.0, exact Rust; Ryan tried a
+	// 0.5 default on 2026-11-27 and went back to Rust's)
 	if ( GetDvarString( "bo3_rust_recoil_scale" ) != "" )
 	{
 		scale *= GetDvarFloat( "bo3_rust_recoil_scale" );
-	}
-	else
-	{
-		scale *= 0.5;
 	}
 	pitch *= scale;
 	yaw *= scale;
