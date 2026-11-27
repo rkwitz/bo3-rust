@@ -84,7 +84,7 @@ def write(stage, mod_name: str, bo3_dir, wall_map: dict, gdt_text, parse_gdt, gd
     The stock materials (t7_zm_chalk_buy_<chalk>) are left alone. Returns the zone lines."""
     import json
     from pathlib import Path
-    import cv2
+    from PIL import Image
     stage, bo3_dir = Path(stage), Path(bo3_dir)
     cfg = json.loads((Path(__file__).resolve().parent.parent / "mod" / "chalk_map.json").read_text())["chalk"]
     stock_gdt = bo3_dir / "texture_assets" / "t7_zombies.gdt"
