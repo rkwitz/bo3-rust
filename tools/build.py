@@ -432,6 +432,10 @@ def build_weapon(w: dict, bo3: Path, mod_name: str, stage: Path, blender: Path) 
     fields = dict(w["fields"])
     fields.update(NO_SWAY_FIELDS)  # every gun: no BO3 look/idle sway on top of Rust's anims
     fields.update(NO_BOB_FIELDS)  # NO_BOB: nor BO3's movement bob (stock additive walk/jump anims, ADS bob)
+    # NODOF28: BO3's ADS depth of field (the AP9's adsDofStart 1.9 / adsDofEnd 4 in) blurs the gun nearer than 4 in
+    # while aiming; Rust has none. The M249's back sits 2.2 in from the eye at full ADS (nearest of all the guns but
+    # the AK) and Ryan saw it missing in ADS until it popped in: no viewmodel DOF for any gun
+    fields.update({"adsDofStart": "0", "adsDofEnd": "0"})
     if (rust_report or {}).get("ads_focal"):  # camera zoom: BO3's ADS camera zooms the gun like Rust's
         fields.update({f"adsZoom{i}_focalLength": f"{rust_report['ads_focal']:.2f}" for i in (1, 2, 3)})
     fields.update(anim_fields)
@@ -1095,6 +1099,7 @@ def build_rust_viewmodel(w: dict, ra: dict, ref: Path, bo3: Path, xdir: Path, bl
         hb = None
     cfg = {"dump": str(dump), "hands_avatar": one(ra["hands_avatar"]), "gun_avatar": one(ra["gun_avatar"]), "clips": clips,
            "camera_offset": cam, "aim_point": aim,
+           "skel_rotation": rig.get("skel_rotation"),  # SKELROT28: the skeleton root's prefab rotation (Unity quaternion)
            # the Rust clip behind the "idle" anim (Crossbow: idle_loaded)
            "idle_clip": next((a["clip"] for a in ra["anims"] if a.get("name") == "idle" and a.get("clip")), "idle"), "hip_offset": ra.get("hip_offset", [0, 0, 0]),
            "ads_offset": ra.get("ads_offset", [0, 0, 0]),

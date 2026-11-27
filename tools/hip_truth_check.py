@@ -108,6 +108,12 @@ def rust(g: str, fov: float, root_z: float):
     node = next((c for c in (tree.get("children") or []) if c.get("name") == sr), None)
     ns = [float(x) for x in ((node or {}).get("scale") or [1, 1, ds[1] if len(ds) > 1 else 1.0])]
     s_skel = np.array([ns[0], ns[1], ds[1] if len(ds) > 1 else 1.0])
+    # SKELROT28: the skeleton root's own prefab rotation (Unity point = root * (offset + R_skel * S_skel * u))
+    q = rig.get("skel_rotation") or {"x": 0.0, "y": 0.0, "z": 0.0, "w": 1.0}
+    qx, qy, qz, qw = (float(q[k]) for k in ("x", "y", "z", "w"))
+    R_skel = np.array([[1 - 2 * (qy * qy + qz * qz), 2 * (qx * qy - qz * qw), 2 * (qx * qz + qy * qw)],
+                       [2 * (qx * qy + qz * qw), 1 - 2 * (qx * qx + qz * qz), 2 * (qy * qz - qx * qw)],
+                       [2 * (qx * qz - qy * qw), 2 * (qy * qz + qx * qw), 1 - 2 * (qx * qx + qy * qy)]])
     s = 0.9 + 0.4 * min(1.0, max(0.0, (fov + 28.66886) / 118.66886))  # vm_fov_scale
     s_root = np.array([s, s, root_z])
     f = (H / 2) / math.tan(math.radians(fov) / 2)
@@ -183,7 +189,7 @@ def rust(g: str, fov: float, root_z: float):
                     continue
                 u = np.r_[blender_to_unity(v["p"]), 1.0]
                 if local is not None and local in Wm:
-                    c = s_root * (cam + s_skel * (Wm[local] @ u)[:3])
+                    c = s_root * (cam + R_skel @ (s_skel * (Wm[local] @ u)[:3]))
                     if c[2] >= 0.01:
                         acc.setdefault(local, []).append((f * c[0] / c[2], -f * c[1] / c[2], c[2] * 39.37,
                                                           c[0] * 39.37, -c[1] * 39.37))
@@ -196,7 +202,7 @@ def rust(g: str, fov: float, root_z: float):
                         p += wt * (K[b] @ u)[:3]; tw += wt
                 if tw <= 0:
                     continue
-                c = s_root * (cam + s_skel * (p / tw))
+                c = s_root * (cam + R_skel @ (s_skel * (p / tw)))
                 if c[2] < 0.01:
                     continue
                 dom = max(v["w"], key=lambda x: x[1])[0]

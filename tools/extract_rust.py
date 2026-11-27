@@ -135,7 +135,7 @@ KNOWN = {
     "molotov": {"folder": "molotov cocktail", "prefab": "grenade.molotov"},
     "satchel_charge": {"folder": "satchelcharge", "prefab": "explosive.satchel"},
     "c4": {"folder": "c4", "prefab": "explosive.timed", "root": "tools"},
-    "smoke_grenade": {"folder": "smoke grenade", "prefab": "smoke_grenade", "root": "tools"},
+    "smoke_grenade": {"folder": "smoke grenade", "prefab": "smoke_grenade", "root": "tools", "suffix_entity": "weapon"},  # smoke_grenade.weapon.prefab
 }
 
 # Projectile models (arrows, nails, darts, spears ...) for tools/extract_rust.py --projectiles:
@@ -266,6 +266,8 @@ def viewmodel_rig(studio: "Studio", scenes: Path, work: Path, src: str, root_go:
     target = vec(got[target_id], "m_LocalPosition") if target_id in got else [0.175, -0.21, 1.0]
     return {"camera_offset": vec(got[skel_root], "m_LocalPosition"),
             "depth_scale": [got[root]["m_LocalScale"]["z"], got[skel_root]["m_LocalScale"]["z"]],
+            # SKELROT28: the skeleton root's own rotation (HMLMG 5 deg yaw), used by rust_viewmodel's Space
+            "skel_rotation": {k: got[skel_root]["m_LocalRotation"][k] for k in ("x", "y", "z", "w")},
             "aim_point": {"bone": name(chain[1]), "pos": vec(got[tr_id], "m_LocalPosition"), "target": target,
                           **({} if target_id in got else {"target_default": True})},
             "chain": [name(c) for c in chain]}

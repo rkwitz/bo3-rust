@@ -121,23 +121,39 @@ def blend(a, b, t):
 
 # ---------------------------------------------------------------- space conversion
 class Space:
-    def __init__(self, camera_offset, depth=1.0, skel_z=1.0):
+    def __init__(self, camera_offset, depth=1.0, skel_z=1.0, skel_rot=None):
         self.c = camera_offset
+        # SKELROT28: the skeleton root's own prefab rotation (weapon_data viewmodel_rig skel_rotation, a Unity
+        # quaternion): Unity point = root * (offset + R_skel * u). HMLMG 5.2 deg yaw / 2.8 deg pitch, M39/L96 2.1 deg,
+        # Bolt 1.6 deg, Thompson 0.8 deg; every other gun identity. Ignored before: the HMLMG sat ~130 px up-left at
+        # 1440p against Ryan's Rust video
+        self.R = None
+        if skel_rot:
+            x, y, z, w = (float(skel_rot[k]) for k in ("x", "y", "z", "w"))
+            self.R = [[1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w)],
+                      [2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w)],
+                      [2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)]]
         self.depth = float(depth)  # rust_anims.depth_squash: forward (view-depth) scale about the camera
         # SKELZ26: the skeleton root's own z scale (weapon_data viewmodel_rig depth_scale[1]) works about the skeleton
         # root, which sits at camera_offset, not about the camera: Unity point = root * (offset + skeleton_scale * u)
         self.skel_z = float(skel_z)
 
     def point(self, u):
+        if self.R:
+            u = mv3(self.R, u)
         p = [u[0] + self.c[0], u[1] + self.c[1], (u[2] * self.skel_z + self.c[2]) * self.depth]
         return [p[2] * INCH, -p[0] * INCH, p[1] * INCH]
 
     def dir(self, u):
+        if self.R:
+            u = mv3(self.R, u)
         return [u[2], -u[0], u[1]]
 
     def matrix(self, wu):
         """Unity 4x4 (animator space) -> BO3 (r, t)."""
         r = orthonormal([[wu[i][j] for j in range(3)] for i in range(3)])
+        if self.R:
+            r = mm3(self.R, r)
         rb = mm3(mm3(M, r), tr3(M))
         return orthonormal(rb), self.point([wu[i][3] for i in range(3)])
 
@@ -272,7 +288,7 @@ def build(cfg: dict) -> dict:
     # Rust squashes each viewmodel in view depth (prefab root and skeleton root z scales: 0.56 on the SAR/AK,
     # 0.35 on the Bolt, 0.8 on the SKS), which magnifies it on screen. Our offsets were tuned on the SAR, so a gun
     # whose squash differs can set depth_squash = its squash / the SAR's (Bolt: 0.35 / 0.56).
-    sp = Space(cfg["camera_offset"], cfg.get("depth_squash", 1.0))
+    sp = Space(cfg["camera_offset"], cfg.get("depth_squash", 1.0), skel_rot=cfg.get("skel_rotation"))
     dump = json.loads(Path(cfg["dump"]).read_text())
     if cfg.get("gun_fbx"):  # MESHSPACE
         _meshspace(dump, cfg["gun_fbx"])
@@ -818,10 +834,21 @@ def build(cfg: dict) -> dict:
     # offsets stretched with the gun's orientation and parts drifted off on draw/reload)
     _sz = float(cfg.get("skel_depth_scale", 1.0))
     _lo = [float(cfg["camera_offset"][2]) * INCH, -float(cfg["camera_offset"][0]) * INCH, float(cfg["camera_offset"][1]) * INCH]
+    # SKELROT28: the skeleton's z scale works along the skeleton root's own (rotated) forward axis: Unity
+    # root * (offset + R_skel * S_skel * u); Space has already applied R_skel, so scale along R_skel's forward
+    _f = [1.0, 0.0, 0.0]
+    if sp.R:
+        _fu = [sp.R[i][2] for i in range(3)]  # Unity forward (z) of the skeleton root
+        _f = [_fu[2], -_fu[0], _fu[1]]
+    def _skz(d):
+        s_ = sum(d[i] * _f[i] for i in range(3))
+        return [d[i] + (_sz - 1.0) * s_ * _f[i] for i in range(3)]
     def _L(t):
-        return [_lo[0] + _sz * (t[0] - _lo[0]), _lo[1] + _ls[0] * (t[1] - _lo[1]), _lo[2] + _ls[1] * (t[2] - _lo[2])]
+        d = _skz([t[i] - _lo[i] for i in range(3)])
+        return [_lo[0] + d[0], _lo[1] + _ls[0] * d[1], _lo[2] + _ls[1] * d[2]]
     def _Llin(v):
-        return [_sz * v[0], _ls[0] * v[1], _ls[1] * v[2]]
+        d = _skz(list(v))
+        return [d[0], _ls[0] * d[1], _ls[1] * d[2]]
     def P(t):
         t = _L(t)
         # depth scale by k about the eye along the aim axis: keeps that axis's direction, so the ADS rotation
