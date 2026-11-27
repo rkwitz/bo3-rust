@@ -158,6 +158,11 @@ function kick( r, pattern, shot, weapon )
 		speed = 1.0;
 	}
 	scale *= 1.0 + r[ R_MOVE_PENALTY ] * speed;
+	// RECOILSCALE28: Ryan's setting, every gun, pitch and yaw, hip and ADS (unset = 1.0, exact Rust)
+	if ( GetDvarString( "bo3_rust_recoil_scale" ) != "" )
+	{
+		scale *= GetDvarFloat( "bo3_rust_recoil_scale" );
+	}
 	pitch *= scale;
 	yaw *= scale;
 
