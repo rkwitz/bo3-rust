@@ -1037,7 +1037,36 @@ def build(cfg: dict) -> dict:
                 gun_parent[lf] = _gb
                 _rr.add(lf)
                 print(f"   RIGIDROOT: {lf} (skinned gun node at the Avatar root) rides the gun body {_gb} rigidly")
-        gun_order = sorted(gun_parent, key=lambda x: (x in _rr, leaf_path[x].count("/")))  # RIGIDROOT: after the body
+        def _under_rr(x):  # a RIGIDROOT part or one of its children (placed after it)
+            return x in _rr or any(leaf_path[x].startswith(leaf_path[r_] + "/") for r_ in _rr)
+        gun_order = sorted(gun_parent, key=lambda x: (_under_rr(x), x not in _rr, leaf_path[x].count("/")))  # RIGIDROOT: after the body
+        # LOOSEPART28: a loose part (RIGIDROOT: the Waterpipe shell) inside or near another gun part is placed in that
+        # part's frame, with that part's reference squash: each part's mesh is baked with the squash of its own
+        # reference orientation, so the shell pushed into the opened barrel, placed in the gun body's frame, sat up to
+        # 0.25 in low in it (Rust: exactly at its loaded spot). Proximity is mesh to mesh at the reference pose's
+        # shapes (bone-local points from the pre-bake vertices), blended over 1 in so nothing jumps.
+        _lp_pts, _lp_cen = {}, {}
+        _bi_of = {b["name"]: i for i, b in enumerate(bones)}
+        for vi_, v_ in enumerate(model["verts"]):
+            bi_ = max(v_["weights"], key=lambda x: x[1])[0]
+            nm_ = bones[bi_]["name"]
+            if not nm_.startswith("rs_"):
+                continue
+            lf_ = nm_[3:]
+            # a loose part's mesh may sit on its child (_HOLD_shell): count it for the loose part
+            own = next((r_ for r_ in _rr if lf_ == r_ or (lf_ in leaf_path and leaf_path[lf_].startswith(leaf_path[r_] + "/"))), None)
+            key_ = own or lf_
+            pl_ = compose(invert(ref[_bi_of["rs_" + key_]]), (ref[0][0], _pre_pos[vi_]))[1] if ("rs_" + key_) in _bi_of else None
+            if pl_ is not None:
+                _lp_pts.setdefault(key_, []).append(pl_)
+        _lp_pts = {k: v[::max(1, len(v) // 400)] for k, v in _lp_pts.items()}
+        for r_ in _rr:
+            if r_ in _lp_pts:
+                _lp_cen[r_] = [sum(p_[i] for p_ in _lp_pts[r_]) / len(_lp_pts[r_]) for i in range(3)]
+        _lp_cand = [lf for lf in _lp_pts if lf in gun_leaves and lf not in _rr and not _under_rr(lf)] if _rr else []
+        _LP_R, _LP_FADE = 1.0, 1.0  # in: full weight within 1 in of the part's mesh (a shell in a bore), none 2 in away
+        if _rr:
+            print(f"   LOOSEPART28: loose {sorted(_rr)}; mesh centres {sorted(_lp_cen)}; {len(_lp_cand)} gun parts to sit in")
         print(f"   rigid gun: {len(gun_order)} gun bones follow their parent rigidly")
         # RIGIDHANDS: the arms follow the gun's body bone (most gun mesh weight) the same way, so hands stay on the gun
         import collections as _co
@@ -1062,6 +1091,29 @@ def build(cfg: dict) -> dict:
             for lf in gun_order:
                 pa = gun_parent[lf]
                 if lf in w and pa in w:
+                    if lf in _lp_cen and _lp_cand:  # LOOSEPART28
+                        cw_ = [w[lf][1][i] + mv3(w[lf][0], _lp_cen[lf])[i] for i in range(3)]
+                        wts_ = []
+                        for c in _lp_cand:
+                            if c not in w or c not in rw_ref or c not in out:
+                                continue
+                            d_ = min(math.dist(cw_, [w[c][1][i] + mv3(w[c][0], q_)[i] for i in range(3)]) for q_ in _lp_pts[c])
+                            if d_ < _LP_R + _LP_FADE:
+                                wts_.append((min(1.0, (_LP_R + _LP_FADE - d_) / _LP_FADE), c))
+                        wts_ = sorted(wts_, reverse=True)[:1]  # the part it is in (the nearest), not a mix
+                        tot_ = sum(x for x, _ in wts_)
+                        if tot_ > 0:
+                            if tot_ < 1.0:
+                                wts_.append((1.0 - tot_, pa))
+                                tot_ = 1.0
+                            acc_ = [0.0, 0.0, 0.0]
+                            for wt_, c in wts_:
+                                rpr = rw_ref[c][0]
+                                loc = compose(invert(w[c]), w[lf])[1]
+                                back = mv3(invert((rpr, [0.0, 0.0, 0.0]))[0], _sq(mv3(rpr, loc)))
+                                acc_ = [acc_[i] + wt_ / tot_ * (out[c][1][i] + mv3(w[c][0], back)[i]) for i in range(3)]
+                            out[lf] = (w[lf][0], acc_)
+                            continue
                     rp = w[pa][0]
                     rpr = rw_ref[pa][0]
                     loc = compose(invert(w[pa]), w[lf])[1]              # offset in the parent's frame, this frame
