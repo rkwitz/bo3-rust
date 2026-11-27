@@ -121,6 +121,7 @@
     "smg_sten":           { "bo3": "Bootlegger",     "wall": true,    "rust": "rust_thompson", "why": "Crude, slower SMG (was the T1 SMG until Ryan removed it 2026-11-13)" },
     "smg_thompson":       { "bo3": "M1927",          "wall": true,    "rust": "rust_thompson", "why": "Direct match" },
     "smg_mp40":           { "bo3": "MP40",           "wall": true,    "rust": "rust_mp5",      "why": "German SMG for German SMG" },
+    "smg_mp40_1940":      { "bo3": "MP40 (Chronicles)", "wall": true, "rust": "rust_mp5",      "why": "Chronicles maps (Nacht box) use this MP40" },
     "smg_ppsh":           { "bo3": "PPSh-41",        "wall": false,   "rust": "rust_mp5",      "why": "Very fast SMG" },
     "smg_ak74u":          { "bo3": "AK-74u",         "wall": true,    "rust": "rust_csmg",     "why": "Compact SMG", "unverified": true },
 
@@ -136,6 +137,7 @@
     "ar_m16":             { "bo3": "M16",            "wall": true,    "rust": "rust_m39",      "why": "M16 burst -> M39 (M16A2 dropped: hidden Rust item)", "unverified": true },
     "ar_m14":             { "bo3": "M14",            "wall": true,    "rust": "rust_sar",      "why": "Semi-auto rifle", "unverified": true },
     "ar_galil":           { "bo3": "Galil",          "wall": false,   "rust": "rust_ak",       "why": "AK-family AR", "unverified": true },
+    "ar_stg44":           { "bo3": "STG-44",         "wall": true,    "rust": "rust_ak",       "why": "Chronicles maps (Nacht box) use this STG-44" },
 
     "shotgun_pump":       { "bo3": "KRM-262",        "wall": true,    "rust": "rust_pump",     "why": "Direct match" },
     "shotgun_precision":  { "bo3": "Argus",          "wall": false,   "rust": "rust_db",       "why": "Slow, hard-hitting shotgun" },

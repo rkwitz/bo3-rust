@@ -552,10 +552,7 @@ function fly_bullet( p, weapon, pos, vel, missile, shot, pellet )
 					what = "enemy " + what;
 					loc = hit_loc( tr, ent );
 					dmg = damage_at( p, travelled, 0.0 );
-					if ( loc == "head" )
-					{
-						dmg *= p[ P_HEAD ];
-					}
+					// HEADSHOTS28: the location multiplier is applied in bo3_rust_attach::actor_damage (BO3 or Rust)
 					ent DoDamage( Int( dmg + 0.5 ), from, self, self, loc, "MOD_RIFLE_BULLET", 0, weapon );
 					if ( bo3_rust_hitsounds::enabled() )
 					{
@@ -984,10 +981,7 @@ function impact( p, weapon, arrow, tr, from, vel, travelled, draw )
 		}
 		bone_then = ent GetTagOrigin( bone );
 		dmg = damage_at( p, travelled, draw );
-		if ( loc == "head" )
-		{
-			dmg *= p[ P_HEAD ];
-		}
+		// HEADSHOTS28: the location multiplier is applied in bo3_rust_attach::actor_damage (BO3 or Rust)
 		ent DoDamage( Int( dmg + 0.5 ), from, self, self, loc, "MOD_RIFLE_BULLET", 0, weapon );
 		// Rust hit marker / headshot sound (debounced, so no double if the zombie damage callback played it too)
 		if ( bo3_rust_hitsounds::enabled() )
@@ -1199,6 +1193,17 @@ function hit_location( ent, hit )
 		{
 			return "head";
 		}
+		// HEADSHOTS28: chest / abdomen / legs by height on the zombie, for the BO3 sniper chest/abdomen multipliers
+		dz = hit[2] - ent.origin[2];
+		if ( dz >= 46 )
+		{
+			return "torso_upper";
+		}
+		if ( dz >= 30 )
+		{
+			return "torso_lower";
+		}
+		return "right_leg_upper";
 	}
 	return "torso_upper";
 }

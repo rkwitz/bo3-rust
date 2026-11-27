@@ -36,6 +36,7 @@
 #namespace bo3_rust_attach;
 
 #insert scripts\zm\_bo3_rust_attach.gsh;
+#insert scripts\zm\_bo3_rust_data.gsh;	// HEADSHOTS28: get_rust_hitmult_table
 
 #define A_DAMAGE	0
 #define A_RECOIL	1
@@ -66,6 +67,7 @@ function start()
 		level.actor_damage_callbacks = [];
 	}
 	level.actor_damage_callbacks[ level.actor_damage_callbacks.size ] = &actor_damage;
+	level.bo3_rust_hitmult = get_rust_hitmult_table();	// HEADSHOTS28
 
 	callback::on_spawned( &on_player_spawned );
 	level thread watch_give_dvar();
@@ -328,11 +330,47 @@ function recoil_scale( weapon )
 	return effect( weapon, A_RECOIL, ads );
 }
 
+// HEADSHOTS28: the hit location multiplier of a Rust gun. bo3_rust_headshots "bo3" (default): BO3 zombies' own
+// multipliers for the BO3 gun it replaces (head = head + helmet, chest = torso_upper + torso_mid, abdomen =
+// torso_lower; neck and limbs 1); "rust": Rust's head multiplier only (1.1). The weapons' GDT locHead/locHelmet are 1,
+// so nothing stacks.
+function loc_scale( name, shitloc )
+{
+	if ( !isdefined( name ) || !isdefined( level.bo3_rust_hitmult ) || !isdefined( level.bo3_rust_hitmult[ name ] ) || !isdefined( shitloc ) )
+	{
+		return 1.0;
+	}
+	m = level.bo3_rust_hitmult[ name ];
+	head = ( shitloc == "head" || shitloc == "helmet" );
+	if ( GetDvarString( "bo3_rust_headshots" ) == "rust" )
+	{
+		if ( head )
+		{
+			return m[ 3 ];
+		}
+		return 1.0;
+	}
+	if ( head )
+	{
+		return m[ 0 ];
+	}
+	if ( shitloc == "torso_upper" || shitloc == "torso_mid" )
+	{
+		return m[ 1 ];
+	}
+	if ( shitloc == "torso_lower" )
+	{
+		return m[ 2 ];
+	}
+	return 1.0;
+}
+
 // zm::register_actor_damage_callback: the first callback that returns something other than -1 decides the damage,
-// so only answer for Rust guns carrying a damage-changing attachment.
+// so only answer for Rust guns (bullets, script bullets/pellets/arrows): hit location (HEADSHOTS28) x a
+// damage-changing attachment.
 function actor_damage( inflictor, attacker, damage, flags, meansofdeath, weapon, vpoint, vdir, shitloc, psoffsettime, boneindex, surfacetype )
 {
-	if ( !isdefined( weapon ) || !isdefined( weapon.attachments ) || weapon.attachments.size == 0 || !takes_attachments( weapon ) )
+	if ( !isdefined( weapon ) )
 	{
 		return -1;
 	}
@@ -341,7 +379,16 @@ function actor_damage( inflictor, attacker, damage, flags, meansofdeath, weapon,
 	{
 		return -1;	// melee, explosions, ...
 	}
-	scale = effect( weapon, A_DAMAGE );
+	name = base_name( weapon );
+	if ( !isdefined( name ) || !isdefined( level.bo3_rust_hitmult ) || !isdefined( level.bo3_rust_hitmult[ name ] ) )
+	{
+		return -1;	// not a Rust gun
+	}
+	scale = loc_scale( name, shitloc );
+	if ( isdefined( weapon.attachments ) && weapon.attachments.size > 0 && takes_attachments( weapon ) )
+	{
+		scale *= effect( weapon, A_DAMAGE );
+	}
 	if ( scale == 1.0 )
 	{
 		return -1;

@@ -127,6 +127,7 @@ Set them on the launch line (`+set <dvar> <value>`) or in the console (`~`) whil
 | `bo3_rust_recoil` | `1` / `0` | Rust recoil on Rust guns (`0` = off) | live |
 | `bo3_rust_recoil_style` | `classic` / `new` | `classic`: Rust's classic recoil, with the fixed spray pattern on the AK, LR-300, MP5, Thompson and Custom SMG; `new`: Rust's newer random "no pattern" recoil | live (every shot) |
 | `bo3_rust_recoil_scale` | `1.0` / any number | Multiplies every Rust gun's recoil kick (pitch and yaw, hip and aiming); `1.0` = exact Rust, `0.5` = half, `0` = none | live (every shot) |
+| `bo3_rust_headshots` | `bo3` / `rust` | `bo3`: Rust guns take BO3 zombies' hit-location damage of the BO3 gun they replace (e.g. AK = KN-44 head x4, Bolt = Locus head x9, chest/abdomen x7; table in the build log, data in `mod/bo3_hit_multipliers.json`); `rust`: Rust's own head x1.1 only | live (every hit) |
 | `bo3_rust_wall_models` | `1` / `0` | Wall guns show on the wall before you buy them; `0` = stock BO3 (only the chalk until bought) | at map load |
 | `bo3_rust_drop` | `1` / `0` | Bows, crossbow and nailgun fly like Rust (velocity, gravity, drag); `0` = no drop, travel time only | live (every shot) |
 | `bo3_rust_hitsounds` | `1` / `0` | Rust hit marker and headshot sounds | live |

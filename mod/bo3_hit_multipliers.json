@@ -1,0 +1,74 @@
+{
+  "_comment": "HEADSHOTS28: BO3 zombies location damage multipliers per BO3 weapon (internal name), from the Call of Duty fandom wiki's Black Ops III zombies base weapon stats. head = head and helmet; chest = torso_upper and torso_mid; abdomen = torso_lower; anything unlisted (neck, limbs) is 1.0. tools/build.py gives each Rust gun the multipliers of the BO3 gun it replaces (mod/weapon_map.json: wall mapping first, then box-only), else the median of its BO3 class; explosives get none. Names checked against weapon_map.json: Weevil is smg_capacity (smg_versatile is the VMP), Drakon is sniper_fastsemi and Locus is sniper_fastbolt, 48 Dredge is lmg_cqb.",
+  "_pistol_default": 6.0,
+  "weapons": {
+    "ar_standard": {
+      "bo3": "KN-44",
+      "head": 4
+    },
+    "ar_accurate": {
+      "bo3": "ICR-1",
+      "head": 6
+    },
+    "ar_damage": {
+      "bo3": "Man-O-War",
+      "head": 4
+    },
+    "ar_cqb": {
+      "bo3": "HVK-30",
+      "head": 4.5
+    },
+    "smg_standard": {
+      "bo3": "Kuda",
+      "head": 4
+    },
+    "smg_fastfire": {
+      "bo3": "Vesper",
+      "head": 6
+    },
+    "smg_capacity": {
+      "bo3": "Weevil",
+      "head": 5
+    },
+    "smg_burst": {
+      "bo3": "Pharo",
+      "head": 5
+    },
+    "lmg_light": {
+      "bo3": "Dingo",
+      "head": 3
+    },
+    "lmg_cqb": {
+      "bo3": "48 Dredge",
+      "head": 4
+    },
+    "sniper_fastsemi": {
+      "bo3": "Drakon",
+      "head": 8,
+      "chest": 5,
+      "abdomen": 5
+    },
+    "sniper_fastbolt": {
+      "bo3": "Locus",
+      "head": 9,
+      "chest": 7,
+      "abdomen": 7
+    },
+    "shotgun_pump": {
+      "bo3": "KRM-262",
+      "head": 2
+    },
+    "shotgun_semiauto": {
+      "bo3": "205 Brecci",
+      "head": 2.75
+    },
+    "shotgun_precision": {
+      "bo3": "Argus",
+      "head": 2
+    },
+    "pistol_fullauto": {
+      "bo3": "L-CAR 9",
+      "head": 6
+    }
+  }
+}

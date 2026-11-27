@@ -432,6 +432,9 @@ def build_weapon(w: dict, bo3: Path, mod_name: str, stage: Path, blender: Path) 
     fields = dict(w["fields"])
     fields.update(NO_SWAY_FIELDS)  # every gun: no BO3 look/idle sway on top of Rust's anims
     fields.update(NO_BOB_FIELDS)  # NO_BOB: nor BO3's movement bob (stock additive walk/jump anims, ADS bob)
+    # HEADSHOTS28: location multipliers are applied by the script (_bo3_rust_attach.gsc actor_damage, BO3 or Rust
+    # table by dvar), so the engine's own locHead/locHelmet stay 1 (they'd stack)
+    fields.update({"locHead": "1", "locHelmet": "1"})
     # NODOF28: BO3's ADS depth of field (the AP9's adsDofStart 1.9 / adsDofEnd 4 in) blurs the gun nearer than 4 in
     # while aiming; Rust has none. The M249's back sits 2.2 in from the eye at full ADS (nearest of all the guns but
     # the AK) and Ryan saw it missing in ADS until it popped in: no viewmodel DOF for any gun
@@ -1950,6 +1953,48 @@ def gsc_float(v) -> str:
     return s if any(c in s for c in ".e") else s + ".0"
 
 
+def hit_multipliers(names: list[str]) -> dict:
+    """HEADSHOTS28: per Rust gun (head, chest, abdomen) from mod/bo3_hit_multipliers.json through mod/weapon_map.json:
+    the multipliers of the BO3 gun it replaces (wall mappings first, then box-only, first known), else the median of
+    the known BO3 guns of its class; explosives none. Returns {name: (head, chest, abdomen, how)}."""
+    import statistics
+    hm = json.loads((MOD_SRC / "bo3_hit_multipliers.json").read_text(encoding="utf-8"))
+    known = hm["weapons"]
+    wm = json.loads((MOD_SRC / "weapon_map.json").read_text(encoding="utf-8"))
+    bo3 = {k: v for k, v in wm["bo3_weapons"].items() if not k.startswith("_")}
+    rg = wm.get("rust_guns", {})
+    rust_cls = {"rifle": "ar", "smg": "smg", "mg": "lmg", "sniper": "sniper", "shotgun": "shotgun", "pistol": "pistol",
+                "launcher": "launcher"}
+    special = {"rust_crossbow": "sniper", "rust_nailgun": "smg"}
+
+    def bo3_cls(k):
+        return k.split("_")[0]
+
+    def vals(e):
+        return (float(e.get("head", 1)), float(e.get("chest", 1)), float(e.get("abdomen", 1)))
+    out = {}
+    for g in names:
+        reps = [k for k, v in bo3.items() if v.get("rust") == g]
+        order = [k for k in reps if bo3[k].get("wall") is not False] + [k for k in reps if bo3[k].get("wall") is False]
+        hit = next((k for k in order if k in known), None)
+        if hit:
+            out[g] = (*vals(known[hit]), f"{known[hit]['bo3']} ({hit})")
+            continue
+        cls = special.get(g) or (bo3_cls(order[0]) if order else rust_cls.get((rg.get(g) or {}).get("class", ""), ""))
+        if cls == "launcher":
+            out[g] = (1.0, 1.0, 1.0, "explosive: none")
+            continue
+        same = [vals(e) for k, e in known.items() if bo3_cls(k) == cls]
+        if not same:
+            if cls == "pistol":
+                out[g] = (float(hm.get("_pistol_default", 6.0)), 1.0, 1.0, "pistol default (L-CAR 9)")
+            else:
+                out[g] = (1.0, 1.0, 1.0, "no known BO3 gun")
+            continue
+        out[g] = tuple(statistics.median(v[i] for v in same) for i in range(3)) + (f"median of known BO3 {cls} guns",)
+    return out
+
+
 def write_data_gsh(weapons: list[dict], out: Path) -> None:
     """Generated GSC (#insert'd by our scripts): weapon defs, wall buy map and recoil, from mod/weapons/*.json and
     the Rust extraction. Compile-time data, so nothing depends on string tables loading at runtime."""
@@ -1990,6 +2035,18 @@ def write_data_gsh(weapons: list[dict], out: Path) -> None:
     for w in weapons:
         if w.get("semi"):
             L.append(f'\tt["{w["name"]}"] = {gsc_float(w["semi"])};')
+    L += ["\treturn t;", "}", "", "function get_rust_hitmult_table()", "{", "\tt = [];"]  # HEADSHOTS28
+    _hm = hit_multipliers([w["name"] for w in weapons])
+    print("\n[headshots] BO3 zombies location multipliers per Rust gun (head / chest / abdomen; Rust head):")
+    for w in weapons:
+        h, c, a, how = _hm[w["name"]]
+        try:
+            rh = float((json.loads((MOD_SRC / "weapons" / f"{w['name']}.json").read_text(encoding="utf-8")).get("fields")
+                        or {}).get("locHead", 1.0))
+        except (OSError, ValueError):
+            rh = 1.0
+        L.append(f'\tt["{w["name"]}"] = array( {gsc_float(h)}, {gsc_float(c)}, {gsc_float(a)}, {gsc_float(rh)} );')
+        print(f"   {w['name']:15s} head x{h:g}  chest x{c:g}  abdomen x{a:g}   (Rust head x{rh:g})  from {how}")
     L += ["\treturn t;", "}", "", "function get_rust_muzzle_table()", "{", "\tt = [];"]  # MUZZLE26
     for w in weapons:
         if w.get("muzzle"):
