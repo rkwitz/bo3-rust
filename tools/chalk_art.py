@@ -8,12 +8,17 @@ of that BO3 gun shows the Rust gun's outline with the stock material.
 
     render(world_xmodel_bin, width, height) -> RGBA uint8 array
 
-One rule for every wall: the side view (BO3 model X = muzzle direction, Z = up) at the gun's true proportions,
-scaled to fit FIT_W x FIT_H of the image and centred.
+One rule for every wall: the side view (BO3 model X = muzzle direction, Z = up) drawn where the wall model really
+sits on the chalk: the model origin at a fixed pixel of the image and a fixed pixels-per-inch (per axis, since the
+chalk surface is not stretched evenly), from mod/chalk_map.json "placement" (calibrated in game, see there). The
+wall gun spawns at its origin, so every gun's outline then lies around its own model. A gun too big for the image
+at that scale is shrunk about the origin until it fits (printed).
 
     write(stage, mod_name, bo3_dir, wall_map, gdt_text, parse_gdt, gdt_path) -> zone lines   (the build step; mod/chalk_map.json)
 """
 from __future__ import annotations
+
+from pathlib import Path
 
 import numpy as np
 
@@ -30,7 +35,7 @@ def _disk(r: int) -> np.ndarray:
     return cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * r + 1, 2 * r + 1))
 
 
-def render(model_path, width: int, height: int, seed: int = 1) -> np.ndarray:
+def render(model_path, width: int, height: int, origin=None, ppi=None, seed: int = 1) -> np.ndarray:
     import cv2
     m = xbin.read_xmodel(model_path)
     P = np.array([v["offset"] for v in m["verts"]], float)
@@ -39,9 +44,26 @@ def render(model_path, width: int, height: int, seed: int = 1) -> np.ndarray:
     # side view: muzzle (+X) to the right, up (+Z) up (the stock chalk images face this way)
     u, v = P[:, 0], P[:, 2]
     span_u, span_v = u.max() - u.min(), v.max() - v.min()
-    s = min(W * FIT_W / max(span_u, 1e-6), H * FIT_H / max(span_v, 1e-6))
-    px = (u - (u.min() + u.max()) / 2) * s + W / 2
-    py = H / 2 - (v - (v.min() + v.max()) / 2) * s
+    if origin is None:
+        s = min(W * FIT_W / max(span_u, 1e-6), H * FIT_H / max(span_v, 1e-6))
+        px = (u - (u.min() + u.max()) / 2) * s + W / 2
+        py = H / 2 - (v - (v.min() + v.max()) / 2) * s
+    else:
+        # CHALKFIT28: model origin at a fixed image pixel, fixed px/in per axis; shrink about the origin if it overflows
+        ox, oy = origin[0] * SS, origin[1] * SS
+        kx, ky = ppi[0] * SS, ppi[1] * SS
+        margin = 0.03 * W
+        f = 1.0
+        for lim, val in ((ox - margin, -u.min() * kx), (W - margin - ox, u.max() * kx),
+                         (oy - margin, v.max() * ky), (H - margin - oy, -v.min() * ky)):
+            if val > lim > 0:
+                f = min(f, lim / val)
+        if f < 1.0:
+            print(f"   chalk {Path(model_path).stem}: shrunk to {f:.2f} to fit the image")
+        kx, ky = kx * f, ky * f
+        s = kx
+        px = ox + u * kx
+        py = oy - v * ky
     pts = np.round(np.stack([px, py], -1)[tris] * 16).astype(np.int32)    # 4 fractional bits
     mask = np.zeros((H, W), np.uint8)
     cv2.fillPoly(mask, list(pts), 255, lineType=cv2.LINE_8, shift=4)
@@ -86,7 +108,8 @@ def write(stage, mod_name: str, bo3_dir, wall_map: dict, gdt_text, parse_gdt, gd
     from pathlib import Path
     from PIL import Image
     stage, bo3_dir = Path(stage), Path(bo3_dir)
-    cfg = json.loads((Path(__file__).resolve().parent.parent / "mod" / "chalk_map.json").read_text())["chalk"]
+    data = json.loads((Path(__file__).resolve().parent.parent / "mod" / "chalk_map.json").read_text())
+    cfg, place = data["chalk"], data["placement"]
     stock_gdt = bo3_dir / "texture_assets" / "t7_zombies.gdt"
     stock = parse_gdt(stock_gdt) if stock_gdt.exists() else {}
     template = stock.get("i_t7_zm_chalk_buy_shiva_c", {}).get("fields")
@@ -102,7 +125,8 @@ def write(stage, mod_name: str, bo3_dir, wall_map: dict, gdt_text, parse_gdt, gd
         if not rust or not model.exists():
             continue
         img = f"i_t7_zm_chalk_buy_{chalk}_c"
-        rgba = render(model, *c["size"])
+        pl = place[f"{c['size'][0]}x{c['size'][1]}"]
+        rgba = render(model, *c["size"], origin=pl["origin"], ppi=pl["px_per_inch"])
         Image.fromarray(rgba, "RGBA").save(out_dir / f"{img}.tif", compression="tiff_lzw")
         fields = dict(template)
         fields.update({"baseImage": gdt_path("\\".join(("mods", mod_name, "images", "chalk", img + ".tif"))),
