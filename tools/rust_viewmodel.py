@@ -739,6 +739,39 @@ def build(cfg: dict) -> dict:
     names_h = U.tos(hav)
     hand_path = {p.split("/")[-1]: p for p in names_h.values() if p}
 
+    def _hblend(pa_, pb_, w_, skip=()):
+        """HBLEND28: a crossfade between two poses (leaf -> (r, t)) the way Unity's Animator blends, per bone in its
+        parent's frame, composed down the hierarchy. A world-space blend let a part's straight-line path leave the
+        part it rides while the gun turned: the M4's shells, moving from the magazine tube to the receiver over the
+        reload's exit fade, cut through the bottom of the gun. Parts in `skip` keep pa_ (in world space)."""
+        if w_ <= 0:
+            return pa_
+        def par(k):
+            pth = leaf_path.get(k) or hand_path.get(k)
+            if not pth or "/" not in pth:
+                return None
+            p_ = pth.split("/")[-2]
+            return p_ if p_ in pa_ and p_ in pb_ else None
+        def depth(k):
+            pth = leaf_path.get(k) or hand_path.get(k) or k
+            return pth.count("/")
+        out_ = {}
+        for k in sorted(pa_, key=depth):
+            v = pa_[k]
+            if k not in pb_ or k in skip:
+                out_[k] = v
+                continue
+            if w_ >= 1:
+                out_[k] = pb_[k]
+                continue
+            p_ = par(k)
+            if p_ is None or p_ not in out_:
+                out_[k] = blend(v, pb_[k], w_)
+                continue
+            la = compose(invert(pa_[p_]), v); lb = compose(invert(pb_[p_]), pb_[k])
+            out_[k] = compose(out_[p_], blend(la, lb, w_))
+        return out_
+
     def rust_world(frame):
         # frame = (gun-avatar sample, hands-avatar sample). Most clips animate the arms through paths the gun Avatar
         # also has, but some (LR-300: its Avatar nests the rig under "Armature/") only reach the arms through the
@@ -1803,10 +1836,7 @@ def build(cfg: dict) -> dict:
                 return {b: (blend(v, ws_[i_ + 1][b], a_) if b in ws_[i_ + 1] else v) for b, v in ws_[i_].items()}
 
             def _tl_mix(pa_, pb_, w_, skip=()):
-                if w_ <= 0:
-                    return pa_
-                return {b: ((pb_[b] if w_ >= 1 else blend(v, pb_[b], w_)) if b in pb_ and b not in skip else v)
-                        for b, v in pa_.items()}
+                return _hblend(pa_, pb_, w_, skip)  # HBLEND28
             A_, fa_ = _tl_seq(tl_["attack"]["clip"])
             C_, fc_ = _tl_seq(tl_["cycle"]["clip"])
             at_, cy_ = tl_["attack"], tl_["cycle"]
@@ -1930,12 +1960,13 @@ def build(cfg: dict) -> dict:
                 tau = (T_ * i_ / (n_ - 1)) / k_
                 f_ = _rs_at(min(ct1_, ct0_ + min(tau, play_ + fade_) * spd_))
                 if from_p and inf_ > 0 and tau < inf_:
-                    f_ = {b: (blend(from_p[b], v, tau / inf_) if b in from_p and b not in gone_ else v) for b, v in f_.items()}
+                    # HBLEND28: from_p -> this frame, per bone in its parent's frame (parts that left the gun: this frame)
+                    _fp = {b: (from_p[b] if b in from_p and b not in gone_ else v) for b, v in f_.items()}
+                    f_ = _hblend(_fp, f_, tau / inf_)
                 if to_p:
                     wt = 1.0 if i_ == n_ - 1 else (min(1.0, max(0.0, (tau - play_) / fade_)) if fade_ > 0 else float(tau >= play_))
                     if wt > 0:
-                        f_ = {b: (to_p[b] if wt >= 1.0 else blend(v, to_p[b], wt)) if b in to_p and b not in gone_ else v
-                              for b, v in f_.items()}
+                        f_ = _hblend(f_, to_p, wt, gone_)  # HBLEND28
                 new_.append(f_)
             rws = new_
             evs = [(t / spd_ * k_, n) for t, n in evs if t / spd_ * k_ <= T_ + 1e-6]

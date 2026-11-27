@@ -214,7 +214,7 @@ function on_player_spawned()
 
 	defs = get_rust_weapon_defs();
 	first = GetWeapon( defs[0]["name"] );
-	if ( GetDvarString( "bo3_rust_debug" ) != "0" )
+	if ( GetDvarString( "bo3_rust_debug" ) == "1" )	// NODEBUG28: was on unless set to 0
 	{
 		cost = "missing";
 		if ( isdefined( level.zombie_weapons ) && isdefined( level.zombie_weapons[ first ] ) )

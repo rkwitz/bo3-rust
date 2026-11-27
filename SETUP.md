@@ -144,8 +144,8 @@ The mod's `zm_mod.cfg` also binds right mouse to hold-to-aim, like Rust.
 | Dvar | Values (default first) | What it does | When it applies |
 | --- | --- | --- | --- |
 | `bo3_rust_test` | `0` / `1` | Gives the first Rust gun on spawn | on spawn |
-| `bo3_rust_debug` | `1` / `0` | Status overlay at the top centre | live |
-| `bo3_rust_panel` | `0` / `1` | Mod log panel, top left (F8 toggles it) | live |
+| `bo3_rust_debug` | `0` / `1` | All the mod's on-screen debug text: status overlay, log panel and lines, attachment notes, hit readouts, tracer lines (off by default) | live |
+| `bo3_rust_panel` | `1` / `0` | Mod log panel, top left (F8 toggles it); only shows with `bo3_rust_debug 1` | live |
 | `bo3_rust_testmap_points` | number | Test map `zm_rust_test` only: starting points (default in `testmap/README.md`) | at map load |
 | `bo3_rust_testmap_rounds` | `1` / empty | Test map only: `1` keeps normal rounds; default is no rounds, just the stationary test zombies | at map load |
 

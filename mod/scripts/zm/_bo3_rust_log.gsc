@@ -51,7 +51,11 @@ function init()
 
 function log( text )
 {
-	IPrintLn( "bo3-rust: " + text );
+	// NODEBUG28: on screen only with bo3_rust_debug 1 (the panel below too); the lines are still kept
+	if ( GetDvarString( "bo3_rust_debug" ) == "1" )
+	{
+		IPrintLn( "bo3-rust: " + text );
+	}
 	if ( !isdefined( level.bo3_rust_log ) )
 	{
 		level.bo3_rust_log = [];
@@ -113,7 +117,7 @@ function on_player_spawned()
 
 	while ( true )
 	{
-		shown = GetDvarString( "bo3_rust_panel" ) != "0";
+		shown = GetDvarString( "bo3_rust_panel" ) != "0" && GetDvarString( "bo3_rust_debug" ) == "1";
 		alpha = 0;
 		if ( shown )
 		{

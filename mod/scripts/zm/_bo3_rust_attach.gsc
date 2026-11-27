@@ -287,7 +287,10 @@ function swap_in( given, rolled )
 	self GiveWeapon( rolled );
 	self GiveStartAmmo( rolled );
 	self SwitchToWeaponImmediate( rolled );
-	self IPrintLn( "Attachments: " + att_display( rolled ) );
+	if ( GetDvarString( "bo3_rust_debug" ) == "1" )	// NODEBUG28
+	{
+		self IPrintLn( "Attachments: " + att_display( rolled ) );
+	}
 	bo3_rust_log::log( "attachments: gave " + self.name + " " + rolled.rootweapon.name + " with " + att_list( rolled.attachments ) );
 }
 
@@ -372,7 +375,10 @@ function give_current( v )
 	cur = self GetCurrentWeapon();
 	if ( !takes_attachments( cur ) )
 	{
-		self IPrintLn( "This gun takes no Rust attachments" );
+		if ( GetDvarString( "bo3_rust_debug" ) == "1" )	// NODEBUG28
+		{
+			self IPrintLn( "This gun takes no Rust attachments" );
+		}
 		return;
 	}
 	if ( v == "random" )
@@ -399,6 +405,9 @@ function give_current( v )
 	self SetWeaponAmmoStock( w, stock );
 	self SetWeaponAmmoClip( w, clip );
 	self SwitchToWeaponImmediate( w );
-	self IPrintLn( "Attachments: " + att_display( w ) );
+	if ( GetDvarString( "bo3_rust_debug" ) == "1" )	// NODEBUG28
+	{
+		self IPrintLn( "Attachments: " + att_display( w ) );
+	}
 	bo3_rust_log::log( "attachments: " + self.name + " now has " + w.name );
 }

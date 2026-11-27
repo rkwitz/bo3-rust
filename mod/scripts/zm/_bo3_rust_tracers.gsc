@@ -29,7 +29,7 @@ function start()
 
 function enabled()
 {
-	return GetDvarString( "bo3_rust_tracers" ) != "0";
+	return GetDvarString( "bo3_rust_tracers" ) != "0" && GetDvarString( "bo3_rust_debug" ) == "1";	// NODEBUG28
 }
 
 function on_player_spawned()

@@ -239,7 +239,10 @@ function dummy_damage( spot )
 		{
 			gun = weapon.name;
 		}
-		attacker thread show_hit( label + ": " + amount + " " + where + " " + gun );
+		if ( GetDvarString( "bo3_rust_debug" ) == "1" )	// NODEBUG28
+		{
+			attacker thread show_hit( label + ": " + amount + " " + where + " " + gun );
+		}
 	}
 }
 
