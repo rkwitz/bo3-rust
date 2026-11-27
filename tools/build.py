@@ -2484,6 +2484,10 @@ def main() -> int:
     import weapon_map
     pools = weapon_map.write_gsh([w["name"] for w in recoil_rows], stage / "scripts" / "zm" / "_bo3_rust_pools.gsh")
     print(f"   weapon map: {len(pools['walls'])} BO3 guns -> Rust, box {pools['box']}, start pistol '{pools['start']}'")
+    # CHALK28: the wall-buy chalk outlines show the Rust gun that replaces each BO3 gun (tools/chalk_art.py)
+    import chalk_art
+    print("\n[chalk] wall-buy outlines")
+    ATT_ZONE.extend(chalk_art.write(stage, mod_name, bo3, pools["walls"], gdt_text, parse_gdt, gdt_path))
     for w in recoil_rows:
         print(f"   {w['name']}: cost {w['zm'].get('cost')}, walls {w['zm'].get('walls')}, recoil {w['recoil']}"
               + (f", spray pattern {len(w['recoil_pattern']) // 2} shots" if w.get("recoil_pattern") else ""))

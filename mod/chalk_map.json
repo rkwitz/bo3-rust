@@ -1,0 +1,22 @@
+{
+  "_comment": "CHALK28: BO3's wall-buy chalk images (i_t7_zm_chalk_buy_<chalk>_c, found in the installed Treyarch zm fastfiles) -> the BO3 gun each one draws. tools/build.py draws the Rust gun that replaces that BO3 gun (mod/weapon_map.json) under the stock image name. The gun for each chalk comes from matching every map's wall buys (zombie_weapon_upgrade) against its chalk materials (e.g. spyder is on Moon, which has the L-CAR 9 and no Vesper; cqw is on Castle, which has the Vesper and no ICR-1). size = the stock image's width x height. bowie, trip_mine, frag and sickle are not guns and keep their stock chalk.",
+  "chalk": {
+    "arak":    {"bo3": "ar_standard",       "size": [1024, 512]},
+    "shiva":   {"bo3": "ar_marksman",       "size": [1024, 512]},
+    "m8a4":    {"bo3": "ar_longburst",      "size": [1024, 512]},
+    "hvk30":   {"bo3": "ar_cqb",            "size": [1024, 512]},
+    "stg44":   {"bo3": "ar_stg44",          "size": [1024, 512]},
+    "kuda":    {"bo3": "smg_standard",      "size": [1024, 512]},
+    "vmp":     {"bo3": "smg_versatile",     "size": [1024, 512]},
+    "pharaoh": {"bo3": "smg_burst",         "size": [1024, 512]},
+    "cqw":     {"bo3": "smg_fastfire",      "size": [1024, 512]},
+    "thomp":   {"bo3": "smg_thompson",      "size": [1024, 512]},
+    "mp40":    {"bo3": "smg_mp40_1940",     "size": [1024, 512]},
+    "sten":    {"bo3": "smg_sten",          "size": [1024, 512]},
+    "krm":     {"bo3": "shotgun_pump",      "size": [1024, 512]},
+    "argus":   {"bo3": "shotgun_precision", "size": [1024, 512]},
+    "brm":     {"bo3": "lmg_light",         "size": [1024, 512]},
+    "triton":  {"bo3": "pistol_burst",      "size": [512, 512]},
+    "spyder":  {"bo3": "pistol_fullauto",   "size": [512, 512]}
+  }
+}
