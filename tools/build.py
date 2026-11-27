@@ -2042,9 +2042,11 @@ def write_data_gsh(weapons: list[dict], out: Path) -> None:
         h, c, a, how = _hm[w["name"]]
         try:
             rh = float((json.loads((MOD_SRC / "weapons" / f"{w['name']}.json").read_text(encoding="utf-8")).get("fields")
-                        or {}).get("locHead", 1.0))
+                        or {}).get("locHead", 1.1))
         except (OSError, ValueError):
-            rh = 1.0
+            rh = 1.1
+        # "rust" mode keeps the head x1.1 the guns had before HEADSHOTS28 (the cloned AP9 GDT's locHead; the
+        # weapon jsons don't set one)
         L.append(f'\tt["{w["name"]}"] = array( {gsc_float(h)}, {gsc_float(c)}, {gsc_float(a)}, {gsc_float(rh)} );')
         print(f"   {w['name']:15s} head x{h:g}  chest x{c:g}  abdomen x{a:g}   (Rust head x{rh:g})  from {how}")
     L += ["\treturn t;", "}", "", "function get_rust_muzzle_table()", "{", "\tt = [];"]  # MUZZLE26
