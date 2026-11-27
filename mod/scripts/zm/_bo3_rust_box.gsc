@@ -161,11 +161,45 @@ function report_walls( spawns )
 	}
 }
 
-// Starting pistol: the MR6 (pistol_standard) becomes the Rust gun from the map, once that gun is built.
-function rust_start_pistol()
+// STARTANY28: the map's own starting pistol becomes its Rust counterpart (mod/weapon_map.json): the MR6
+// (pistol_standard) on most maps, the M1911 (pistol_m1911) on the Chronicles maps such as Nacht der Untoten, whatever
+// level.start_weapon is when the first player spawns. A start weapon with no counterpart falls back to the MR6's.
+function weapon_root_name( w )
 {
-	name = get_rust_start_pistol();
-	if ( name == "" || ToLower( GetDvarString( "bo3_rust_walls" ) ) == "bo3" )
+	if ( !isdefined( w ) )
+	{
+		return "";
+	}
+	name = w.name;
+	if ( isdefined( w.rootweapon ) )
+	{
+		name = w.rootweapon.name;
+	}
+	if ( StrEndsWith( name, "_zm" ) )
+	{
+		name = GetSubStr( name, 0, name.size - 3 );
+	}
+	return name;
+}
+
+function rust_start_pistol( stock )
+{
+	if ( ToLower( GetDvarString( "bo3_rust_walls" ) ) == "bo3" )
+	{
+		return undefined;
+	}
+	name = "";
+	map = get_rust_counterparts();
+	key = weapon_root_name( stock );
+	if ( key != "" && isdefined( map[ key ] ) )
+	{
+		name = map[ key ];
+	}
+	if ( name == "" )
+	{
+		name = get_rust_start_pistol();
+	}
+	if ( name == "" )
 	{
 		return undefined;
 	}
@@ -180,12 +214,20 @@ function rust_start_pistol()
 function on_player_spawned()
 {
 	self endon( "disconnect" );
-	rust = rust_start_pistol();
-	if ( !isdefined( rust ) )
+	if ( !isdefined( level.bo3_rust_start_from ) )
+	{
+		level.bo3_rust_start_from = level.start_weapon;	// the map's own start pistol, before we replace it
+	}
+	stock = level.bo3_rust_start_from;
+	if ( !isdefined( stock ) || weapon_root_name( stock ) == "" )
+	{
+		stock = GetWeapon( "pistol_standard" );
+	}
+	rust = rust_start_pistol( stock );
+	if ( !isdefined( rust ) || weapon_root_name( stock ) == rust.name )
 	{
 		return;
 	}
-	stock = GetWeapon( "pistol_standard" );
 	if ( !isdefined( level.bo3_rust_start_set ) )
 	{
 		// later spawns and last stand use these
@@ -194,15 +236,19 @@ function on_player_spawned()
 		level.laststandpistol = rust;
 		level.default_laststandpistol = rust;
 	}
-	// the stock loadout may already have gone in: swap it
+	// the stock loadout may already have gone in: swap it (the map's start pistol, or the MR6)
+	stocks = array( stock, GetWeapon( "pistol_standard" ) );
 	for ( tries = 0; tries < 10; tries++ )
 	{
-		if ( self HasWeapon( stock ) )
+		foreach ( sw in stocks )
 		{
-			self TakeWeapon( stock );
-			self zm_weapons::weapon_give( rust, false, false, true, true );
-			bo3_rust_log::log( "start pistol -> " + rust.name );
-			return;
+			if ( self HasWeapon( sw ) )
+			{
+				self TakeWeapon( sw );
+				self zm_weapons::weapon_give( rust, false, false, true, true );
+				bo3_rust_log::log( "start pistol " + sw.name + " -> " + rust.name );
+				return;
+			}
 		}
 		if ( self HasWeapon( rust ) )
 		{
