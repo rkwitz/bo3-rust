@@ -2439,6 +2439,8 @@ def main() -> int:
     ap.add_argument("--stage-only", action="store_true",
                     help="convert into build/ only; don't touch <BO3_DIR>/mods (safe while the game is running)")
     ap.add_argument("--mod-name", help="build into mods/<this> instead of MOD_NAME (e.g. a test variant)")
+    ap.add_argument("--quick", help="QUICK28: comma list of chalk,scripts: redo only those on top of the last full "
+                    "build's stage (build/mods/<mod>), then copy and relink; minutes instead of a full rebuild")
     a = ap.parse_args()
 
     env = doctor.load_env()
@@ -2446,8 +2448,10 @@ def main() -> int:
     if not bo3 or not (bo3 / "bin" / "linker_modtools.exe").exists():
         raise SystemExit("BO3 with Mod Tools not found. Run python tools/doctor.py")
     mod_name = a.mod_name or env.get("MOD_NAME", "bo3_rust")
-    blender = find_blender(env)
     stage = BUILD / "mods" / mod_name
+    if a.quick:
+        return quick_build(a, bo3, mod_name, stage)
+    blender = find_blender(env)
     if stage.exists():
         shutil.rmtree(stage)
     stage.mkdir(parents=True)
@@ -2532,7 +2536,61 @@ def main() -> int:
     if a.no_link:
         print("done (--no-link)")
         return 0
+    return link_mod(bo3, stage, dest, mod_name)
 
+
+def quick_build(a, bo3: Path, mod_name: str, stage: Path) -> int:
+    """QUICK28: redo only the chalk images and/or the scripts on top of the last full build's stage, copy just those
+    folders into mods/<mod> and relink (the guns, sounds and fx stay as the last full build made them)."""
+    parts = {p.strip() for p in a.quick.split(",") if p.strip()}
+    bad = parts - {"chalk", "scripts"}
+    if bad:
+        raise SystemExit(f"--quick: unknown part(s) {', '.join(sorted(bad))} (use chalk, scripts)")
+    if not (stage / "zone_source" / "zm_mod.zone").exists() or not (stage / "model_export").is_dir():
+        raise SystemExit(f"--quick needs a full build's stage in {stage}; run python tools/build.py first")
+    built = sorted(d.name for d in (stage / "model_export").iterdir() if d.is_dir())
+    copy = []
+    if "chalk" in parts:
+        import weapon_map
+        import chalk_art
+        pools = weapon_map.write_gsh(built, BUILD / "quick_pools.gsh")  # the wall map only; the stage's gsh is untouched
+        print("\n[chalk] wall-buy outlines")
+        if (stage / "images" / "chalk").exists():
+            shutil.rmtree(stage / "images" / "chalk")
+        zl = chalk_art.write(stage, mod_name, bo3, pools["walls"], gdt_text, parse_gdt, gdt_path)
+        zf = stage / "zone_source" / "zm_mod.zone"
+        raw = zf.read_bytes().decode("latin-1")
+        znl = "\r\n" if "\r\n" in raw else "\n"
+        have = set(raw.splitlines())
+        add = [z for z in zl if z not in have]
+        if add:
+            zf.write_text(raw.rstrip("\r\n") + znl + znl.join(add) + znl, encoding="latin-1", newline="")
+            print(f"   zm_mod.zone: + {', '.join(add)}")
+        copy += ["images", "source_data", "zone_source"]
+    if "scripts" in parts:
+        print("\n[scripts] copy + patch stock _zm_weapons")
+        shutil.copytree(MOD_SRC / "scripts", stage / "scripts", dirs_exist_ok=True)  # generated .gsh files stay
+        patch_zm_weapons(bo3, stage)
+        check_dev_only_calls(stage / "scripts")
+        import check_gsc_calls
+        _gs = sorted(list(MOD_SRC.rglob("*.gsc")) + list(MOD_SRC.rglob("*.csc"))
+                     + list((REPO / "testmap").rglob("*.gsc")) + list((REPO / "testmap").rglob("*.csc")))
+        _gp = check_gsc_calls.check(_gs, [stage, REPO / "mod", REPO / "testmap"])
+        if _gp:
+            raise SystemExit("check_gsc_calls: " + "; ".join(_gp))
+        copy += ["scripts"]
+    dest = bo3 / "mods" / mod_name
+    for sub in dict.fromkeys(copy):
+        print(f"[copy] {sub}")
+        if (dest / sub).exists():
+            shutil.rmtree(dest / sub)
+        shutil.copytree(stage / sub, dest / sub)
+    if a.no_link:
+        return 0
+    return link_mod(bo3, stage, dest, mod_name)
+
+
+def link_mod(bo3: Path, stage: Path, dest: Path, mod_name: str) -> int:
     tenv = dict(os.environ)
     root = str(bo3) + "\\"
     tenv.update({"TA_GAME_PATH": root, "TA_TOOLS_PATH": root, "TA_LOCAL_ASSET_CACHE": root + "share\\assetconvert\\"})

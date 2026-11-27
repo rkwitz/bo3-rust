@@ -125,7 +125,7 @@ def write(stage, mod_name: str, bo3_dir, wall_map: dict, gdt_text, parse_gdt, gd
         if not rust or not model.exists():
             continue
         img = f"i_t7_zm_chalk_buy_{chalk}_c"
-        pl = place[f"{c['size'][0]}x{c['size'][1]}"]
+        pl = c.get("placement") or place[f"{c['size'][0]}x{c['size'][1]}"]
         rgba = render(model, *c["size"], origin=pl["origin"], ppi=pl["px_per_inch"])
         Image.fromarray(rgba, "RGBA").save(out_dir / f"{img}.tif", compression="tiff_lzw")
         fields = dict(template)
