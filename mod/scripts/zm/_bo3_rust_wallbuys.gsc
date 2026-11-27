@@ -76,6 +76,46 @@ function register_rust_weapons()
 		zm_utility::include_weapon( def["name"], def["in_box"] );
 		zm_weapons::add_zombie_weapon( def["name"], undefined, undefined, def["cost"], def["vo"], undefined, undefined, undefined, false, "" );
 	}
+	apply_wall_costs();
+}
+
+// WALLCOST28: a Rust wall gun costs what the stock gun on that wall costs on this map (its level.zombie_weapons cost,
+// read before the wall is remapped), with the stock ammo cost rule (half, rounded up to ten). Re-applied after the
+// map's own weapon setup (Nacht's walls came out free) and whenever an entry has lost its cost; guns with no stock
+// wall keep the cost from their weapon json.
+function apply_wall_costs()
+{
+	if ( !isdefined( level.zombie_weapons ) )
+	{
+		return;
+	}
+	defs = get_rust_weapon_defs();
+	foreach ( def in defs )
+	{
+		w = GetWeapon( def["name"] );
+		if ( !isdefined( level.zombie_weapons[ w ] ) )
+		{
+			continue;
+		}
+		cost = def["cost"];
+		if ( isdefined( level.bo3_rust_wall_costs ) && isdefined( level.bo3_rust_wall_costs[ def["name"] ] ) )
+		{
+			cost = level.bo3_rust_wall_costs[ def["name"] ];
+		}
+		level.zombie_weapons[ w ].cost = cost;
+		level.zombie_weapons[ w ].ammo_cost = zm_utility::round_up_to_ten( Int( cost * 0.5 ) );
+	}
+}
+
+function wall_costs_later()
+{
+	level endon( "end_game" );
+	wait 1;
+	apply_wall_costs();
+	level flag::wait_till( "initial_blackscreen_passed" );
+	apply_wall_costs();
+	wait 5;
+	apply_wall_costs();
 }
 
 // Start every bo3-rust module from here as well as from REGISTER_SYSTEM: remap() is called by the patched stock
@@ -125,8 +165,26 @@ function remap( spawns )
 				bo3_rust_log::log( "wall " + s.zombie_weapon_upgrade + " kept: " + map[ s.zombie_weapon_upgrade ] + " not loaded" );
 				continue;
 			}
+			// WALLCOST28: remember what this wall costs on this map (first wall wins for a gun on several walls)
+			stock = GetWeapon( s.zombie_weapon_upgrade );
+			if ( !isdefined( level.bo3_rust_wall_costs ) )
+			{
+				level.bo3_rust_wall_costs = [];
+			}
+			if ( !isdefined( level.bo3_rust_wall_costs[ map[ s.zombie_weapon_upgrade ] ] ) && isdefined( stock )
+				&& isdefined( level.zombie_weapons ) && isdefined( level.zombie_weapons[ stock ] ) && isdefined( level.zombie_weapons[ stock ].cost )
+				&& level.zombie_weapons[ stock ].cost > 0 )
+			{
+				level.bo3_rust_wall_costs[ map[ s.zombie_weapon_upgrade ] ] = level.zombie_weapons[ stock ].cost;
+			}
 			s.zombie_weapon_upgrade = map[ s.zombie_weapon_upgrade ];
 		}
+	}
+	apply_wall_costs();
+	if ( !IS_TRUE( level.bo3_rust_wall_costs_thread ) )
+	{
+		level.bo3_rust_wall_costs_thread = true;
+		level thread wall_costs_later();
 	}
 	out = [];
 	foreach ( s in spawns )
