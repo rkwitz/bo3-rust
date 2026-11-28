@@ -29,6 +29,7 @@ import os
 import re
 import shutil
 import subprocess
+import time
 import sys
 from pathlib import Path
 
@@ -43,6 +44,7 @@ REPO = doctor.REPO
 MOD_SRC = REPO / "mod"
 BUILD = REPO / "build"
 LOGS = BUILD / "logs"
+GUN_CACHE = BUILD / "cache" / "guns"  # GUNCACHE28
 
 BLOCK_RE = re.compile(r'^\t"([^"]+)" ([(\[]) "([^"]+)" [)\]]\s*$')
 FIELD_RE = re.compile(r'^\t\t"([^"]+)" "(.*)"\s*$')
@@ -2439,6 +2441,7 @@ def main() -> int:
     ap.add_argument("--stage-only", action="store_true",
                     help="convert into build/ only; don't touch <BO3_DIR>/mods (safe while the game is running)")
     ap.add_argument("--mod-name", help="build into mods/<this> instead of MOD_NAME (e.g. a test variant)")
+    ap.add_argument("--full", action="store_true", help="GUNCACHE28: rebuild every gun, ignoring build/cache/guns")
     ap.add_argument("--quick", help="QUICK28: comma list of chalk,scripts: redo only those on top of the last full "
                     "build's stage (build/mods/<mod>), then copy and relink; minutes instead of a full rebuild")
     a = ap.parse_args()
@@ -2459,12 +2462,28 @@ def main() -> int:
 
     recoil_rows = []
     built_jsons = []
+    import gun_cache
+    _cached, _t0 = 0, time.time()
     for wj in sorted((MOD_SRC / "weapons").glob("*.json")):
         w = ads_cycle_anims(json.loads(wj.read_text()))  # ADSCYCLE
         if a.only_weapon and w["name"] != a.only_weapon:
             continue
-        recoil_rows.append(build_weapon(w, bo3, mod_name, stage, blender))
+        # GUNCACHE28: an unchanged gun is restored from build/cache/guns instead of rebuilt (tools/gun_cache.py)
+        _k = gun_cache.key(w, REPO, bo3, mod_name)
+        _row = None if a.full else gun_cache.restore(GUN_CACHE, w["name"], _k, stage)
+        if _row is not None:
+            print(f"[{w['name']}] cached")
+            _cached += 1
+        else:
+            _snap, _tb = gun_cache.Snapshot(stage), gun_cache.table_state()
+            _row = build_weapon(w, bo3, mod_name, stage, blender)
+            gun_cache.save(GUN_CACHE, w["name"], _k, stage, _snap, _tb, _row)
+        recoil_rows.append(_row)
         built_jsons.append(w)
+    if FX_GDT:  # rewritten whole by each explosion build; rewrite it once more for guns restored from the cache
+        (stage / "source_data").mkdir(parents=True, exist_ok=True)
+        (stage / "source_data" / "rust_fx.gdt").write_text(gdt_text(list(FX_GDT.values())), encoding="latin-1", newline="")
+    print(f"\n[cache] {_cached} of {len(recoil_rows)} guns from build/cache/guns ({time.time() - _t0:.0f} s for the guns)")
 
     print("\n[sounds] Rust hit marker / headshot")
     build_fx_sounds(bo3, stage, mod_name)
