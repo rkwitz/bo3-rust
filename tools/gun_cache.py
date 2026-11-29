@@ -27,7 +27,7 @@ NOT_GUN_CODE = {"chalk_art.py", "make_testmap.py", "compile_map.py", "bo3_watch.
                 "check_repo.py", "check_gsc_calls.py", "gun_cache.py", "doctor.py", "buildlock.py",
                 "hip_truth_check.py", "weapon_map.py"}
 TEXT_EXT = {".csv", ".gdt", ".zone", ".json", ".txt", ".gsh", ".gsc", ".csc", ".efx", ".szc", ".str"}
-FORMAT = "guncache-2"  # bump when what an entry records changes
+FORMAT = "guncache-2"  # (restore of shared text files fixed in place; entries stay valid)  # bump when what an entry records changes
 REGENERATED = {"source_data/rust_fx.gdt"}  # rewritten whole from build.FX_GDT after the gun loop
 
 
@@ -183,7 +183,19 @@ def restore(cache_root: Path, name: str, k: str, stage: Path):
     for rel in meta["files"]:
         dst = stage / rel
         dst.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(d / "files" / rel, dst)
+        src = d / "files" / rel
+        if dst.exists() and Path(rel).suffix.lower() in TEXT_EXT:
+            # a shared table this gun created when it was built first (sound aliases: header + its rows) that an
+            # earlier gun has made this time: add this gun's rows, not its copy of the whole file (that wiped the
+            # earlier guns' aliases, build 37)
+            data, have = src.read_bytes(), dst.read_bytes()
+            head = data.split(b"\n", 1)
+            if len(head) == 2 and have.split(b"\n", 1)[0] == head[0]:
+                data = head[1]
+            with open(dst, "ab") as f:
+                f.write(data)
+            continue
+        shutil.copy2(src, dst)
     for rel, blob in meta["appends"].items():
         p = stage / rel
         p.parent.mkdir(parents=True, exist_ok=True)
