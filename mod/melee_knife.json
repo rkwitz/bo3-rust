@@ -1,0 +1,21 @@
+{
+  "_comment": "MELEEKNIFE28: every Rust gun's melee (Rust guns have no bash of their own). tools/build.py adds the Rust Combat Knife to each gun viewmodel (its rig and mesh, Rust textures) and builds vm_<gun>_melee / vm_<gun>_melee2 from the knife's slash clips on the same Rust arms rig: the gun is lowered out of view and the arms swing the knife, blended from and back into the gun's idle. The knife is parked out of view in every other anim. Guns with a 'melee' block (held Rust melee weapons) are skipped.",
+  "enabled": true,
+  "rust_weapon": "combat_knife",
+  "fbx": "fbx/FBX_Animator/v_boneknife/v_boneknife.fbx",
+  "avatar": "anims/v_boneknifeAvatar",
+  "clips": {"melee": "slash-1", "melee2": "slash-2"},
+  "texture_key": "rknife",
+  "texture_prefix": "Knife",
+  "mesh_materials": {"boneknife_mesh": "rknife", "@Knife": "rknife"},
+  "length_s": 0.8,
+  "fade_s": 0.1,
+  "fade_out_s": 0.3,
+  "drop_in": 30.0,
+  "park_in": [-60.0, 0.0, -60.0],
+  "gdt_anims": {
+    "meleeAnim": "melee", "meleeAnimEmpty": "melee", "meleeMissAnim": "melee",
+    "meleeChargeAnim": "melee2", "meleeChargeAnimMiss": "melee2", "meleeChargeAnimHit": "melee2",
+    "meleeChargeAnimAbove": "melee2", "meleeChargeAnimFatal": "melee2"
+  }
+}

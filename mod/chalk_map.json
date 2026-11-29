@@ -121,7 +121,7 @@
       ]
     }
   },
-  "_placement_comment": "CHALKFIT28: where the wall gun sits on its chalk image: the world model's origin at 'origin' (image px, x right = toward the muzzle as drawn, y down) and 'px_per_inch' along the gun (x) and up (y), per image size; a chalk entry may carry its own 'placement' to override. Calibrated in game from Ryan's shots, the drawn outline mapped to the screen by its bounds and the wall model by landmarks (muzzle, barrel top, magazine/grip bottoms). 1024x512: Nacht's Sheiva wall with the Rust SAR (build 33). 512x512: Nacht's RK5 wall with the Rust Python (build 34); the pistol chalks are drawn about 1.24x denser than the rifle ones.",
+  "_placement_comment": "CHALKFIT28: where the wall gun sits on its chalk image: the world model's origin at 'origin' (image px, x right = toward the muzzle as drawn, y down) and 'px_per_inch' along the gun (x) and up (y), per image size; a chalk entry may carry its own 'placement' to override. Calibrated in game from Ryan's shots, the drawn outline mapped to the screen by its bounds and the wall model by landmarks (muzzle, barrel top, magazine/grip bottoms). 1024x512: Nacht's Sheiva wall with the Rust SAR (build 33). 512x512: Nacht's RK5 wall with the Rust Python (build 34); the pistol chalks are drawn about 1.24x denser than the rifle ones. The 512x512 origin is then moved half way to Ryan's build 36 shot from another angle (outline 0.55 in toward the muzzle and 0.13 in low there): the wall gun hangs in front of the chalk, so each angled shot carries its own parallax.",
   "placement": {
     "1024x512": {
       "origin": [
@@ -135,8 +135,8 @@
     },
     "512x512": {
       "origin": [
-        162.8,
-        270.6
+        155.3,
+        268.6
       ],
       "px_per_inch": [
         27.3,

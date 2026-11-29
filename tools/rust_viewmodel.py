@@ -315,6 +315,13 @@ def build(cfg: dict) -> dict:
     hands_rest, gun_rest = leaf_world(hav), leaf_world(gav)
     arm_bones = dump["files"][0]["armatures"][0]["bones"]
     gun_bones = dump["files"][1]["armatures"][0]["bones"]
+    # MELEEKNIFE28: extra rigs after the gun (dump files 2+, cfg extra_rigs): the Rust Combat Knife the melee anim
+    # swings. Only their own bones (not in the arms or the gun Avatar) are added; they ride the melee clips and are
+    # parked out of view in every other anim.
+    ex_cfg = cfg.get("extra_rigs") or []
+    ex_avs = [U.load_avatar(e["avatar"]) for e in ex_cfg]
+    ex_rests = [{k: v for k, v in leaf_world(a).items() if k not in hands_rest and k not in gun_rest} for a in ex_avs]
+    ex_bones = [dump["files"][2 + i]["armatures"][0]["bones"] for i in range(len(ex_cfg))]
 
     # The FBX's bind pose isn't always the Avatar's rest pose (Semi-Auto Pistol, Revolver, Double Barrel, Spas-12:
     # the whole gun sits 14-53 cm off). Bones bind at the Avatar rest and the mesh comes from the FBX, so move each
@@ -327,6 +334,7 @@ def build(cfg: dict) -> dict:
                 out[n] = [rest[n][i][3] - f[i] for i in range(3)]
         return out
     bind_deltas = [bind_delta(arm_bones, hands_rest), bind_delta(gun_bones, gun_rest)]
+    bind_deltas += [bind_delta(b, r) for b, r in zip(ex_bones, ex_rests)]  # MELEEKNIFE28
 
     # Full rigid move per bone (Avatar rest * FBX bind^-1), used for the shifted parts below. Where the FBX bind is
     # also rotated against the rest (Compound Bow: whole bow 81 deg, Crossbow grip/string/trigger 39 deg) a
@@ -351,6 +359,7 @@ def build(cfg: dict) -> dict:
                 out[n] = (r, [rest[n][i][3] - rf[i] for i in range(3)])
         return out
     bind_xforms = [bind_xform(arm_bones, hands_rest), bind_xform(gun_bones, gun_rest)]
+    bind_xforms += [bind_xform(b, r) for b, r in zip(ex_bones, ex_rests)]  # MELEEKNIFE28
     # ...but only where the mesh actually sits at the FBX bind. Some FBXs have stale binds for a few bones while the
     # mesh is already at the Avatar rest (Double Barrel: _ROOT_shotgun and trigger are 52 cm off, yet the main body
     # weighted to them sits at the rest; only the stock, grip and shell meshes really sit 52 cm off). Moving those
@@ -403,6 +412,7 @@ def build(cfg: dict) -> dict:
         return out
     shift_ok = [shifted_parts(0, arm_bones, hands_rest, bind_deltas[0]),
                 shifted_parts(1, gun_bones, gun_rest, bind_deltas[1])]
+    shift_ok += [shifted_parts(2 + i, ex_bones[i], ex_rests[i], bind_deltas[2 + i]) for i in range(len(ex_cfg))]
     print("   bind shift applied to: " + (", ".join(f"{m}/{b}" for m, b in sorted(shift_ok[1])) or "none"))
 
     # model bones: tag_weapon root, then Rust bones (parents first), prefixed rs_
@@ -431,6 +441,8 @@ def build(cfg: dict) -> dict:
             bones.append({"name": "rs_" + n, "parent": parent, **pose_from(r, t)})
     add_tree(arm_bones, hands_rest)
     add_tree(gun_bones, gun_rest)
+    for _eb, _er in zip(ex_bones, ex_rests):  # MELEEKNIFE28
+        add_tree(_eb, _er)
     body = "rs_" + cfg.get("gun_body_bone", "joint14")
 
     # gun mesh pieces and arms mesh -> verts/faces
@@ -487,6 +499,8 @@ def build(cfg: dict) -> dict:
                 continue  # v_CharmAnchor: the empty skin-charm hook on prefab-exported rigs (Prototype 17, M4)
             if fi == 0:
                 mi = mat(cfg["hands_material"])
+            elif fi >= 2:  # MELEEKNIFE28
+                mi = mat(ex_cfg[fi - 2]["material"])
             else:
                 mi = mat(next((v for k, v in cfg["materials"].items() if base.startswith(k)), "mtl_rust_default"))
             v0 = len(model["verts"])
@@ -495,15 +509,16 @@ def build(cfg: dict) -> dict:
                 u = blender_to_unity(v["p"])
                 if _mx:
                     u = _mx[0](u)
-                xl = bind_xforms[min(fi, 1)]
+                _fx = fi if fi < len(bind_xforms) else 1
+                xl = bind_xforms[_fx]
                 u0, moved = u, [0.0, 0.0, 0.0]
                 # a vertex of a stale part that is partly weighted to a bone whose bind is fine (Double Barrel grip:
                 # _ROOT_shotgun + bolt_handle) still sits in the stale space: move that share with the part's bone,
                 # or it stays behind (the "little bolt" floating 52 cm above the grip)
-                sh = [(bw, bn) for bn, bw in v["w"] if (me["name"], bn) in shift_ok[min(fi, 1)] and bn in xl]
+                sh = [(bw, bn) for bn, bw in v["w"] if (me["name"], bn) in shift_ok[_fx] and bn in xl]
                 lead = xl[max(sh)[1]] if sh else None
                 for bn, bw in v["w"]:
-                    x = xl.get(bn) if (me["name"], bn) in shift_ok[min(fi, 1)] else lead
+                    x = xl.get(bn) if (me["name"], bn) in shift_ok[_fx] else lead
                     if x:
                         ru = mv3(x[0], u0)
                         moved = [moved[i] + bw * (ru[i] + x[1][i] - u0[i]) for i in range(3)]
@@ -738,6 +753,13 @@ def build(cfg: dict) -> dict:
 
     names_h = U.tos(hav)
     hand_path = {p.split("/")[-1]: p for p in names_h.values() if p}
+    ex_path = []  # MELEEKNIFE28: per extra rig {leaf: "§X<i>/<path>"}
+    ex_rest_local = []
+    for i, a in enumerate(ex_avs):
+        nm = U.tos(a)
+        ex_path.append({p.split("/")[-1]: f"§X{i}/" + p for p in nm.values() if p and p.split("/")[-1] in ex_rests[i]})
+        dp = U.default_pose(a)
+        ex_rest_local.append({f"§X{i}/" + k: v for k, v in dp.items() if k})
 
     def _hblend(pa_, pb_, w_, skip=()):
         """HBLEND28: a crossfade between two poses (leaf -> (r, t)) the way Unity's Animator blends, per bone in its
@@ -784,10 +806,27 @@ def build(cfg: dict) -> dict:
             for leaf, p in hand_path.items():
                 if p in wh:
                     out[leaf] = sp.matrix(wh[p])
+        for i, mp in enumerate(ex_path):  # MELEEKNIFE28
+            src = fh if fh is not None and any(k in fh for k in mp.values()) else ex_rest_local[i]
+            we = U.world_matrices({k: v for k, v in src.items() if k.startswith(f"§X{i}/")})
+            for leaf, p in mp.items():
+                if p in we:
+                    out[leaf] = sp.matrix(we[p])
         return out
 
 
     clips, report = {}, {"anims": {}, "events": {}}
+    melee_raw = {}  # MELEEKNIFE28
+
+    def _lerp_trs(a, b, w):
+        """(t, q, s) local transforms: a -> b by w (q slerped the short way)"""
+        qa, qb = a[1], b[1]
+        if sum(qa[j] * qb[j] for j in range(4)) < 0:
+            qb = tuple(-c for c in qb)
+        q = [qa[j] * (1 - w) + qb[j] * w for j in range(4)]
+        nq = math.sqrt(sum(c * c for c in q)) or 1.0
+        return (tuple(a[0][j] * (1 - w) + b[0][j] * w for j in range(3)), tuple(c / nq for c in q),
+                tuple(a[2][j] * (1 - w) + b[2][j] * w for j in range(3)))
     sprint_src = None  # SPRINTLOWER
     animated = {}  # clip -> gun bone paths it animates
     sdefs = {}  # reference/rust/<gun>/sound_defs.json next to anims/: names the PlaySoundFirstPerson events
@@ -802,6 +841,67 @@ def build(cfg: dict) -> dict:
         clips[cname] = (frames, fps, U.events(clip, sdefs.get(Path(path).parent.parent / "sound_defs.json")))
         gnames = U.clip_names(clip, gav)  # BINDROOT
         animated[cname] = {gnames[h] for h, _, _ in U.bindings_layout(clip) if h in gnames}
+        if cname in (cfg.get("melee_clips") or {}):
+            melee_raw[cname] = (clip, frames)
+
+    # MELEEKNIFE28: each melee clip (Rust Combat Knife slash) on this gun: cut to the melee time, the extra rigs
+    # (the knife) sampled into the hands frames, the gun's own bones held at the idle's first pose (the knife clip
+    # doesn't move them) and marked "§DROP" with how far the gun is lowered out of view this frame (eased down over
+    # fade_s, held, eased back), and the arms and knife blended from / back into the idle over fade_s.
+    mk = cfg.get("melee_knife") or {}
+    idle_c = clips.get(cfg.get("idle_clip", "idle")) or clips.get("idle")
+    for cname, (clip, frames) in melee_raw.items():
+        fps = clips[cname][1]
+        n = max(2, min(len(frames), int(round(float(mk.get("length_s", 0.8)) * fps)) + 1))
+        frames = frames[:n]
+        ex_s = [U.sample(clip, a)[0] for a in ex_avs]
+        i0g, i0h = idle_c[0][0] if idle_c else (None, None)
+        fade = max(1, int(round(float(mk.get("fade_s", 0.1)) * fps)))
+        fade_out = max(1, int(round(float(mk.get("fade_out_s", mk.get("fade_s", 0.1))) * fps)))  # back up from low
+        drop = float(mk.get("drop_in", 30.0))
+        gun_only = {p for p in (i0g or {}) if p and p.split("/")[-1] not in hand_path}
+        def _ease(x):
+            x = max(0.0, min(1.0, x))
+            return x * x * (3 - 2 * x)
+        # the knife viewmodel's rig stands ~1.4 m lower than a gun's (each Rust viewmodel prefab places its own rig
+        # under the camera): move the clip's arms and knife so its neck sits where the gun idle's neck does
+        def _neck(fh_):
+            if not fh_:
+                return None
+            wn = U.world_matrices({k_: v_ for k_, v_ in fh_.items() if not k_.startswith("§")})
+            nk = next((p_ for p_ in wn if p_.endswith("/neck")), None)
+            return [wn[nk][i][3] for i in range(3)] if nk else None
+        _n0, _n1 = _neck(i0h), _neck(frames[0][1])
+        shift = [_n0[i] - _n1[i] for i in range(3)] if _n0 and _n1 else [0.0, 0.0, 0.0]
+        def _shift_roots(d_):
+            for pth, v in list(d_.items()):
+                if pth and ((not pth.startswith("§") and "/" not in pth)
+                            or (pth.startswith("§X") and pth.count("/") == 1)):
+                    d_[pth] = (tuple(v[0][j] + shift[j] for j in range(3)), v[1], v[2])
+        print(f"   MELEEKNIFE28: {cname}: knife rig moved {[round(c, 3) for c in shift]} m to the gun's neck")
+        out_f = []
+        for k, (fg, fh) in enumerate(frames):
+            fg, fh = dict(fg), dict(fh or {})
+            for i, es in enumerate(ex_s):
+                for pth, v in es[min(k, len(es) - 1)].items():
+                    if pth:
+                        fh[f"§X{i}/" + pth] = v
+            _shift_roots(fh)
+            _shift_roots(fg)
+            wgt = min(_ease(k / fade), _ease((n - 1 - k) / fade_out))  # 0 = idle, 1 = the slash
+            if i0g:
+                for pth in gun_only:
+                    fg[pth] = i0g[pth]
+                if wgt < 1.0:
+                    for d_, i_ in ((fg, i0g), (fh, i0h or {})):
+                        for pth, v in list(d_.items()):
+                            if pth in i_ and not pth.startswith("§"):
+                                d_[pth] = _lerp_trs(i_[pth], v, wgt)
+            fh["§DROP"] = ((drop * wgt, 0.0, 0.0), (0.0, 0.0, 0.0, 1.0), (1.0, 1.0, 1.0))  # a valid (t, q, s): t.x = inches
+            out_f.append((fg, fh))
+        clips[cname] = (out_f, fps, [e for e in clips[cname][2] if e[0] <= (n - 1) / fps])
+        print(f"   MELEEKNIFE28: {cname}: {n} frames ({(n - 1) / fps:.2f} s), knife rig bones "
+              f"{sum(len(m) for m in ex_path)}, {len(gun_only)} gun bones held and lowered {drop:.0f} in")
 
     # rust_anims.park_bones: bones only the reload moves that sit outside the gun at the Avatar rest in every other
     # clip (Bolt Action's loose bullet floated beside the ADS view). Unity hides them some other way; here they take
@@ -1562,6 +1662,25 @@ def build(cfg: dict) -> dict:
         return rd, tr
 
     ads_delta = ads_delta_from_aim()
+    if ex_path or melee_raw:  # MELEEKNIFE28: park the knife out of view outside the melee; lower the gun in it
+        _rw_mk = rust_world
+        _park = (cfg.get("melee_knife") or {}).get("park_in", [-60.0, 0.0, -60.0])
+        _ex_leaves = {lf for m in ex_path for lf in m}
+        _gun_leaves_mk = set(leaf_path) - set(hand_path)
+
+        def rust_world(frame):
+            out = _rw_mk(frame)
+            d = (frame[1] or {}).get("§DROP")
+            if d is None:
+                for lf in _ex_leaves:
+                    if lf in out:
+                        out[lf] = (out[lf][0], [out[lf][1][i] + _park[i] for i in range(3)])
+            elif d[0][0] > 0:
+                for lf in _gun_leaves_mk:
+                    if lf in out:
+                        out[lf] = (out[lf][0], [out[lf][1][0], out[lf][1][1], out[lf][1][2] - d[0][0]])
+            return out
+
     # sight/scope mods: every ADS anim again, aimed through the mod's own sight (build.py sets them on the
     # attachmentunique: adsUpAnim, adsDownAnim, adsFireAnim, ...)
     optic_specs = []
@@ -1792,7 +1911,7 @@ def build(cfg: dict) -> dict:
             idx = idx[:int(spec["max_frames"])]
         delta = ads_d if spec.get("ads") else hip_delta
         _rfc = None  # REFIT: collect this anim's frames, refit them as one sequence
-        if proj_k and "_rf_collect" in dir() and not spec.get("ads") and not spec.get("rust_timeline") and len(idx) > 2:
+        if proj_k and "_rf_collect" in dir() and not spec.get("ads") and not spec.get("rust_timeline") and len(idx) > 2                 and spec.get("clip") not in melee_raw:  # MELEEKNIFE28: no REFIT of the knife swing
             _rfc = []
             _rf_collect[0] = _rfc
         rws = [rust_world(frames[i]) for i in idx]

@@ -55,7 +55,7 @@ def key(w: dict, repo: Path, bo3: Path, mod_name: str) -> str:
         if f.name != "chalk_map.json":
             h.update(f.name.encode() + f.read_bytes())
     rr = repo / "reference" / "rust"
-    for sub in (w.get("rust_weapon", ""), "_projectiles", "_fx"):
+    for sub in [w.get("rust_weapon", ""), "_projectiles", "_fx"] + list(w.get("texture_from", [])):
         if sub:
             h.update(json.dumps(_stat_tree(rr / sub)).encode())
     for g in sorted((bo3 / "source_data").glob("*.gdt")) + sorted((bo3 / "xanim_export").glob("*.gdt")):

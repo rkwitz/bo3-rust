@@ -252,6 +252,26 @@ def convert_textures(w: dict, ref: Path, out: Path) -> dict[str, dict[str, str]]
     return result
 
 
+def with_melee_knife(w: dict) -> dict:
+    """MELEEKNIFE28: a Rust gun (rust_anims, no "melee" block) gets the Rust Combat Knife melee from
+    mod/melee_knife.json: the knife's textures, its mesh material, its slash clips as the melee anims and the BO3
+    melee anim slots. Returns a new dict; the knife rig itself is added in build_rust_viewmodel (w["_melee_knife"])."""
+    mk_path = MOD_SRC / "melee_knife.json"
+    if not mk_path.exists() or not w.get("rust_anims") or w.get("melee"):
+        return w
+    mk = json.loads(mk_path.read_text())
+    if not mk.get("enabled", True):
+        return w
+    w = json.loads(json.dumps(w))
+    w["_melee_knife"] = mk
+    w["textures"] = dict(w["textures"], **{mk["texture_key"]: mk["texture_prefix"]})
+    w["texture_from"] = list(w.get("texture_from", [])) + [mk["rust_weapon"]]
+    w["viewmodel"]["materials"] = dict(w["viewmodel"].get("materials", {}), **mk["mesh_materials"])
+    ra = w["rust_anims"]
+    ra["gdt_anims"] = dict(ra.get("gdt_anims", {}), **mk["gdt_anims"])
+    return w
+
+
 def build_weapon(w: dict, bo3: Path, mod_name: str, stage: Path, blender: Path) -> str:
     name = w["name"]
     ref = REPO / "reference" / "rust" / w["rust_weapon"]
@@ -994,8 +1014,10 @@ def build_rust_viewmodel(w: dict, ra: dict, ref: Path, bo3: Path, xdir: Path, bl
     print(f"[{name}] Rust first person: arms + gun + anims")
     dump = BUILD / f"{name}_skinned.json"
     log = LOGS / f"{name}_skinned_blender.log"
+    mk = w.get("_melee_knife")  # MELEEKNIFE28: the knife rig is dump file 2
+    mk_ref = REPO / "reference" / "rust" / mk["rust_weapon"] if mk else None
     rc = run([blender, "-b", "--factory-startup", "--python", REPO / "tools" / "blender_dump_skinned.py", "--", dump,
-              ref / ra["hands_fbx"], ref / ra["gun_fbx"]], log)
+              ref / ra["hands_fbx"], ref / ra["gun_fbx"]] + ([mk_ref / mk["fbx"]] if mk else []), log)
     if rc != 0 or "DUMP_OK" not in log.read_text(errors="replace"):
         raise SystemExit(f"skinned mesh dump failed, see build/logs/{log.name}")
 
@@ -1102,6 +1124,9 @@ def build_rust_viewmodel(w: dict, ra: dict, ref: Path, bo3: Path, xdir: Path, bl
                                if pj.get("rust_vm_near") is not None else None)
     else:
         hb = None
+    if mk:  # MELEEKNIFE28
+        for _a, _c in mk["clips"].items():
+            clips[f"__knife_{_c}"] = str((sorted(mk_ref.glob(f"anims/{_c} @*.json")) or [mk_ref / "anims" / f"{_c}.json"])[0])
     cfg = {"dump": str(dump), "hands_avatar": one(ra["hands_avatar"]), "gun_avatar": one(ra["gun_avatar"]), "clips": clips,
            "camera_offset": cam, "aim_point": aim,
            "skel_rotation": rig.get("skel_rotation"),  # SKELROT28: the skeleton root's prefab rotation (Unity quaternion)
@@ -1130,9 +1155,16 @@ def build_rust_viewmodel(w: dict, ra: dict, ref: Path, bo3: Path, xdir: Path, bl
            "slot_names": mesh_slots(ref, "view"),
            "hands_material": f"mtl_{name}_hands", "out_dir": str(xdir),
            "anims": [dict(a, name=f"vm_{name}_{a['name']}")
-                     for a in ruststate_anims(rust_controller_anims(ra, ref, clips, w), ra, ref, clips, w)],  # RUSTSTATE
+                     for a in ruststate_anims(rust_controller_anims(ra, ref, clips, w), ra, ref, clips, w)]
+                    + ([{"name": f"vm_{name}_{_a}", "clip": f"__knife_{_c}", "melee": True}
+                        for _a, _c in mk["clips"].items()] if mk else []),  # RUSTSTATE; MELEEKNIFE28
            "ads_pose_clip": ads_pose_clip,  # ADSGRIP
            "rigid_hands": ra.get("rigid_hands", True),  # HANDSEXACT: false = arms at Rust's exact screen positions
+           # MELEEKNIFE28: the Combat Knife rig and its slash clips (mod/melee_knife.json)
+           "extra_rigs": ([{"avatar": str((sorted(mk_ref.glob(mk["avatar"] + " @*.json")) or [mk_ref / (mk["avatar"] + ".json")])[0]),
+                            "material": f"mtl_{name}_{mk['texture_key']}"}] if mk else []),
+           "melee_clips": ({f"__knife_{c}": a for a, c in mk["clips"].items()} if mk else {}),
+           "melee_knife": mk or {},
            "projection_k": proj_k, "projection_k_hip": proj_k_hip, "helper_bones": hb,
            "camera_zoom": bool(ads_focal) and (not hb or hb.get("mode") == "near")}  # NEAR_MODE
     # PREFABMESH: the viewmodel prefab tree (rigid meshes on rig bones) + where its meshes are
@@ -2465,7 +2497,7 @@ def main() -> int:
     import gun_cache
     _cached, _t0 = 0, time.time()
     for wj in sorted((MOD_SRC / "weapons").glob("*.json")):
-        w = ads_cycle_anims(json.loads(wj.read_text()))  # ADSCYCLE
+        w = with_melee_knife(ads_cycle_anims(json.loads(wj.read_text())))  # ADSCYCLE; MELEEKNIFE28
         if a.only_weapon and w["name"] != a.only_weapon:
             continue
         # GUNCACHE28: an unchanged gun is restored from build/cache/guns instead of rebuilt (tools/gun_cache.py)
