@@ -100,40 +100,96 @@ def preview(rgba: np.ndarray) -> "Image.Image":
 
 
 def write(stage, mod_name: str, bo3_dir, wall_map: dict, gdt_text, parse_gdt, gdt_path) -> list[str]:
-    """CHALK28 build step: for every chalk in mod/chalk_map.json whose BO3 gun has a built Rust counterpart, draw that
-    Rust gun to images/chalk/<image>.tif and add the image under the stock name (the stock entry from
-    texture_assets/t7_zombies.gdt, re-pointed at our file, not streamed) to source_data/rust_chalk.gdt.
-    The stock materials (t7_zm_chalk_buy_<chalk>) are left alone. Returns the zone lines."""
+    """CHALKQUAD28 build step. Overriding the stock chalk images could never line up everywhere: each wall's chalk is a
+    decal brush with its own size and UV placement in each compiled map, and one image is reused on many walls.
+    So instead:
+      * every stock chalk image of a BO3 gun we replace (mod/chalk_map.json) becomes fully transparent (stock name,
+        stock material kept), so the stock outline disappears;
+      * every built Rust gun gets its own outline model, <gun>_chalk: one flat quad in the gun's own frame (the XZ
+        plane, X = muzzle, Z = up, inches) carrying the outline drawn from its world model at true scale, with a
+        clone of the stock chalk material (lit_emissive_scroll_transparent). _bo3_rust_wallbuys.csc spawns it at the
+        wall gun's own origin and angles, pushed back onto the wall, so it lines up with the gun by construction on
+        any wall of any map.
+    Returns the zone lines."""
     import json
     from pathlib import Path
     from PIL import Image
     stage, bo3_dir = Path(stage), Path(bo3_dir)
     data = json.loads((Path(__file__).resolve().parent.parent / "mod" / "chalk_map.json").read_text())
-    cfg, place = data["chalk"], data["placement"]
+    cfg, quad = data["chalk"], data.get("quad", {})
     stock_gdt = bo3_dir / "texture_assets" / "t7_zombies.gdt"
     stock = parse_gdt(stock_gdt) if stock_gdt.exists() else {}
-    template = stock.get("i_t7_zm_chalk_buy_shiva_c", {}).get("fields")
-    if not template:
-        print("   chalk: texture_assets/t7_zombies.gdt has no i_t7_zm_chalk_buy_shiva_c; stock chalk kept")
+    img_t = stock.get("i_t7_zm_chalk_buy_shiva_c", {}).get("fields")
+    mtl_t = stock.get("t7_zm_chalk_buy_arak", {}).get("fields")
+    if not img_t or not mtl_t:
+        print("   chalk: texture_assets/t7_zombies.gdt lacks the stock chalk image/material; stock chalk kept")
         return []
     out_dir = stage / "images" / "chalk"
     out_dir.mkdir(parents=True, exist_ok=True)
     entries, zone = [], []
+
+    def image_entry(name, tif):
+        f = dict(img_t)
+        f.update({"baseImage": gdt_path("\\".join(("mods", mod_name, "images", "chalk", tif))), "streamable": "0"})
+        entries.append((name, "image.gdf", f))
+
+    # 1. the stock chalk of every BO3 gun we replace: transparent
+    blank = out_dir / "chalk_blank.tif"
+    Image.new("RGBA", (64, 32), (0, 0, 0, 0)).save(blank, compression="tiff_lzw")
     for chalk, c in cfg.items():
-        rust = wall_map.get(c["bo3"])
-        model = stage / "model_export" / str(rust) / f"{rust}_world.xmodel_bin"
-        if not rust or not model.exists():
+        if wall_map.get(c["bo3"]):
+            image_entry(f"i_t7_zm_chalk_buy_{chalk}_c", blank.name)
+            zone.append(f"image,i_t7_zm_chalk_buy_{chalk}_c")
+    print(f"   stock chalk blanked: {', '.join(k for k, c in cfg.items() if wall_map.get(c['bo3']))}")
+
+    # 2. one outline quad model per built Rust gun
+    W, H = int(quad.get("width", 1024)), int(quad.get("height", 512))
+    margin = float(quad.get("margin_in", 1.5))
+    for d in sorted(p_ for p_ in (stage / "model_export").iterdir() if p_.is_dir()):
+        gun = d.name
+        world = d / f"{gun}_world.xmodel_bin"
+        if not world.exists():
             continue
-        img = f"i_t7_zm_chalk_buy_{chalk}_c"
-        pl = c.get("placement") or place[f"{c['size'][0]}x{c['size'][1]}"]
-        rgba = render(model, *c["size"], origin=pl["origin"], ppi=pl["px_per_inch"])
-        Image.fromarray(rgba, "RGBA").save(out_dir / f"{img}.tif", compression="tiff_lzw")
-        fields = dict(template)
-        fields.update({"baseImage": gdt_path("\\".join(("mods", mod_name, "images", "chalk", img + ".tif"))),
-                       "streamable": "0"})
-        entries.append((img, "image.gdf", fields))
-        zone.append(f"image,{img}")
-        print(f"   chalk {chalk} ({c['bo3']}) -> {rust}")
+        m = xbin.read_xmodel(world)
+        P = np.array([v["offset"] for v in m["verts"]], float)
+        x0, x1, z0, z1 = P[:, 0].min() - margin, P[:, 0].max() + margin, P[:, 2].min() - margin, P[:, 2].max() + margin
+        k = min(W / (x1 - x0), H / (z1 - z0)) / 1.04  # px per inch; render() keeps a 3 % border
+        xc, zc = (x0 + x1) / 2, (z0 + z1) / 2
+        ox, oy = W / 2 - xc * k, H / 2 + zc * k  # image pixel of the model origin
+        rgba = render(world, W, H, origin=(ox, oy), ppi=(k, k))
+        Image.fromarray(rgba, "RGBA").save(out_dir / f"{gun}_chalk.tif", compression="tiff_lzw")
+        image_entry(f"i_{gun}_chalk", f"{gun}_chalk.tif")
+        mf = dict(mtl_t)
+        mf.update({"colorMap": f"i_{gun}_chalk", "colorMap00": f"i_{gun}_chalk", "usage": "<not in editor>"})
+        entries.append((f"mtl_{gun}_chalk", "material.gdf", mf))
+        # the quad: image corners in the gun frame (u -> +X, v -> -Z), both faces
+        qx0, qx1 = -ox / k, (W - ox) / k
+        qz0, qz1 = (oy - H) / k, oy / k
+        corners = [(qx0, qz1, 0.0, 0.0), (qx1, qz1, 1.0, 0.0), (qx1, qz0, 1.0, 1.0), (qx0, qz0, 0.0, 1.0)]
+        model = {"bones": [{"name": "tag_origin", "parent": -1, "offset": (0.0, 0.0, 0.0),
+                            "x": (1.0, 0.0, 0.0), "y": (0.0, 1.0, 0.0), "z": (0.0, 0.0, 1.0)}],
+                 "verts": [{"offset": (x, 0.0, z), "weights": [(0, 1.0)]} for x, z, _, _ in corners],
+                 "faces": [], "objects": [{"name": f"{gun}_chalk"}], "materials": [{"name": f"mtl_{gun}_chalk"}]}
+        for tri, n in (((0, 1, 2), (0.0, -1.0, 0.0)), ((0, 2, 3), (0.0, -1.0, 0.0)),
+                       ((0, 2, 1), (0.0, 1.0, 0.0)), ((0, 3, 2), (0.0, 1.0, 0.0))):
+            model["faces"].append({"object": 0, "material": 0, "corners": [
+                {"vert": i, "normal": n, "color": (255, 255, 255, 255), "uv": [(corners[i][2], corners[i][3])]}
+                for i in tri]})
+        xbin.write_xmodel_bin(model, d / f"{gun}_chalk.xmodel_bin", comment=f"bo3-rust wall-buy outline quad for {gun}")
+        gg = stage / "source_data" / f"{gun}.gdt"
+        we = (parse_gdt(gg).get(f"{gun}_world") or {}).get("fields") if gg.exists() else None
+        if not we:
+            print(f"   chalk {gun}: no {gun}_world GDT entry to clone; skipped")
+            continue
+        xf = dict(we)
+        fn = gdt_path("\\".join(("..", "mods", mod_name, "model_export", gun, f"{gun}_chalk.xmodel_bin")))
+        xf.update({"filename": fn, "lowestLod": "", "lowLod": "", "mediumLod": "", "lod4File": "",
+                   "cullOutDiameter": "0"})
+        for key in [k_ for k_ in xf if k_.startswith("autogen") and not k_.endswith("Percent")]:
+            xf[key] = "0"
+        entries.append((f"{gun}_chalk", "xmodel.gdf", xf))
+        zone.append(f"xmodel,{gun}_chalk")
+        print(f"   chalk quad {gun}_chalk: {qx1 - qx0:.1f} x {qz1 - qz0:.1f} in, {k:.1f} px/in")
     if entries:
         gdir = stage / "source_data"
         gdir.mkdir(parents=True, exist_ok=True)

@@ -2617,7 +2617,7 @@ def quick_build(a, bo3: Path, mod_name: str, stage: Path) -> int:
         if add:
             zf.write_text(raw.rstrip("\r\n") + znl + znl.join(add) + znl, encoding="latin-1", newline="")
             print(f"   zm_mod.zone: + {', '.join(add)}")
-        copy += ["images", "source_data", "zone_source"]
+        copy += ["images", "source_data", "zone_source", "model_export"]  # CHALKQUAD28: <gun>_chalk models
     if "scripts" in parts:
         print("\n[scripts] copy + patch stock _zm_weapons")
         shutil.copytree(MOD_SRC / "scripts", stage / "scripts", dirs_exist_ok=True)  # generated .gsh files stay
