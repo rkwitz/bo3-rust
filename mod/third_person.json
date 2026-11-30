@@ -1,0 +1,13 @@
+{
+  "_comment": "Third person (world model + player hold), separate from first person. Read by tools/build.py (THIRDP36). hand_offset: inches added to every gun's world model after putting Rust's hand prop bone (r_prop, the model origin) on BO3's tag_weapon_right; one value for all guns. anim_types: BO3 playerAnimType (list: share/raw/gamedata/playeranim/playeranimtypes.txt) per mod/weapon_map.json class, or per gun name. Classes not listed keep the AP9 template's handleclip.",
+  "hand_offset": [0.0, 0.0, 0.0],
+  "anim_types": {
+    "pistol": "handleclip",
+    "smg": "handleclip",
+    "rifle": "default",
+    "shotgun": "default",
+    "sniper": "sniper",
+    "mg": "beltfed",
+    "rust_minigun": "minigun"
+  }
+}

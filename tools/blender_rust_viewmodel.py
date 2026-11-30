@@ -175,7 +175,13 @@ def main():
     bmax = [max(p[i] for p in barrel) for i in range(3)]
     bore_y, bore_z = (bmin[1] + bmax[1]) / 2, (bmin[2] + bmax[2]) / 2
     tc = None
-    if "grip" in al:  # melee world models: the Rust OBJ's origin is where the hand holds it -> the stock grip
+    if "hand" in al:
+        # THIRDP36 world guns: Rust parents the world model to the hand's prop bone (r_prop) at the model's origin;
+        # BO3 parents it to tag_weapon_right at tag_weapon (the origin). So the origin stays the hand, plus one
+        # global offset (mod/third_person.json hand_offset, the same for every gun). The tags follow the real bore.
+        t = tuple(al["hand"])
+        al["bore_z"] = bore_z + t[2]
+    elif "grip" in al:  # melee world models: the Rust OBJ's origin is where the hand holds it -> the stock grip
         t = tuple(al["grip"])
     elif "muzzle_x" in al:  # world models: no trigger bone, so place the muzzle
         t = (al["muzzle_x"] - bmax[0], -bore_y, al["bore_z"] - bore_z)

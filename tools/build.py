@@ -272,6 +272,28 @@ def with_melee_knife(w: dict) -> dict:
     return w
 
 
+# THIRDP36: third person, separate from first person. mod/third_person.json: hand_offset (one offset for every gun's
+# world model, from Rust's hand prop bone to BO3's tag_weapon_right) and anim_types (BO3 playerAnimType per
+# weapon_map.json class, so each gun gets its class's third-person hold instead of the AP9 template's).
+TP_CFG = json.loads((MOD_SRC / "third_person.json").read_text(encoding="utf-8")) if (MOD_SRC / "third_person.json").exists() else {}
+
+
+def world_in_hand(w: dict, ref: Path) -> bool:
+    """Rust holds this world model by its origin in the right hand (handBone r_prop). Launchers and the Minigun sit
+    on the left hand (l_prop), which BO3 has no slot for, so they keep the old muzzle placement."""
+    if not TP_CFG or (w.get("worldmodel") or {}).get("keep_muzzle_align"):
+        return False
+    try:
+        return json.loads((ref / "weapon_data.json").read_text(encoding="utf-8"))["base_projectile"].get("handBone") == "r_prop"
+    except (OSError, KeyError, ValueError):
+        return False
+
+
+def third_person_anim(name: str) -> str | None:
+    cls = ((json.loads((MOD_SRC / "weapon_map.json").read_text(encoding="utf-8")).get("rust_guns") or {}).get(name) or {}).get("class")
+    return (TP_CFG.get("anim_types") or {}).get(name) or (TP_CFG.get("anim_types") or {}).get(cls or "")
+
+
 def build_weapon(w: dict, bo3: Path, mod_name: str, stage: Path, blender: Path) -> str:
     name = w["name"]
     ref = REPO / "reference" / "rust" / w["rust_weapon"]
@@ -343,6 +365,7 @@ def build_weapon(w: dict, bo3: Path, mod_name: str, stage: Path, blender: Path) 
                 # OBJ meshes are in metres (39.37 in), the Rust FBXs in Blender units of 1/100 of that
                 "units_per_blender_unit": (39.3701 if wobjs else vm.get("units_per_blender_unit", 3937.0)) * scale,
                 "align": ({"grip": list(wgrip), "bore_z": wgrip[2]} if wm.get("grip_at_origin") else
+                          {"hand": list(TP_CFG.get("hand_offset", [0.0, 0.0, 0.0]))} if world_in_hand(w, ref) else
                           {"muzzle_x": view_report["bones"]["tag_flash"][0] * scale, "bore_z": (wbmn[2] + wbmx[2]) / 2}),
                 "mesh_include": wm.get("mesh_include", ".*"), "bone_groups": {}, "fixed_bones": {},
                 "barrel_mesh": wm.get("barrel_mesh", "barrel"), "forward": wm.get("forward"),
@@ -470,6 +493,9 @@ def build_weapon(w: dict, bo3: Path, mod_name: str, stage: Path, blender: Path) 
         fields["walkAnim"] = f"vm_{name}_walk"
     if wout:
         fields["worldModel"] = wm["xmodel"]
+    _pat = third_person_anim(name)
+    if _pat:
+        fields["playerAnimType"] = _pat  # THIRDP36
     fields.update(snd_fields)
     # RELOADADD: the ammo goes in when the reload completes (Rust), one server frame before the reload state ends
     _stock = wgdt[base["weapon_entry"]]["fields"]
