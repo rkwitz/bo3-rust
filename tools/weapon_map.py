@@ -96,7 +96,9 @@ def write_gsh(built: list[str], out: Path, m: dict | None = None) -> dict:
           "function get_rust_start_pistol()", "{", f'\treturn "{start}";', "}", ""]
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text("\r\n".join(L), encoding="latin-1", newline="")
-    return {"walls": wall, "box": box, "start": start}
+    # "counterparts": every BO3 gun -> its Rust gun, what _bo3_rust_wallbuys rust_wall_map() actually swaps on the
+    # walls (a "wall": false entry only stays out of "walls" here); the chalk step hides the stock chalk of all of them
+    return {"walls": wall, "box": box, "start": start, "counterparts": dict(counterpart)}
 
 
 def start_name(bo3: dict) -> str:

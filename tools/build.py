@@ -2567,7 +2567,7 @@ def main() -> int:
     # (before the zone lines are written by write_attachment_tables / weaponfull_zone)
     import chalk_art
     print("\n[chalk] wall-buy outlines")
-    ATT_ZONE.extend(chalk_art.write(stage, mod_name, bo3, pools["walls"], gdt_text, parse_gdt, gdt_path))
+    ATT_ZONE.extend(chalk_art.write(stage, mod_name, bo3, pools.get("counterparts", pools["walls"]), gdt_text, parse_gdt, gdt_path))
     write_attachment_tables(bo3, stage, built_jsons, ATT_ZONE)
     import attachment_models
     attachment_models.write_gdt(stage, gdt_text)
@@ -2636,7 +2636,7 @@ def quick_build(a, bo3: Path, mod_name: str, stage: Path) -> int:
         print("\n[chalk] wall-buy outlines")
         if (stage / "images" / "chalk").exists():
             shutil.rmtree(stage / "images" / "chalk")
-        zl = chalk_art.write(stage, mod_name, bo3, pools["walls"], gdt_text, parse_gdt, gdt_path)
+        zl = chalk_art.write(stage, mod_name, bo3, pools.get("counterparts", pools["walls"]), gdt_text, parse_gdt, gdt_path)
         zf = stage / "zone_source" / "zm_mod.zone"
         raw = zf.read_bytes().decode("latin-1")
         znl = "\r\n" if "\r\n" in raw else "\n"
