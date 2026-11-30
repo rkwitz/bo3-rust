@@ -407,11 +407,13 @@ def build_weapon(w: dict, bo3: Path, mod_name: str, stage: Path, blender: Path) 
         kept = sorted(k for k, v in stock.items() if v in additive)
         print(f"   kept stock additive anims for: {', '.join(kept)}")
     if wout:
+        # WORLDLOD28: one LOD. The cloned AP9 entry auto-generated medium/low/lowest LODs by decimating our mesh (the
+        # 13 % one of the build-46 MP5 had a degenerate triangle: linker "DROPPED VERTS", exit 1000) and drew the
+        # AP9's own lod4 mesh (autogenLod4-7 from lod4File) at the farthest distances instead of the Rust gun.
         wxm = clone(mgdt, wm["model_entry"], {"filename": gdt_path(f"..\\{mod_rel}\\model_export\\{name}\\{wout.name}"),
-                                              # one mesh in every LOD slot for now (the stock entry expects 4)
-                                              "mediumLod": gdt_path(f"..\\{mod_rel}\\model_export\\{name}\\{wout.name}"),
-                                              "lowLod": gdt_path(f"..\\{mod_rel}\\model_export\\{name}\\{wout.name}"),
-                                              "lowestLod": gdt_path(f"..\\{mod_rel}\\model_export\\{name}\\{wout.name}")}, "world xmodel")
+                                              "mediumLod": "", "lowLod": "", "lowestLod": "", "lod4File": "",
+                                              "autogenLod4": "0", "autogenLod5": "0", "autogenLod6": "0", "autogenLod7": "0"},
+                    "world xmodel")
         out_entries.append((wm["xmodel"], "xmodel.gdf", wxm))
     # flying projectile model (arrow/nail) from reference/rust/_projectiles: projectile.mesh in the weapon JSON
     pmesh = (w.get("projectile") or {}).get("mesh")
