@@ -133,11 +133,35 @@ def write(stage, mod_name: str, bo3_dir, wall_map: dict, gdt_text, parse_gdt, gd
         f.update({"baseImage": gdt_path("\\".join(("mods", mod_name, "images", "chalk", tif))), "streamable": "0"})
         entries.append((name, "image.gdf", f))
 
-    # 1. CHALKHIDE28: hiding the stock chalk is OFF until there's a way that wins. Overriding the stock image
-    # i_t7_zm_chalk_buy_<x>_c can't: the Mod Tools' own texture_assets/t7_zombies.gdt defines the same name, gdtdb
-    # reports a duplicate and the linker took the STOCK entry (builds 38-46: the old BO3 outline stayed). Nor can the
-    # maps' compiled materials wc/ / mc/ t7_zm_chalk_buy_<x>: the linker resolves a "wc/x" zone line to the GDT
-    # material "x" (the stock one again; "not found in gdtDB" for those the Mod Tools lack, build 47).
+    # 1. CHALKHIDE28: the stock chalk image i_t7_zm_chalk_buy_<x>_c of every BO3 gun we replace goes into our
+    # fastfile as a blank, which wins over the map's copy in game. Two cases:
+    #   * the Mod Tools' texture_assets/t7_zombies.gdt defines that image (arak, shiva, ...): our own entry would be a
+    #     gdtdb duplicate the linker resolves to the stock one (builds 38-46), so tools/modtools_chalk_blank.py
+    #     --apply points the stock entry at a blank instead and we only zone the name; skipped (printed) until applied;
+    #   * the Mod Tools don't define it (hvk30, stg44, ...): our own blank entry, no duplicate.
+    # (Overriding the maps' compiled materials wc/ / mc/ t7_zm_chalk_buy_<x> doesn't work: the linker resolves a
+    # "wc/x" zone line to the GDT material "x", build 47.)
+    blank = out_dir / "bo3_rust_chalk_blank.tif"
+    Image.new("RGBA", (64, 32), (0, 0, 0, 0)).save(blank, compression="tiff_lzw")
+    own, applied, pending = [], [], []
+    for chalk, c in cfg.items():
+        if not wall_map.get(c["bo3"]):
+            continue
+        img = f"i_t7_zm_chalk_buy_{chalk}_c"
+        st = stock.get(img)
+        if st is None:
+            image_entry(img, blank.name)
+            own.append(chalk)
+        elif "bo3_rust_chalk_blank" in st["fields"].get("baseImage", ""):
+            applied.append(chalk)
+        else:
+            pending.append(chalk)
+            continue
+        zone.append(f"image,{img}")
+    print(f"   stock chalk hidden: Mod Tools entry blanked: {', '.join(applied) or 'none'}; own blank: "
+          f"{', '.join(own) or 'none'}")
+    if pending:
+        print(f"   stock chalk NOT hidden (run python tools/modtools_chalk_blank.py --apply): {', '.join(pending)}")
 
     # 2. one outline quad model per built Rust gun
     W, H = int(quad.get("width", 1024)), int(quad.get("height", 512))

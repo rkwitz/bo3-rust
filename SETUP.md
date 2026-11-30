@@ -70,6 +70,20 @@ After a Rust update, re-run the extraction for the guns you use, then rebuild.
 
 ## 5. Build the mod
 
+Once per machine, before the first build, hide the stock BO3 wall-buy chalk outlines of the guns the mod replaces
+(the mod draws its own Rust outline on each wall):
+
+```bat
+python tools\modtools_chalk_blank.py --apply
+```
+
+This edits your Mod Tools' `texture_assets\t7_zombies.gdt` (only the `i_t7_zm_chalk_buy_*_c` image entries of
+replaced guns now point at a transparent image it writes next to them) and keeps the original as
+`t7_zombies.gdt.bo3_rust_orig`; `--restore` puts it back, `--status` shows what is applied. The game's own copy of
+those images can't be overridden otherwise, because the Mod Tools define the same names. If gdtdb also scans a
+second Black Ops III folder (`build\logs\gdtdb.log` lists every asset twice), add `--also "<that folder>"`.
+Without it the build still works; the old BO3 outline just shows next to the Rust one (the build log says so).
+
 ```bat
 python tools\build.py
 ```
