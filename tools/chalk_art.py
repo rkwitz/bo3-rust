@@ -103,8 +103,8 @@ def write(stage, mod_name: str, bo3_dir, wall_map: dict, gdt_text, parse_gdt, gd
     """CHALKQUAD28 build step. Overriding the stock chalk images could never line up everywhere: each wall's chalk is a
     decal brush with its own size and UV placement in each compiled map, and one image is reused on many walls.
     So instead:
-      * every stock chalk image of a BO3 gun we replace (mod/chalk_map.json) becomes fully transparent (stock name,
-        stock material kept), so the stock outline disappears;
+      * the maps' compiled chalk materials (wc/, mc/) of every BO3 gun we replace (mod/chalk_map.json) draw nothing
+        (CHALKHIDE28 below), so the stock outline disappears;
       * every built Rust gun gets its own outline model, <gun>_chalk: one flat quad in the gun's own frame (the XZ
         plane, X = muzzle, Z = up, inches) carrying the outline drawn from its world model at true scale, with a
         clone of the stock chalk material (lit_emissive_scroll_transparent). _bo3_rust_wallbuys.csc spawns it at the
@@ -133,14 +133,11 @@ def write(stage, mod_name: str, bo3_dir, wall_map: dict, gdt_text, parse_gdt, gd
         f.update({"baseImage": gdt_path("\\".join(("mods", mod_name, "images", "chalk", tif))), "streamable": "0"})
         entries.append((name, "image.gdf", f))
 
-    # 1. the stock chalk of every BO3 gun we replace: transparent
-    blank = out_dir / "chalk_blank.tif"
-    Image.new("RGBA", (64, 32), (0, 0, 0, 0)).save(blank, compression="tiff_lzw")
-    for chalk, c in cfg.items():
-        if wall_map.get(c["bo3"]):
-            image_entry(f"i_t7_zm_chalk_buy_{chalk}_c", blank.name)
-            zone.append(f"image,i_t7_zm_chalk_buy_{chalk}_c")
-    print(f"   stock chalk blanked: {', '.join(k for k, c in cfg.items() if wall_map.get(c['bo3']))}")
+    # 1. CHALKHIDE28: hiding the stock chalk is OFF until there's a way that wins. Overriding the stock image
+    # i_t7_zm_chalk_buy_<x>_c can't: the Mod Tools' own texture_assets/t7_zombies.gdt defines the same name, gdtdb
+    # reports a duplicate and the linker took the STOCK entry (builds 38-46: the old BO3 outline stayed). Nor can the
+    # maps' compiled materials wc/ / mc/ t7_zm_chalk_buy_<x>: the linker resolves a "wc/x" zone line to the GDT
+    # material "x" (the stock one again; "not found in gdtDB" for those the Mod Tools lack, build 47).
 
     # 2. one outline quad model per built Rust gun
     W, H = int(quad.get("width", 1024)), int(quad.get("height", 512))
