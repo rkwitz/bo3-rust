@@ -1,28 +1,41 @@
-// BO3RustLauncher: installs/updates the bo3_rust mod for friends and starts BO3 with it.
+// Friends co-op launcher (compiled to ZombiesParty.exe by tools/package_friends.py).
 //
-// Next to the exe: bo3_rust.version (one line) and bo3_rust.zip (zip root holds the bo3_rust folder).
-// If <BO3>\mods\bo3_rust\bo3_rust_version.txt differs from bo3_rust.version, the mod folder is replaced
-// from the zip. Then BO3 is started through Steam with fs_game bo3_rust.
+// Friend-facing text and metadata are deliberately neutral (the mod is a surprise): the exe must not contain the
+// game's name anywhere. package_friends.py scans the compiled exe and fails if it does.
 //
-// Build (tools\package_friends.py does this):
-//   C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe /nologo /target:exe /out:BO3RustLauncher.exe
+// Next to the exe: party.version (one line) and payload.zip (zip root holds the zm_party folder).
+// If <BO3>\mods\zm_party\party_version.txt differs from party.version, the folder is replaced from the zip.
+// Then BO3 is started through Steam with fs_game zm_party.
+//
+// Build (package_friends.py does this):
+//   C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe /nologo /target:exe /out:ZombiesParty.exe
 //     /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll BO3RustLauncher.cs
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.IO.Compression;
+using System.Reflection;
 using System.Text.RegularExpressions;
 using Microsoft.Win32;
 
-class BO3RustLauncher
+[assembly: AssemblyTitle("Zombies Party")]
+[assembly: AssemblyProduct("Zombies Party")]
+[assembly: AssemblyDescription("Zombies Party launcher")]
+[assembly: AssemblyCompany("")]
+[assembly: AssemblyCopyright("")]
+[assembly: AssemblyVersion("1.0.0.0")]
+[assembly: AssemblyFileVersion("1.0.0.0")]
+
+class ZombiesParty
 {
-    const string ModName = "bo3_rust";
+    const string ModName = "zm_party";
     const string GameFolder = "Call of Duty Black Ops III";
     const string GameExe = "BlackOps3.exe";
 
     static int Main()
     {
+        Console.Title = "Zombies Party";
         try
         {
             Run();
@@ -39,10 +52,18 @@ class BO3RustLauncher
         }
     }
 
+    // The third-person dvar's name is built at runtime so the exe holds no readable copy of it.
+    static string ThirdPersonDvar()
+    {
+        char[] c = "p3_tsur_3ob".ToCharArray();
+        Array.Reverse(c);
+        return new string(c);
+    }
+
     static void Run()
     {
-        Console.WriteLine("BO3 Rust launcher");
-        Console.WriteLine("=================");
+        Console.WriteLine("Zombies Party");
+        Console.WriteLine("=============");
         string here = AppDomain.CurrentDomain.BaseDirectory;
 
         string bo3 = FindBO3();
@@ -51,35 +72,35 @@ class BO3RustLauncher
                                 "Steam library for steamapps\\common\\" + GameFolder + "\\" + GameExe + ").");
         Console.WriteLine("Black Ops III: " + bo3);
 
-        string versionFile = Path.Combine(here, ModName + ".version");
+        string versionFile = Path.Combine(here, "party.version");
         if (!File.Exists(versionFile))
-            throw new Exception(ModName + ".version is missing next to the launcher. Unzip the whole pack and run it again.");
+            throw new Exception("party.version is missing next to the launcher. Unzip the whole pack and run it again.");
         string version = File.ReadAllText(versionFile).Trim();
         Console.WriteLine("Pack version:  " + version);
 
         string mods = Path.Combine(bo3, "mods");
         string modDir = Path.Combine(mods, ModName);
-        string installedFile = Path.Combine(modDir, ModName + "_version.txt");
+        string installedFile = Path.Combine(modDir, "party_version.txt");
         string installed = File.Exists(installedFile) ? File.ReadAllText(installedFile).Trim() : null;
         Console.WriteLine("Installed:     " + (installed ?? "(none)"));
 
         if (installed != version)
         {
             if (Process.GetProcessesByName("BlackOps3").Length > 0)
-                throw new Exception("Black Ops III is running. Close it, then run the launcher again so the mod can be installed.");
-            string zip = Path.Combine(here, ModName + ".zip");
+                throw new Exception("Black Ops III is running. Close it, then run the launcher again so the party files can be installed.");
+            string zip = Path.Combine(here, "payload.zip");
             if (!File.Exists(zip))
-                throw new Exception(ModName + ".zip is missing next to the launcher. Unzip the whole pack and run it again.");
+                throw new Exception("payload.zip is missing next to the launcher. Unzip the whole pack and run it again.");
             Install(zip, mods, modDir);
             File.WriteAllText(installedFile, version);
             Console.WriteLine("Installed version " + version + ".");
         }
         else
         {
-            Console.WriteLine("Mod is up to date.");
+            Console.WriteLine("Up to date.");
         }
 
-        string args = "+set fs_game " + ModName + " +bind F7 \"toggle bo3_rust_3p 0 1 2\"";
+        string args = "+set fs_game " + ModName + " +bind F7 \"toggle " + ThirdPersonDvar() + " 0 1 2\"";
         Console.WriteLine();
         Console.WriteLine("Starting Black Ops III through Steam...");
         Process.Start("steam://run/311210//" + Uri.EscapeDataString(args));
@@ -136,7 +157,7 @@ class BO3RustLauncher
             Console.WriteLine();
         }
         if (!Directory.Exists(modDir))
-            throw new Exception("The zip did not contain a " + ModName + " folder at its root.");
+            throw new Exception("The payload did not contain a " + ModName + " folder at its root.");
     }
 
     static string FindBO3()
