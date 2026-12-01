@@ -13,7 +13,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
 BAD_DIRS = ("reference/", "build/", "dist/", "mods/", "usermaps/")
-TEXT_EXT = {".py", ".md", ".gsc", ".csc", ".gsh", ".json", ".zone", ".cfg", ".str", ".csv", ".ps1", ".txt",
+TEXT_EXT = {".py", ".cs", ".md", ".gsc", ".csc", ".gsh", ".json", ".zone", ".cfg", ".str", ".csv", ".ps1", ".txt",
             ".example", ".gitignore", ".gitattributes"}
 
 
