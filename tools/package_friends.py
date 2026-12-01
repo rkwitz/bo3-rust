@@ -11,7 +11,7 @@ The pack is friend-facing and deliberately neutral (the mod is a surprise), so n
   README.txt
 
 Friends (and the host, so everyone matches) run ZombiesParty.exe: it installs/updates <BO3>\\mods\\zm_party
-when party.version differs from zm_party\\party_version.txt, then starts BO3 with fs_game zm_party. The
+when party.version differs from zm_party\\party_version.txt, then starts BO3 with only +set fs_game zm_party. The
 developer's own mods\\bo3_rust is never touched by the launcher.
 
 Why the slim payload is only zone/: the linker compiles scripts, string tables, sound aliases and weapon files
@@ -65,7 +65,7 @@ Hosting:
 Everyone needs the same version ({version}). If you get a newer pack, unzip it
 and run its ZombiesParty.exe; it replaces the old install by itself.
 
-F7 cycles the third-person camera. Private lobbies only.
+Private lobbies only.
 """
 
 

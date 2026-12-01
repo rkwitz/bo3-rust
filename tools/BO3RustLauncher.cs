@@ -52,14 +52,6 @@ class ZombiesParty
         }
     }
 
-    // The third-person dvar's name is built at runtime so the exe holds no readable copy of it.
-    static string ThirdPersonDvar()
-    {
-        char[] c = "p3_tsur_3ob".ToCharArray();
-        Array.Reverse(c);
-        return new string(c);
-    }
-
     static void Run()
     {
         Console.WriteLine("Zombies Party");
@@ -100,13 +92,12 @@ class ZombiesParty
             Console.WriteLine("Up to date.");
         }
 
-        string args = "+set fs_game " + ModName + " +bind F7 \"toggle " + ThirdPersonDvar() + " 0 1 2\"";
+        string args = "+set fs_game " + ModName;
         Console.WriteLine();
         Console.WriteLine("Starting Black Ops III through Steam...");
         Process.Start("steam://run/311210//" + Uri.EscapeDataString(args));
         Console.WriteLine();
         Console.WriteLine("Wait at the main menu and accept the host's Steam invite.");
-        Console.WriteLine("(F7 cycles the third-person camera.)");
         System.Threading.Thread.Sleep(4000);
     }
 
