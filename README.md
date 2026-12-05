@@ -1,3 +1,5 @@
+<img width="2560" height="1440" alt="2026-12-05 17-58-14 mp4_snapshot_00 59 095" src="https://github.com/user-attachments/assets/83c95319-62dd-4553-887a-b762936251ef" />
+
 # bo3-rust: Rust Weapon Pack for Black Ops III Zombies
 
 Rust's guns in Black Ops III Zombies, on any Treyarch zombies map. Every wall buy becomes its closest Rust gun and
