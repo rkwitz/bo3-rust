@@ -3,6 +3,8 @@
 Our scripts sit directly in here and are committed. Third-party apps go in their own subfolder
 (`tools/AssetRipper/`, `tools/AssetStudio/`, ...) and are gitignored. `doctor.py` also finds apps in the shared `game_modding/tools/<App>/` folder.
 
+- `setup.py` — the one-command setup behind `setup.bat`: packages, AssetStudioModCLI download, doctor, every
+  extraction step for the pack's guns (one at a time, resumable), chalk step, build. `--check` only checks.
 - `doctor.py` — checks games, Mod Tools and apps. Run it first.
 - `check_repo.py` — fails if any game file, binary or generated output is tracked or staged. Run it before pushing.
 - `link_modtools.ps1` — links Mod Tools into the BO3 folder when Steam installed them in a separate `... 455130` folder.

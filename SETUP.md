@@ -3,6 +3,9 @@
 This repo has no game files, so you build the pack yourself from your own copies of Black Ops III and Rust.
 Most of the time goes on downloads and the Rust extraction (about 12 minutes per gun).
 
+> **Most people only need [`setup.bat`](README.md#step-by-step-setup)**, which runs steps 2 to 5 below by itself.
+> This page is the manual version: what each step does, and how to run one on its own.
+
 Run `python tools\doctor.py` at any point to see what's still missing.
 
 ## 1. Install the games (Steam)
@@ -27,10 +30,9 @@ Download the Windows release builds (not the source code). Pinned versions are i
 | --- | --- | --- | --- | --- |
 | Git | yes | Cloning this repo | https://git-scm.com/downloads | installed |
 | Python 3.10+ | yes | All our tools (tick **Add python.exe to PATH**) | https://www.python.org/downloads/ | installed |
-| Pillow | yes | Texture conversion in `build.py` | `pip install pillow` | Python |
-| lz4 | optional | Faster reading of BO3 `*_bin` files | `pip install lz4` | Python |
-| UnityPy | optional | `tools/extract_rust_mods.py` reads Rust's weapon-mod prefab trees with it (attachments) | `pip install UnityPy` | Python |
-| AssetStudioModCLI (x64, net6+) | yes | `extract_rust.py` pulls Rust's models, textures, sounds, anims and stats with it | https://github.com/aelurum/AssetStudio/releases | `tools\AssetStudio\` (or a shared `..\tools\AssetStudio\`) |
+| Python packages | yes | Pillow (textures), lz4 (BO3 `*_bin` files), UnityPy (sound events, explosions) | `pip install -r requirements.txt` | Python |
+| .NET 10 Runtime (x64) | yes | AssetStudioModCLI runs on it | https://dotnet.microsoft.com/download/dotnet/10.0 | installed |
+| AssetStudioModCLI `net10_win64` | yes | `extract_rust.py` pulls Rust's models, textures, sounds, anims and stats with it (`setup.bat` downloads it) | https://github.com/aelurum/AssetStudioMod/releases | `tools\AssetStudio\` (or a shared `..\tools\AssetStudio\`) |
 | Blender 4.2 or newer (5.x fine) | yes | `build.py` runs it in the background to convert Rust models | https://www.blender.org/download/ | installed (or set `BLENDER_EXE`) |
 | AssetRipper | optional | Browsing Rust's bundles by hand | https://github.com/AssetRipper/AssetRipper/releases | `tools\AssetRipper\` |
 | BO3 Enhanced | optional, recommended | Community security and stability patch for modded BO3 | https://github.com/shiversoftdev/BO3Enhanced/releases | per its readme |
@@ -43,7 +45,7 @@ No Blender add-ons are needed: `tools/xbin.py` reads and writes BO3's model/anim
 cd %USERPROFILE%\Documents
 git clone https://github.com/rkwitz/bo3-rust.git
 cd bo3-rust
-pip install pillow lz4
+pip install -r requirements.txt
 python tools\doctor.py
 ```
 
@@ -62,8 +64,20 @@ python tools\extract_rust.py --all                      :: every gun in the weap
 python tools\weapon_map.py                              :: what's built, extracted and still to do
 ```
 
-Only guns that have a `mod\weapons\<name>.json` get built, so you only need to extract those (plus `--fx`).
-`weapon_map.py` tells you which ones. Other options: `--only data` (just the stats), `--force` (redo with `--all`),
+Only guns that have a `mod\weapons\<name>.json` get built, so you only need to extract those (`--all` extracts
+every gun Rust has, which takes far longer). `weapon_map.py` tells you which ones. After the guns, the build also
+needs these shared passes (this is exactly what `setup.bat` runs):
+
+```bat
+python tools\extract_rust.py --fx               :: hit marker / headshot sounds
+python tools\extract_rust.py --projectiles      :: arrow, nail and rocket models
+python tools\extract_rust_fx.py                 :: rocket and grenade explosion effects
+python tools\extract_rust.py --materials        :: material names per mesh
+python tools\extract_rust.py --controllers      :: first-person clips through each viewmodel's Animator
+python tools\extract_rust.py --sound-defs       :: sounds the animations trigger
+python tools\extract_rust.py --effect-sounds    :: sounds behind animation effect events
+```
+ Other options: `--only data` (just the stats), `--force` (redo with `--all`),
 `--folder "<Rust folder>" --prefab <name>` for a gun that isn't in the map yet.
 
 After a Rust update, re-run the extraction for the guns you use, then rebuild.
